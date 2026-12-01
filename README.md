@@ -106,7 +106,21 @@ To compile a standalone AppImage locally:
 ./scripts/build-appimage.sh
 ```
 
-### 2. Flatpak (Universal Linux)
+### 2. Flatpak (Universal Linux — KDE Discover & GNOME Software)
+
+#### Option A: Official CovariantTensor Flatpak Repository (Recommended — Automatic Updates)
+Add the independent **CovariantTensor Apps** Flatpak repository once to install and receive automatic updates directly inside **KDE Discover**, **GNOME Software**, or the terminal:
+
+- **Graphical (KDE Discover / GNOME Software):** Download and open [`covarianttensor.flatpakrepo`](https://covarianttensor.github.io/flatpak-repo/covarianttensor.flatpakrepo) (or visit the [Repository Page](https://covarianttensor.github.io/flatpak-repo/)).
+- **Command Line:**
+```bash
+flatpak remote-add --if-not-exists covarianttensor \
+  https://covarianttensor.github.io/flatpak-repo/covarianttensor.flatpakrepo
+flatpak install covarianttensor io.github.covarianttensor.CasterSoundboard
+flatpak run io.github.covarianttensor.CasterSoundboard
+```
+
+#### Option B: Standalone `.flatpak` Bundle
 Download the `.flatpak` bundle from [GitHub Releases](https://github.com/covarianttensor/CasterSoundboard/releases/latest):
 ```bash
 flatpak install --user CasterSoundboard-*-x86_64.flatpak

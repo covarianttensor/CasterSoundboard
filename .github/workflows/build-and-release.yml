@@ -5,6 +5,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish_flatpak_repo:
+        description: 'Publish Flatpak build to CovariantTensor GitHub Pages Flatpak repository'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   appimage:
@@ -72,12 +78,83 @@ jobs:
           fi
           echo "${VERSION}" > VERSION
 
+      - name: Pin Flatpak manifest to checked-out tag on release tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          sed -i \
+            -e 's|type: git|type: dir|g' \
+            -e 's|url: .*|path: .|g' \
+            -e '/tag: .*/d' \
+            -e '/commit: .*/d' \
+            io.github.covarianttensor.CasterSoundboard.yml
+
       - name: Build Flatpak Bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: CasterSoundboard.flatpak
           manifest-path: io.github.covarianttensor.CasterSoundboard.yml
+          branch: stable
+          repo-dir: build-flatpak-repo
           cache: false
+
+      - name: Checkout CovariantTensor Flatpak Repository (gh-pages)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_flatpak_repo == true
+        uses: actions/checkout@v4
+        with:
+          repository: covarianttensor/flatpak-repo
+          ref: gh-pages
+          path: flatpak-pages-repo
+          ssh-key: ${{ secrets.FLATPAK_REPO_DEPLOY_KEY }}
+          fetch-depth: 1
+
+      - name: Sign and Publish to CovariantTensor Flatpak Repository
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_flatpak_repo == true
+        env:
+          FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
+          FLATPAK_GPG_KEY_ID: ${{ secrets.FLATPAK_GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+
+          # Import dedicated Flatpak GPG signing key into an isolated GNUPGHOME
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "${GNUPGHOME}"
+          printf '%s' "${FLATPAK_GPG_PRIVATE_KEY}" | gpg --batch --import
+
+          # Commit freshly built app ref into the shared multi-app OSTree repository
+          flatpak build-commit-from \
+            --src-repo=build-flatpak-repo \
+            --gpg-sign="${FLATPAK_GPG_KEY_ID}" \
+            --force \
+            flatpak-pages-repo/repo \
+            app/io.github.covarianttensor.CasterSoundboard/x86_64/stable
+
+          # Rebuild signed AppStream catalog, summary, and static deltas (retain last 3 versions)
+          flatpak build-update-repo \
+            --title="CovariantTensor Apps" \
+            --comment="Official Flatpak repository for Linux apps by CovariantTensor" \
+            --gpg-sign="${FLATPAK_GPG_KEY_ID}" \
+            --generate-static-deltas \
+            --prune \
+            --prune-depth=3 \
+            flatpak-pages-repo/repo
+
+          rm -f flatpak-pages-repo/repo/.lock
+
+          cd flatpak-pages-repo
+          git config --global --add safe.directory "$(pwd)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
+              VERSION="$(grep -E '^\s*tag:' ../io.github.covarianttensor.CasterSoundboard.yml | awk '{print $2}' || cat ../VERSION)"
+            fi
+            git commit -m "chore(flatpak): publish CasterSoundboard ${VERSION}"
+            git push origin gh-pages
+          else
+            echo "No OSTree repository changes to publish."
+          fi
 
       - name: Create Versioned Flatpak Bundle
         run: |
