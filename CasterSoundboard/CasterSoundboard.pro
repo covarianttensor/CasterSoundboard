@@ -4,6 +4,38 @@
 #
 #-------------------------------------------------
 
+lessThan(QT_MAJOR_VERSION, 6) {
+    message("================================================================================")
+    message("NOTICE: Outdated Fork & Broken AUR Package (castersoundboard-git)")
+    message("================================================================================")
+    message("You are building from an outdated legacy v1 branch/fork (JupiterBroadcasting/")
+    message("CasterSoundboard -> master) with Qt 5. Caster Soundboard v2+ has moved to CMake")
+    message("and Qt 6/QML on the upstream 'main' branch:")
+    message("  https://github.com/covarianttensor/CasterSoundboard")
+    message("--------------------------------------------------------------------------------")
+    message("Why the AUR package fails: the castersoundboard-git maintainer appears to be")
+    message("inactive/MIA, and the original author cannot claim or update the package while")
+    message("Arch AUR new-account registrations are closed.")
+    message("--------------------------------------------------------------------------------")
+    message("How to install Caster Soundboard v2 on Arch Linux:")
+    message("  1. Pre-built .pkg.tar.zst package (easiest):")
+    message("     https://github.com/covarianttensor/CasterSoundboard/releases/latest")
+    message("     sudo pacman -U castersoundboard-*.pkg.tar.zst")
+    message("  2. Or build from the official upstream PKGBUILD (main branch):")
+    message("     git clone --branch main https://github.com/covarianttensor/CasterSoundboard.git")
+    message("     cd CasterSoundboard/dist/aur && makepkg -si")
+    message("================================================================================")
+    error("Aborting legacy Qt 5 build. Please use upstream Caster Soundboard v2: https://github.com/covarianttensor/CasterSoundboard/releases/latest")
+} else {
+    message("================================================================================")
+    message("NOTICE: This 'master' branch (and the JupiterBroadcasting fork) is legacy v1.")
+    message("Caster Soundboard v2+ is actively developed on the upstream 'main' branch:")
+    message("  https://github.com/covarianttensor/CasterSoundboard")
+    message("Releases (including Arch .pkg.tar.zst, .deb, .rpm, .xbps, Flatpak, AppImage):")
+    message("  https://github.com/covarianttensor/CasterSoundboard/releases/latest")
+    message("================================================================================")
+}
+
 linux {
     isEmpty(PREFIX) {
         PREFIX = /usr/local
