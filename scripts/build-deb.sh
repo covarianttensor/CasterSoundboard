@@ -38,6 +38,61 @@ shopt -s nullglob
 deb_files=( "${BUILD_DIR}"/*.deb )
 if [ ${#deb_files[@]} -gt 0 ]; then
     for deb in "${deb_files[@]}"; do
+        # Normalize Ubuntu 24.04 t64 vs Ubuntu 25.x/26.04+ & Debian non-t64 Qt6 library names
+        # into OR-alternatives so a single .deb installs cleanly across Ubuntu 24.04, 26.04,
+        # Linux Mint, and Debian 12/13 (all share identical libQt6*.so.6 SONAME ABI).
+        if command -v dpkg-deb >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+            tmp_unpack="$(mktemp -d "${BUILD_DIR}/repack-XXXXXX")"
+            dpkg-deb -R "${deb}" "${tmp_unpack}"
+            python3 - "${tmp_unpack}/DEBIAN/control" << 'PYEOF'
+import re
+import sys
+
+control_path = sys.argv[1]
+with open(control_path, "r", encoding="utf-8") as f:
+    text = f.read()
+
+qt6_pairs = [
+    ("libqt6core6t64", "libqt6core6"),
+    ("libqt6gui6t64", "libqt6gui6"),
+    ("libqt6network6t64", "libqt6network6"),
+    ("libqt6dbus6t64", "libqt6dbus6"),
+]
+
+def rewrite_depends_line(match):
+    prefix, body = match.group(1), match.group(2)
+    parts = [p.strip() for p in body.split(",")]
+    new_parts = []
+    for part in parts:
+        # Skip entries that already have OR-alternatives
+        if "|" in part:
+            new_parts.append(part)
+            continue
+        replaced = part
+        for t64_pkg, plain_pkg in qt6_pairs:
+            m_t64 = re.fullmatch(rf"{re.escape(t64_pkg)}(\s*\([^)]+\))?", part)
+            m_plain = re.fullmatch(rf"{re.escape(plain_pkg)}(\s*\([^)]+\))?", part)
+            if m_t64:
+                ver = m_t64.group(1) or ""
+                replaced = f"{t64_pkg}{ver} | {plain_pkg}{ver}"
+                break
+            if m_plain:
+                ver = m_plain.group(1) or ""
+                replaced = f"{plain_pkg}{ver} | {t64_pkg}{ver}"
+                break
+        new_parts.append(replaced)
+    return prefix + ", ".join(new_parts)
+
+updated = re.sub(r"^(Depends:\s*)(.+)$", rewrite_depends_line, text, flags=re.MULTILINE)
+with open(control_path, "w", encoding="utf-8") as f:
+    f.write(updated)
+PYEOF
+            dpkg-deb --root-owner-group -b "${tmp_unpack}" "${deb}" >/dev/null
+            rm -rf "${tmp_unpack}"
+            echo "Normalized Debian Depends:"
+            dpkg-deb -f "${deb}" Depends
+        fi
+
         dest="${REPO_ROOT}/$(basename "${deb}")"
         mv -f "${deb}" "${dest}"
         echo "Debian package generated: ${dest}"

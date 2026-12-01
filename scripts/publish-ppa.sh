@@ -41,32 +41,46 @@ export DEBFULLNAME="Oscar Cerna-Mandujano"
 cd "${REPO_ROOT}"
 
 # Obtain upstream orig tarball:
+# Reuse an existing orig.tar.gz if already staged (critical when publishing multiple Ubuntu suites
+# in one run so Launchpad sees the exact same SHA256 across noble & resolute).
 # For revisions > 1, download the exact orig.tar.gz from Launchpad to guarantee matching checksum.
-# For revision 1, generate from the upstream git tag (or HEAD fallback).
+# For revision 1, generate deterministically with gzip -n (no embedded timestamp).
 ORIG_TARBALL="../castersoundboard_${DEB_UPSTREAM_VER}.orig.tar.gz"
 PPA_ORIG_URL="https://launchpad.net/~covarianttensor/+archive/ubuntu/castersoundboard/+sourcefiles/castersoundboard/${DEB_UPSTREAM_VER}-0ubuntu1~${DISTRO}1/castersoundboard_${DEB_UPSTREAM_VER}.orig.tar.gz"
+PPA_NOBLE_ORIG_URL="https://launchpad.net/~covarianttensor/+archive/ubuntu/castersoundboard/+sourcefiles/castersoundboard/${DEB_UPSTREAM_VER}-0ubuntu1~noble1/castersoundboard_${DEB_UPSTREAM_VER}.orig.tar.gz"
 
-if [ "${REVISION}" -gt 1 ] 2>/dev/null; then
+if [ -f "${ORIG_TARBALL}" ]; then
+    echo "Reusing existing upstream orig tarball: ${ORIG_TARBALL}"
+elif [ "${REVISION}" -gt 1 ] 2>/dev/null; then
     echo "Revision > 1 detected. Downloading matching orig tarball from Launchpad PPA..."
-    if curl -sLf -o "${ORIG_TARBALL}" "${PPA_ORIG_URL}"; then
+    if curl -sLf -o "${ORIG_TARBALL}" "${PPA_ORIG_URL}" || curl -sLf -o "${ORIG_TARBALL}" "${PPA_NOBLE_ORIG_URL}"; then
         echo "Successfully downloaded matching orig tarball from Launchpad."
         echo "Extracting orig tarball to guarantee identical upstream files..."
         tar --strip-components=1 -xzf "${ORIG_TARBALL}" --exclude="debian" --exclude="debian/*"
     else
+        rm -f "${ORIG_TARBALL}"
         echo "Warning: Could not download orig tarball from Launchpad, falling back to git archive."
         TAG_REF="v${DEB_UPSTREAM_VER}"
         if ! git rev-parse -q --verify "${TAG_REF}" >/dev/null; then
             TAG_REF="HEAD"
         fi
-        git archive --format=tar.gz --prefix="castersoundboard-${DEB_UPSTREAM_VER}/" "${TAG_REF}" -o "${ORIG_TARBALL}"
+        git archive --format=tar --prefix="castersoundboard-${DEB_UPSTREAM_VER}/" "${TAG_REF}" | gzip -n > "${ORIG_TARBALL}"
     fi
 else
-    echo "Creating upstream source tarball from tag v${DEB_UPSTREAM_VER}..."
-    TAG_REF="v${DEB_UPSTREAM_VER}"
-    if ! git rev-parse -q --verify "${TAG_REF}" >/dev/null; then
-        TAG_REF="HEAD"
+    # Check if another suite (e.g. noble) already uploaded this upstream version's orig tarball
+    if curl -sLf -o "${ORIG_TARBALL}" "${PPA_NOBLE_ORIG_URL}"; then
+        echo "Downloaded existing orig tarball from Launchpad PPA to match checksum across suites."
+        echo "Extracting orig tarball to guarantee identical upstream files..."
+        tar --strip-components=1 -xzf "${ORIG_TARBALL}" --exclude="debian" --exclude="debian/*"
+    else
+        rm -f "${ORIG_TARBALL}"
+        echo "Creating deterministic upstream source tarball from tag v${DEB_UPSTREAM_VER}..."
+        TAG_REF="v${DEB_UPSTREAM_VER}"
+        if ! git rev-parse -q --verify "${TAG_REF}" >/dev/null; then
+            TAG_REF="HEAD"
+        fi
+        git archive --format=tar --prefix="castersoundboard-${DEB_UPSTREAM_VER}/" "${TAG_REF}" | gzip -n > "${ORIG_TARBALL}"
     fi
-    git archive --format=tar.gz --prefix="castersoundboard-${DEB_UPSTREAM_VER}/" "${TAG_REF}" -o "${ORIG_TARBALL}"
 fi
 
 # Update changelog

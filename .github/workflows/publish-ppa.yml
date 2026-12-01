@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       distro:
-        description: 'Ubuntu distribution suite (e.g. noble, oracular)'
+        description: 'Ubuntu suite(s): "all" (noble + resolute), "noble" (24.04 LTS), or "resolute" (26.04 LTS)'
         required: true
-        default: 'noble'
+        default: 'all'
       revision:
         description: 'PPA revision number (e.g. 1, 2)'
         required: false
@@ -43,8 +43,15 @@ jobs:
       - name: Build and Upload Source Package to PPA
         env:
           GPG_PASSPHRASE: ${{ secrets.LAUNCHPAD_GPG_PASSPHRASE }}
-          DISTRO: ${{ inputs.distro || 'noble' }}
+          DISTRO: ${{ inputs.distro || 'all' }}
           REVISION: ${{ inputs.revision || '1' }}
         run: |
           chmod +x scripts/publish-ppa.sh
-          ./scripts/publish-ppa.sh "${DISTRO}" "${REVISION}"
+          if [ "${DISTRO}" = "all" ]; then
+            SUITES="noble resolute"
+          else
+            SUITES="${DISTRO}"
+          fi
+          for suite in ${SUITES}; do
+            ./scripts/publish-ppa.sh "${suite}" "${REVISION}"
+          done

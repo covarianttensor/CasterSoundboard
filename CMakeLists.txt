@@ -294,7 +294,7 @@ if(DPKG_SHLIBDEPS_EXECUTABLE)
 endif()
 
 # Explicitly declare runtime QML modules and CLI utilities that shlibdeps cannot detect
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtmultimedia, ffmpeg, pulseaudio-utils | pipewire-pulse")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, qml6-module-qtquick-templates, qml6-module-qtmultimedia, ffmpeg, pulseaudio-utils | pipewire-pulse")
 
 # RPM generator settings (.rpm for Fedora, RHEL & openSUSE)
 set(CPACK_RPM_PACKAGE_LICENSE "LGPL-3.0-or-later")
