@@ -11,6 +11,11 @@ on:
         required: false
         type: boolean
         default: false
+      trigger_copr:
+        description: 'Trigger Fedora COPR rebuild via custom webhook'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   appimage:
@@ -257,6 +262,19 @@ jobs:
           chmod +x scripts/build-rpm.sh scripts/build-srpm.sh
           ./scripts/build-rpm.sh
           ./scripts/build-srpm.sh
+
+      - name: Trigger Fedora COPR Rebuild
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.trigger_copr == true
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+        run: |
+          if [ -z "${COPR_WEBHOOK_URL}" ]; then
+            echo "::warning::COPR_WEBHOOK_URL secret is not configured; skipping Fedora COPR trigger."
+            exit 0
+          fi
+          echo "Triggering Fedora COPR rebuild for castersoundboard..."
+          curl -fsSL -X POST "${COPR_WEBHOOK_URL}"
+          echo "Fedora COPR rebuild triggered successfully."
 
       - name: Upload RPM Package artifacts
         uses: actions/upload-artifact@v4
