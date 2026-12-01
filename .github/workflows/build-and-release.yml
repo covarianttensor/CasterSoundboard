@@ -120,6 +120,16 @@ jobs:
           chmod 700 "${GNUPGHOME}"
           printf '%s' "${FLATPAK_GPG_PRIVATE_KEY}" | gpg --batch --import
 
+          # Git does not track empty directories; ensure all required OSTree subdirs exist
+          mkdir -p \
+            flatpak-pages-repo/repo/objects \
+            flatpak-pages-repo/repo/refs/heads \
+            flatpak-pages-repo/repo/refs/remotes \
+            flatpak-pages-repo/repo/refs/mirrors \
+            flatpak-pages-repo/repo/state \
+            flatpak-pages-repo/repo/tmp \
+            flatpak-pages-repo/repo/extensions
+
           # Commit freshly built app ref into the shared multi-app OSTree repository
           flatpak build-commit-from \
             --src-repo=build-flatpak-repo \
