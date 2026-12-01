@@ -27,6 +27,23 @@ Item {
         showToast(qsTr("Copied to clipboard: %1").arg(txt));
     }
 
+    function focusWaylandShortcuts() {
+        searchInput.text = "";
+        root.activeCategory = "shortcuts";
+        scrollToWaylandTimer.restart();
+    }
+
+    Timer {
+        id: scrollToWaylandTimer
+        interval: 40
+        repeat: false
+        onTriggered: {
+            var targetY = Math.max(0, waylandShortcutsSection.y - 12);
+            var maxY = Math.max(0, flickable.contentHeight - flickable.height);
+            flickable.contentY = Math.min(targetY, maxY);
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
         color: "#181A1B"
@@ -653,8 +670,418 @@ Item {
                             ShortcutRow { key: "Ctrl+Shift+S"; action: qsTr("Save project as a new file") }
                             ShortcutRow { key: "Ctrl+T"; action: qsTr("Add a new soundboard tab") }
                             ShortcutRow { key: "Ctrl+W"; action: qsTr("Delete / close the current soundboard tab") }
-                            ShortcutRow { key: "1 - 9"; action: qsTr("Quick-switch to Tab 1–9 (Mode B) or trigger global sound tile hotkeys (Mode A)") }
+                            ShortcutRow { key: "1 - 9"; action: qsTr("Quick-switch to Tab 1–9 (Mode B) or trigger all-tab sound tile hotkeys (Mode A)") }
                             ShortcutRow { key: "🎙️ PTT (Top Bar)"; action: qsTr("Open Push-to-Talk & Mic Automation dialog (or right-click any sound tab)") }
+                        }
+                    }
+                }
+
+                // ========================================================
+                // SECTION: Wayland Global Shortcuts (XDG Desktop Portal)
+                // ========================================================
+                ColumnLayout {
+                    id: waylandShortcutsSection
+                    Layout.fillWidth: true
+                    spacing: 14
+                    visible: (root.activeCategory === "all" || root.activeCategory === "shortcuts") &&
+                             (root.searchQuery.length === 0 ||
+                              "wayland global shortcuts xdg portal kde gnome hyprland f13 f24 bank slots macro pad ptt sync refresh".indexOf(root.searchQuery) !== -1)
+
+                    RowLayout {
+                        spacing: 8
+                        Rectangle {
+                            width: 4
+                            height: 20
+                            radius: 2
+                            color: "#10B981"
+                        }
+                        Text {
+                            text: qsTr("Wayland Global Shortcuts (XDG Portal)")
+                            color: "#FFFFFF"
+                            font.bold: true
+                            font.pointSize: 14
+                        }
+                        Rectangle {
+                            implicitHeight: 20
+                            implicitWidth: wlBadgeText.implicitWidth + 12
+                            radius: 10
+                            color: "#14352A"
+                            border.color: "#10B981"
+                            border.width: 1
+                            Text {
+                                id: wlBadgeText
+                                anchors.centerIn: parent
+                                text: qsTr("KDE • GNOME 48+ • Hyprland")
+                                color: "#34D399"
+                                font.bold: true
+                                font.pointSize: 8
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: "#2C3035"
+                        }
+                    }
+
+                    // Card 1: 3-Step Visual Setup Flow
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: wlStepsCol.implicitHeight + 28
+                        Layout.preferredHeight: implicitHeight
+                        radius: 8
+                        color: "#222528"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: wlStepsCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 12
+
+                            Text {
+                                text: qsTr("HOW IT WORKS — 3-STEP SETUP")
+                                color: "#10B981"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            Text {
+                                text: qsTr("Wayland blocks apps from secretly grabbing keys across windows. Caster Soundboard integrates with the XDG GlobalShortcuts Portal so your desktop safely routes global hotkeys—even while gaming or unfocused.")
+                                color: "#AAAAAA"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                // Step 1
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: s1Col.implicitHeight + 22
+                                    implicitHeight: s1Col.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: s1Col
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 10
+                                        spacing: 6
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 22; height: 22; radius: 11
+                                                color: "#8E2DE2"
+                                                Text { anchors.centerIn: parent; text: "1"; color: "#FFFFFF"; font.bold: true; font.pointSize: 9 }
+                                            }
+                                            Text { text: qsTr("Sync with Desktop"); color: "#FFFFFF"; font.bold: true; font.pointSize: 9.5; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        }
+                                        Text {
+                                            text: qsTr("Open Preferences → Wayland Global Shortcuts and click \"Sync Shortcuts with Desktop\" to register your tiles and controls.")
+                                            color: "#9CA3AF"
+                                            font.pointSize: 8.5
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                // Step 2
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: s2Col.implicitHeight + 22
+                                    implicitHeight: s2Col.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: s2Col
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 10
+                                        spacing: 6
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 22; height: 22; radius: 11
+                                                color: "#3B82F6"
+                                                Text { anchors.centerIn: parent; text: "2"; color: "#FFFFFF"; font.bold: true; font.pointSize: 9 }
+                                            }
+                                            Text { text: qsTr("Enable Once in System"); color: "#FFFFFF"; font.bold: true; font.pointSize: 9.5; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        }
+                                        Text {
+                                            text: qsTr("For security, new shortcuts start disabled. Tick checkboxes or assign keys (e.g. F13–F24) in the popup or System Settings → Shortcuts → Caster Soundboard.")
+                                            color: "#9CA3AF"
+                                            font.pointSize: 8.5
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                // Step 3
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: s3Col.implicitHeight + 22
+                                    implicitHeight: s3Col.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: s3Col
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 10
+                                        spacing: 6
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                width: 22; height: 22; radius: 11
+                                                color: "#10B981"
+                                                Text { anchors.centerIn: parent; text: "3"; color: "#FFFFFF"; font.bold: true; font.pointSize: 9 }
+                                            }
+                                            Text { text: qsTr("Trigger Anywhere"); color: "#FFFFFF"; font.bold: true; font.pointSize: 9.5; Layout.fillWidth: true; elide: Text.ElideRight }
+                                        }
+                                        Text {
+                                            text: qsTr("Your desktop saves those bindings permanently across restarts. Press your bound keys anytime—even while minimized or in fullscreen apps.")
+                                            color: "#9CA3AF"
+                                            font.pointSize: 8.5
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Card 2: Named Tiles vs. Reusable Active-Tab Bank Slots
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: wlModesCol.implicitHeight + 28
+                        Layout.preferredHeight: implicitHeight
+                        radius: 8
+                        color: "#222528"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: wlModesCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 12
+
+                            Text {
+                                text: qsTr("TWO WAYS TO BIND SOUNDS: NAMED TILES VS. BANK SLOTS")
+                                color: "#C084FC"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+
+                                // Mode 1: Named Tiles
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: namedCol.implicitHeight + 24
+                                    implicitHeight: namedCol.implicitHeight + 24
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#4B306A"
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: namedCol
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 12
+                                        spacing: 8
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                implicitHeight: 20
+                                                implicitWidth: ntTag.implicitWidth + 12
+                                                radius: 4
+                                                color: "#2F2344"
+                                                border.color: "#8E2DE2"
+                                                Text { id: ntTag; anchors.centerIn: parent; text: qsTr("DEFAULT"); color: "#D8B4FE"; font.bold: true; font.pointSize: 7.5 }
+                                            }
+                                            Text { text: qsTr("Named Sound Tiles"); color: "#FFFFFF"; font.bold: true; font.pointSize: 10 }
+                                        }
+
+                                        // Visual mapping example
+                                        RowLayout {
+                                            spacing: 6
+                                            Rectangle {
+                                                implicitHeight: 22; implicitWidth: 38; radius: 4
+                                                color: "#282C32"; border.color: "#8E2DE2"
+                                                Text { anchors.centerIn: parent; text: "F13"; color: "#FFFFFF"; font.bold: true; font.family: "Monospace"; font.pointSize: 8.5 }
+                                            }
+                                            Text { text: "→"; color: "#8E2DE2"; font.bold: true }
+                                            Rectangle {
+                                                implicitHeight: 22; implicitWidth: ex1Txt.implicitWidth + 14; radius: 4
+                                                color: "#222528"; border.color: "#3A3F47"
+                                                Text { id: ex1Txt; anchors.centerIn: parent; text: qsTr("Play: Airhorn"); color: "#E5E7EB"; font.pointSize: 8.5 }
+                                            }
+                                        }
+
+                                        Text {
+                                            text: qsTr("• Every loaded or hotkeyed tile appears by name in System Settings.\n• Bound keys always trigger that exact sound, regardless of which tab is open.\n• Best when you want dedicated keys for specific favorite clips.")
+                                            color: "#AAAAAA"
+                                            font.pointSize: 8.5
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                            lineHeight: 1.3
+                                        }
+                                    }
+                                }
+
+                                // Mode 2: Reusable Active-Tab Bank Slots
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: bankCol.implicitHeight + 24
+                                    implicitHeight: bankCol.implicitHeight + 24
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#225343"
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: bankCol
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: 12
+                                        spacing: 8
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Rectangle {
+                                                implicitHeight: 20
+                                                implicitWidth: bsTag.implicitWidth + 12
+                                                radius: 4
+                                                color: "#14352A"
+                                                border.color: "#10B981"
+                                                Text { id: bsTag; anchors.centerIn: parent; text: qsTr("BANK MODE"); color: "#34D399"; font.bold: true; font.pointSize: 7.5 }
+                                            }
+                                            Text { text: qsTr("12 Reusable Active-Tab Slots"); color: "#FFFFFF"; font.bold: true; font.pointSize: 10 }
+                                        }
+
+                                        // Visual bank flow diagram
+                                        RowLayout {
+                                            spacing: 5
+                                            Rectangle {
+                                                implicitHeight: 22; implicitWidth: 64; radius: 4
+                                                color: "#282C32"; border.color: "#10B981"
+                                                Text { anchors.centerIn: parent; text: "F13–F24"; color: "#FFFFFF"; font.bold: true; font.family: "Monospace"; font.pointSize: 8.5 }
+                                            }
+                                            Text { text: "→"; color: "#10B981"; font.bold: true }
+                                            Rectangle {
+                                                implicitHeight: 22; implicitWidth: slTxt.implicitWidth + 12; radius: 4
+                                                color: "#222528"; border.color: "#3A3F47"
+                                                Text { id: slTxt; anchors.centerIn: parent; text: qsTr("Slot 1–12"); color: "#34D399"; font.bold: true; font.pointSize: 8.5 }
+                                            }
+                                            Text { text: "→"; color: "#10B981"; font.bold: true }
+                                            Rectangle {
+                                                implicitHeight: 22; implicitWidth: atTxt.implicitWidth + 12; radius: 4
+                                                color: "#222528"; border.color: "#3A3F47"
+                                                Text { id: atTxt; anchors.centerIn: parent; text: qsTr("Active Tab"); color: "#E5E7EB"; font.pointSize: 8.5 }
+                                            }
+                                        }
+
+                                        Text {
+                                            text: qsTr("• Enable the Bank Slots checkbox and Sync to register 12 position slots (Tile 1–12) plus Tab Switch shortcuts.\n• Bind F13–F24 once in System Settings—switching tabs automatically changes which 12 sounds those keys play.\n• Works across different .caster projects without ever re-binding keys.")
+                                            color: "#AAAAAA"
+                                            font.pointSize: 8.5
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                            lineHeight: 1.3
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Card 3: Quick Notes (Managing, Removing & PTT Compatibility)
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: wlNotesCol.implicitHeight + 24
+                        Layout.preferredHeight: implicitHeight
+                        radius: 8
+                        color: "#1E2226"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: wlNotesCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 8
+
+                            Text {
+                                text: qsTr("MANAGING, REMOVING & PTT COMPATIBILITY")
+                                color: "#3B82F6"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            Text {
+                                text: qsTr("• Updating or Pruning: After adding tiles or toggling Bank Slots off, click \"Sync Shortcuts with Desktop\" to push the updated list (removed slots are pruned automatically in KDE).")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: qsTr("• Removing Completely: Open System Settings → Shortcuts → Applications → Caster Soundboard, remove the entry, then click \"Refresh\" in Caster Soundboard.")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: qsTr("• Push-to-Talk (PTT) Safety: Triggering sounds globally automatically keys up PTT. Avoid assigning the same unmodified key (e.g. V) to both a PTT profile and an active Wayland shortcut—the compositor will intercept it before Discord/OBS receives it. Caster detects overlaps automatically and blocks self-trigger loops.")
+                                color: "#FDE68A"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
                         }
                     }
                 }

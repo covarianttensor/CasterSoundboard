@@ -1,6 +1,7 @@
 #include <QTest>
 #include <QSignalSpy>
 #include "HotkeyManager.h"
+#include "WaylandGlobalShortcuts.h"
 #include "SoundTileController.h"
 #include "SoundboardProjectController.h"
 #include "SoundboardGridModel.h"
@@ -342,6 +343,221 @@ private slots:
         QVERIFY(!manager.isCapturingKey());
         QVERIFY(manager.handleKeyEvent(&keyM));
         QCOMPARE(tileSpy.count(), 3);
+    }
+
+    void testXdgTriggerTranslation()
+    {
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Ctrl+Shift+A"), QString("CTRL+SHIFT+a"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Ctrl+Alt+1"), QString("CTRL+ALT+1"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Meta+P"), QString("LOGO+p"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Space"), QString("space"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("F13"), QString("F13"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("F24"), QString("F24"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Ctrl+D"), QString("CTRL+d"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger(""), QString());
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("   "), QString());
+    }
+
+    void testBuildWaylandShortcutSpecs()
+    {
+        SoundboardProjectController project;
+        project.newProject();
+        project.tabModel()->renameTab(0, "SFX");
+        SoundboardGridModel *g1 = project.tabModel()->gridModelAt(0);
+        SoundTileController *t1 = g1->appendTile();
+        t1->setDisplayName("Airhorn");
+        t1->setFilePath("/dummy/airhorn.wav");
+        t1->setHotkey("F13");
+
+        SoundTileController *t2 = g1->appendTile();
+        t2->setDisplayName("Rimshot");
+        t2->setFilePath("/dummy/rimshot.wav");
+        // No in-app hotkey — should still be exported so user can bind in KDE Shortcuts
+
+        // Blank tile with no media and no hotkey should be skipped
+        g1->appendTile();
+
+        SoundboardGridModel *g2 = project.tabModel()->addTab("Music");
+        project.tabModel()->setTabHotkey(1, "F2");
+
+        // Second tile on Tab 2 reusing F13 (valid in Bank Mode): should still be exported,
+        // but its preferredTrigger should be left empty so KDE doesn't flag a default conflict.
+        SoundTileController *t3 = g2->appendTile();
+        t3->setDisplayName("Boss Theme");
+        t3->setFilePath("/dummy/boss.wav");
+        t3->setHotkey("F13");
+
+        // Without Bank Slots
+        const auto specs = WaylandGlobalShortcuts::buildShortcutSpecs(&project, false);
+        QStringList ids;
+        QMap<QString, QString> triggers;
+        for (const auto &s : specs) {
+            ids << s.id;
+            triggers.insert(s.id, s.preferredTrigger);
+        }
+
+        QVERIFY(ids.contains("stop_all"));
+        QCOMPARE(triggers.value("stop_all"), QString("space"));
+        QVERIFY(ids.contains("toggle_ducking"));
+        QCOMPARE(triggers.value("toggle_ducking"), QString("CTRL+d"));
+        QVERIFY(ids.contains("toggle_mute_hotkeys"));
+        QVERIFY(ids.contains("switch_tab_2"));
+        QCOMPARE(triggers.value("switch_tab_2"), QString("F2"));
+        QVERIFY(ids.contains(WaylandGlobalShortcuts::tileShortcutId(t1->id())));
+        QCOMPARE(triggers.value(WaylandGlobalShortcuts::tileShortcutId(t1->id())), QString("F13"));
+        QVERIFY(ids.contains(WaylandGlobalShortcuts::tileShortcutId(t2->id())));
+        QVERIFY(ids.contains(WaylandGlobalShortcuts::tileShortcutId(t3->id())));
+        QCOMPARE(triggers.value(WaylandGlobalShortcuts::tileShortcutId(t3->id())), QString());
+        QVERIFY(!ids.contains("bank_slot_1"));
+
+        // With Bank Slots enabled
+        const auto bankSpecs = WaylandGlobalShortcuts::buildShortcutSpecs(&project, true);
+        QStringList bankIds;
+        for (const auto &s : bankSpecs) {
+            bankIds << s.id;
+        }
+        QVERIFY(bankIds.contains("bank_slot_1"));
+        QVERIFY(bankIds.contains("bank_slot_12"));
+    }
+
+    void testPortalShortcutDispatch()
+    {
+        SoundboardProjectController project;
+        project.newProject();
+        project.tabModel()->renameTab(0, "Bank 1");
+        SoundboardGridModel *g1 = project.tabModel()->gridModelAt(0);
+        SoundTileController *t1 = g1->appendTile();
+        t1->setFilePath("/dummy/one.wav");
+        t1->setHotkey("F13");
+
+        SoundboardGridModel *g2 = project.tabModel()->addTab("Bank 2");
+        SoundTileController *t2 = g2->appendTile();
+        t2->setFilePath("/dummy/two.wav");
+        t2->setHotkey("F14");
+
+        HotkeyManager manager;
+        manager.monitorProject(&project);
+
+        QSignalSpy tileSpy(&manager, &HotkeyManager::hotkeyTriggered);
+        QSignalSpy tabSpy(&manager, &HotkeyManager::tabHotkeyTriggered);
+        QSignalSpy stopAllSpy(&manager, &HotkeyManager::stopAllTriggered);
+        QSignalSpy duckingSpy(&manager, &HotkeyManager::duckingTriggered);
+
+        // 1. Trigger core actions via portal
+        QVERIFY(manager.handlePortalShortcut("stop_all"));
+        QCOMPARE(stopAllSpy.count(), 1);
+
+        QVERIFY(manager.handlePortalShortcut("toggle_ducking"));
+        QCOMPARE(duckingSpy.count(), 1);
+        QCOMPARE(project.isDuckingActive(), true);
+
+        // 2. Trigger tile by UUID even on an inactive tab
+        project.tabModel()->setCurrentIndex(0);
+        QVERIFY(manager.handlePortalShortcut(WaylandGlobalShortcuts::tileShortcutId(t2->id())));
+        QCOMPARE(tileSpy.count(), 1);
+        QCOMPARE(tileSpy.takeFirst().at(0).value<SoundTileController*>(), t2);
+
+        // 3. Bank slot triggers tile 0 of currently active tab
+        QVERIFY(manager.handlePortalShortcut("bank_slot_1"));
+        QCOMPARE(tileSpy.count(), 1);
+        QCOMPARE(tileSpy.takeFirst().at(0).value<SoundTileController*>(), t1);
+
+        // 4. Duplicate local KeyPress right after portal trigger for the same tile is suppressed
+        QKeyEvent dupF13(QEvent::KeyPress, Qt::Key_F13, Qt::NoModifier);
+        QVERIFY(manager.handleKeyEvent(&dupF13));
+        QCOMPARE(tileSpy.count(), 0); // Consumed without double-firing!
+
+        // 5. Tab switch via portal, then bank_slot_1 triggers Bank 2's tile
+        QVERIFY(manager.handlePortalShortcut("switch_tab_2"));
+        QCOMPARE(project.tabModel()->currentIndex(), 1);
+        QCOMPARE(tabSpy.count(), 1);
+
+        QVERIFY(manager.handlePortalShortcut("bank_slot_1"));
+        QCOMPARE(tileSpy.count(), 1);
+        QCOMPARE(tileSpy.takeFirst().at(0).value<SoundTileController*>(), t2);
+
+        // 6. Mute suppresses portal tiles/actions, but toggle_mute_hotkeys still unmutes globally
+        QVERIFY(manager.handlePortalShortcut("toggle_mute_hotkeys"));
+        QVERIFY(manager.isMuted());
+        QVERIFY(!manager.handlePortalShortcut("stop_all"));
+        QCOMPARE(stopAllSpy.count(), 1);
+        QVERIFY(!manager.handlePortalShortcut(WaylandGlobalShortcuts::tileShortcutId(t1->id())));
+        QCOMPARE(tileSpy.count(), 0);
+
+        QVERIFY(manager.handlePortalShortcut("toggle_mute_hotkeys"));
+        QVERIFY(!manager.isMuted());
+        QVERIFY(manager.handlePortalShortcut("stop_all"));
+        QCOMPARE(stopAllSpy.count(), 2);
+
+        // 7. Key capture blocks portal shortcuts
+        manager.setIsCapturingKey(true);
+        QVERIFY(!manager.handlePortalShortcut("stop_all"));
+        QCOMPARE(stopAllSpy.count(), 2);
+        manager.setIsCapturingKey(false);
+    }
+
+    void testWaylandPttConflictAndSelfTriggerSuppression()
+    {
+        // 1. Trigger-to-uinput strict matching
+        QVERIFY(WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("V", "KEY_V"));
+        QVERIFY(WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("Space", "KEY_SPACE"));
+        QVERIFY(WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("F13", "KEY_F13"));
+        QVERIFY(WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("Ctrl+V, V", "KEY_V"));
+        QVERIFY(!WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("Ctrl+V", "KEY_V"));
+        QVERIFY(!WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("Alt+Space", "KEY_SPACE"));
+        QVERIFY(!WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("F14", "KEY_F13"));
+        QVERIFY(!WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey("MediaPlay", "KEY_V")); // Must NOT fall back to KEY_V!
+
+        // 2. Conflict detection against active PTT profiles
+        SoundboardProjectController project;
+        project.newProject();
+        PttController *ptt = project.pttController();
+        QVERIFY(ptt != nullptr);
+
+        int idx = ptt->addProfile("Discord PTT"); // defaults to ModePushToTalk + KEY_V
+        QVERIFY(idx >= 0);
+
+        QVariantList bound;
+        bound.append(QVariantMap{{"id", "tile_1"}, {"description", "Play: Airhorn"}, {"trigger", "V"}});
+        bound.append(QVariantMap{{"id", "toggle_mute_hotkeys"}, {"description", "Mute / Unmute Hotkeys"}, {"trigger", "Ctrl+M"}});
+        bound.append(QVariantMap{{"id", "stop_all"}, {"description", "Stop All Sounds (Panic)"}, {"trigger", "F13"}});
+
+        const QStringList conflicts = WaylandGlobalShortcuts::detectPttConflicts(&project, bound);
+        QCOMPARE(conflicts.size(), 1);
+        QVERIFY(conflicts.first().contains("Discord PTT"));
+        QVERIFY(conflicts.first().contains("Play: Airhorn"));
+
+        // ModeNone profile produces zero conflicts
+        QVariantMap disabledProf = ptt->getProfile(idx);
+        disabledProf["mode"] = 0; // Ptt::ModeNone
+        ptt->setProfile(idx, disabledProf);
+        QVERIFY(WaylandGlobalShortcuts::detectPttConflicts(&project, bound).isEmpty());
+
+        // 3. Runtime self-trigger loop suppression during active /dev/uinput transmission
+        HotkeyManager manager;
+        manager.monitorProject(&project);
+        SoundTileController *tile = project.tabModel()->currentGridModel()->appendTile();
+        tile->setFilePath("/dummy/airhorn.wav");
+
+        QSignalSpy tileSpy(&manager, &HotkeyManager::hotkeyTriggered);
+        QSignalSpy stopAllSpy(&manager, &HotkeyManager::stopAllTriggered);
+
+        ptt->testTriggerKey("KEY_V", 1000);
+        QVERIFY(ptt->isTransmittingKey("KEY_V"));
+
+        // Portal shortcut whose trigger is "V" is suppressed while KEY_V is transmitting
+        QVERIFY(!manager.handlePortalShortcut(WaylandGlobalShortcuts::tileShortcutId(tile->id()), "V"));
+        QCOMPARE(tileSpy.count(), 0);
+
+        // Unrelated portal shortcut ("F13") still works while KEY_V is transmitting
+        QVERIFY(manager.handlePortalShortcut("stop_all", "F13"));
+        QCOMPARE(stopAllSpy.count(), 1); // note: stopAll also stops PTT transmission
+
+        QVERIFY(!ptt->isTransmitting());
+
+        // Once transmission ends, "V" triggers normally again
+        QVERIFY(manager.handlePortalShortcut(WaylandGlobalShortcuts::tileShortcutId(tile->id()), "V"));
+        QCOMPARE(tileSpy.count(), 1);
     }
 };
 

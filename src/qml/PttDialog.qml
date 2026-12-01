@@ -189,6 +189,43 @@ Dialog {
             color: "#33373B"
         }
 
+        // Wayland Global Shortcut Overlap Warning
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: pttWaylandConflictCol.implicitHeight + 14
+            Layout.preferredHeight: implicitHeight
+            radius: 6
+            color: "#2C2214"
+            border.color: "#F59E0B"
+            border.width: 1
+            visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.pttConflicts.length > 0
+
+            ColumnLayout {
+                id: pttWaylandConflictCol
+                anchors.fill: parent
+                anchors.margins: 7
+                spacing: 3
+
+                Text {
+                    text: qsTr("Wayland Global Shortcut Conflict")
+                    color: "#FBBF24"
+                    font.bold: true
+                    font.pointSize: 8.5
+                }
+
+                Repeater {
+                    model: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.pttConflicts : []
+                    delegate: Text {
+                        text: "• " + modelData
+                        color: "#FDE68A"
+                        font.pointSize: 8
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+        }
+
         // Profile Selection Row
         RowLayout {
             Layout.fillWidth: true

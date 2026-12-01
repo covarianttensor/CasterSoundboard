@@ -1,4 +1,5 @@
 #include "HotkeyManager.h"
+#include "WaylandGlobalShortcuts.h"
 #include "SoundTileController.h"
 #include "SoundboardProjectController.h"
 #include "SoundboardTabModel.h"
@@ -9,6 +10,7 @@
 HotkeyManager::HotkeyManager(QObject *parent)
     : QObject(parent)
 {
+    m_portalTimer.start();
 }
 
 HotkeyManager::~HotkeyManager()
@@ -266,6 +268,10 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
     // 1. Custom tab hotkey (highest priority for tab navigation)
     if (m_customTabKeyMap.contains(seq)) {
         int tabIdx = m_customTabKeyMap.value(seq);
+        if (wasRecentlyTriggeredByPortal(QStringLiteral("switch_tab_%1").arg(tabIdx + 1))) {
+            event->accept();
+            return true;
+        }
         if (m_monitoredProject && m_monitoredProject->tabModel()) {
             m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
             emit tabHotkeyTriggered(tabIdx);
@@ -276,6 +282,10 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
 
     // 2. Global production actions: Stop All Sounds (Panic) & Audio Ducking
     if (!m_stopAllSeq.isEmpty() && seq == m_stopAllSeq) {
+        if (wasRecentlyTriggeredByPortal(QStringLiteral("stop_all"))) {
+            event->accept();
+            return true;
+        }
         if (m_monitoredProject) {
             m_monitoredProject->stopAllSounds();
         }
@@ -285,6 +295,10 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
     }
 
     if (!m_duckingSeq.isEmpty() && seq == m_duckingSeq) {
+        if (wasRecentlyTriggeredByPortal(QStringLiteral("toggle_ducking"))) {
+            event->accept();
+            return true;
+        }
         if (m_monitoredProject) {
             m_monitoredProject->toggleAudioDucking();
         }
@@ -297,6 +311,10 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
     if (m_keyMap.contains(seq)) {
         SoundTileController *tile = m_keyMap.value(seq);
         if (tile) {
+            if (wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + tile->id())) {
+                event->accept();
+                return true;
+            }
             tile->trigger();
             emit hotkeyTriggered(tile);
             event->accept();
@@ -307,12 +325,158 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
     // 4. Default tab hotkey (Alt+1..Alt+9)
     if (m_defaultTabKeyMap.contains(seq)) {
         int tabIdx = m_defaultTabKeyMap.value(seq);
+        if (wasRecentlyTriggeredByPortal(QStringLiteral("switch_tab_%1").arg(tabIdx + 1))) {
+            event->accept();
+            return true;
+        }
         if (m_monitoredProject && m_monitoredProject->tabModel()) {
             m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
             emit tabHotkeyTriggered(tabIdx);
             event->accept();
             return true;
         }
+    }
+
+    return false;
+}
+
+void HotkeyManager::recordPortalTrigger(const QString &actionKey)
+{
+    if (!m_portalTimer.isValid()) {
+        m_portalTimer.start();
+    }
+    m_recentPortalTriggersMs.insert(actionKey, m_portalTimer.elapsed());
+}
+
+bool HotkeyManager::wasRecentlyTriggeredByPortal(const QString &actionKey) const
+{
+    if (!m_portalTimer.isValid() || !m_recentPortalTriggersMs.contains(actionKey)) {
+        return false;
+    }
+    const qint64 elapsed = m_portalTimer.elapsed() - m_recentPortalTriggersMs.value(actionKey);
+    return elapsed >= 0 && elapsed < 80;
+}
+
+bool HotkeyManager::handlePortalShortcut(const QString &shortcutId, const QString &triggerDescription)
+{
+    if (shortcutId.isEmpty() || isCapturingKey()) {
+        return false;
+    }
+
+    // Suppress self-trigger feedback loops when /dev/uinput PTT transmits a key that is
+    // also actively bound in the desktop compositor's Wayland Global Shortcuts.
+    if (!triggerDescription.isEmpty() && m_monitoredProject && m_monitoredProject->pttController()) {
+        PttController *ptt = m_monitoredProject->pttController();
+        if (ptt->isTransmitting()) {
+            const QStringList activeKeys = ptt->activeTransmittingKeys();
+            for (const QString &txKey : activeKeys) {
+                if (WaylandGlobalShortcuts::triggerDescriptionMatchesUInputKey(triggerDescription, txKey)) {
+                    qInfo() << "[HotkeyManager] Suppressed Wayland portal shortcut" << shortcutId
+                            << "(" << triggerDescription << ") matching actively transmitting PTT key" << txKey;
+                    return false;
+                }
+            }
+        }
+    }
+
+    // Allow toggling mute globally even while hotkeys are currently muted
+    if (shortcutId == QLatin1String("toggle_mute_hotkeys")) {
+        recordPortalTrigger(shortcutId);
+        toggleMute();
+        return true;
+    }
+
+    if (m_isMuted) {
+        return false;
+    }
+
+    if (shortcutId == QLatin1String("stop_all")) {
+        recordPortalTrigger(shortcutId);
+        if (m_monitoredProject) {
+            m_monitoredProject->stopAllSounds();
+        }
+        emit stopAllTriggered();
+        return true;
+    }
+
+    if (shortcutId == QLatin1String("toggle_ducking")) {
+        recordPortalTrigger(shortcutId);
+        if (m_monitoredProject) {
+            m_monitoredProject->toggleAudioDucking();
+        }
+        emit duckingTriggered();
+        return true;
+    }
+
+    if (shortcutId.startsWith(QLatin1String("switch_tab_"))) {
+        bool ok = false;
+        const int tabOneBased = shortcutId.mid(11).toInt(&ok);
+        if (ok && tabOneBased >= 1 && m_monitoredProject && m_monitoredProject->tabModel()) {
+            const int tabIdx = tabOneBased - 1;
+            if (tabIdx < m_monitoredProject->tabModel()->count()) {
+                recordPortalTrigger(shortcutId);
+                m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
+                emit tabHotkeyTriggered(tabIdx);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (shortcutId.startsWith(QLatin1String("bank_slot_"))) {
+        bool ok = false;
+        const int slotOneBased = shortcutId.mid(10).toInt(&ok);
+        if (ok && slotOneBased >= 1 && m_monitoredProject && m_monitoredProject->tabModel()) {
+            SoundboardGridModel *activeGrid = m_monitoredProject->tabModel()->currentGridModel();
+            const int tileIdx = slotOneBased - 1;
+            if (activeGrid && tileIdx < activeGrid->count()) {
+                SoundTileController *tile = activeGrid->tileAt(tileIdx);
+                if (tile) {
+                    recordPortalTrigger(QStringLiteral("tile_") + tile->id());
+                    tile->trigger();
+                    emit hotkeyTriggered(tile);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    if (shortcutId.startsWith(QLatin1String("tile_"))) {
+        const QString tileId = shortcutId.mid(5);
+        if (tileId.isEmpty()) {
+            return false;
+        }
+
+        // Search all tabs in monitored project first (tile UUID is globally unique)
+        if (m_monitoredProject && m_monitoredProject->tabModel()) {
+            SoundboardTabModel *tabModel = m_monitoredProject->tabModel();
+            for (int t = 0; t < tabModel->count(); ++t) {
+                SoundboardGridModel *grid = tabModel->gridModelAt(t);
+                if (!grid) {
+                    continue;
+                }
+                for (SoundTileController *tile : grid->tiles()) {
+                    if (tile && tile->id() == tileId) {
+                        recordPortalTrigger(shortcutId);
+                        tile->trigger();
+                        emit hotkeyTriggered(tile);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // Fallback to directly registered tiles (e.g. unit tests without project controller)
+        for (SoundTileController *tile : m_registeredTiles) {
+            if (tile && tile->id() == tileId) {
+                recordPortalTrigger(shortcutId);
+                tile->trigger();
+                emit hotkeyTriggered(tile);
+                return true;
+            }
+        }
+        return false;
     }
 
     return false;

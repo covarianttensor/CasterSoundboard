@@ -7,6 +7,9 @@ Item {
 
     signal openDocumentationRequested()
 
+    property var sysInfo: (typeof projectController !== "undefined" && projectController.systemDiagnostics)
+                          ? projectController.systemDiagnostics(false) : ({})
+
     function calculateTotalTiles() {
         if (typeof projectController === "undefined" || !projectController.tabModel) return 0;
         var total = 0;
@@ -19,31 +22,82 @@ Item {
 
     function generateDiagnosticReport() {
         var lines = [];
+        var diag = (typeof projectController !== "undefined" && projectController.systemDiagnostics)
+                   ? projectController.systemDiagnostics(true) : root.sysInfo;
+        root.sysInfo = diag;
+
         var verStr = (typeof projectController !== "undefined" && projectController.appVersion) ? projectController.appVersion : (Qt.application.version || "2.0.0");
+        var pkgFmt = diag.packageFormat || "Native";
+        var qtRt = diag.qtRuntimeVersion || "6.x";
+        var qtBuild = diag.qtBuildVersion || qtRt;
+        var distro = diag.distro || "Linux";
+        var kernel = diag.kernel || "Unknown";
+        var arch = diag.arch || "Unknown";
+        var de = diag.desktopEnvironment || "Unknown";
+        var displaySrv = diag.displayServer || "Unknown";
+        var audioSrv = diag.audioServer || "Unknown";
+        var pactlSt = diag.pactlStatus || "Unknown";
+        var ffmpegSt = diag.ffmpegStatus || "Unknown";
+
         lines.push("### Caster Soundboard Diagnostic Report");
-        lines.push("- **Application Version:** " + verStr);
-        lines.push("- **Framework:** Qt 6.8+ (QtQuick / QML / Multimedia)");
-        lines.push("- **Core Architecture:** C++17 (Headless CasterCore static engine)");
-        lines.push("- **OS Platform:** Linux (Wayland / X11)");
-        lines.push("- **Active Project:** " + ((typeof projectController !== "undefined" && projectController.filePath.length > 0) ? projectController.filePath : "Unsaved Project (Memory)"));
+        lines.push("- **Application Version:** " + verStr + " (" + pkgFmt + ")");
+        lines.push("- **Qt / Core:** Qt " + qtRt + " (built with " + qtBuild + ") · C++17");
+        lines.push("- **OS / Distro:** " + distro + " · Kernel " + kernel + " (" + arch + ")");
+        lines.push("- **Desktop Environment:** " + de);
+        lines.push("- **Display Server:** " + displaySrv);
+        lines.push("- **Audio Server:** " + audioSrv + " · pactl: " + pactlSt + " · FFmpeg: " + ffmpegSt);
+
+        var routingState = "Inactive";
+        var virtMic = "Caster Soundboard Mic";
+        if (typeof audioRoutingController !== "undefined") {
+            routingState = audioRoutingController.isRouting ? "Active" : "Inactive";
+            if (audioRoutingController.virtualMicName && audioRoutingController.virtualMicName.length > 0) {
+                virtMic = audioRoutingController.virtualMicName;
+            }
+        }
+        lines.push("- **Virtual Routing:** " + routingState + " (" + virtMic + ")");
+        lines.push("- **Audio Hardware Target:** " + ((typeof projectController !== "undefined" && projectController.outputDeviceName.length > 0) ? projectController.outputDeviceName : "System Default"));
+        lines.push("- **Audio Ducking:** " + ((typeof projectController !== "undefined" && projectController.isDuckingActive) ? "Active" : "Idle") + " (" + ((typeof projectController !== "undefined") ? Math.round(projectController.duckingVolumeRatio * 100) + "% volume" : "25%") + ")");
+
+        var scopeStr = (typeof projectController !== "undefined" && projectController.hotkeyScope === 1)
+                       ? "All Tabs (Project-Wide)" : "Sound Banks (Tab-Scoped)";
+        var muteStr = (typeof hotkeyManager !== "undefined" && hotkeyManager.isMuted) ? "Muted" : "Active";
+        lines.push("- **Hotkeys:** " + scopeStr + " · " + muteStr);
+
+        if (typeof waylandGlobalShortcuts !== "undefined") {
+            var wlLine = waylandGlobalShortcuts.statusText
+                         + " · " + waylandGlobalShortcuts.boundShortcutCount + " registered"
+                         + " · Bank Slots: " + (waylandGlobalShortcuts.exposeBankSlots ? "On" : "Off")
+                         + " · PTT Conflicts: " + waylandGlobalShortcuts.pttConflicts.length;
+            lines.push("- **Wayland Global Shortcuts:** " + wlLine);
+        } else {
+            lines.push("- **Wayland Global Shortcuts:** Unavailable");
+        }
+
+        var pttCount = (typeof projectController !== "undefined" && projectController.pttController) ? projectController.pttController.count : 0;
+        var uinputStr = (typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputAvailable) ? "Ready (/dev/uinput)" : "Fallback / User Mode";
+        lines.push("- **PTT:** " + pttCount + " profile(s) · uinput Driver: " + uinputStr);
+
+        var projPath = "Unsaved Project (Memory)";
+        if (typeof projectController !== "undefined" && projectController.filePath.length > 0) {
+            projPath = projectController.sanitizePathForDiagnostics
+                       ? projectController.sanitizePathForDiagnostics(projectController.filePath)
+                       : projectController.filePath;
+        }
         var projStatus = "New Project (Clean)";
         if (typeof projectController !== "undefined" && projectController.filePath.length > 0) {
             projStatus = projectController.isDirty ? "Modified *" : "Saved / Clean";
         } else if (typeof projectController !== "undefined" && projectController.isDirty) {
             projStatus = "Unsaved Changes (Memory) *";
         }
-        lines.push("- **Project Status:** " + projStatus);
-        lines.push("- **Soundboard Tabs:** " + ((typeof projectController !== "undefined" && projectController.tabModel) ? projectController.tabModel.count : 0));
-        lines.push("- **Total Sound Tiles:** " + calculateTotalTiles());
-        lines.push("- **Tile Zoom Scale:** " + ((typeof projectController !== "undefined") ? Math.round(projectController.tileScale * 100) + "%" : "100%"));
-        lines.push("- **PTT Profiles:** " + ((typeof projectController !== "undefined" && projectController.pttController) ? projectController.pttController.count : 0));
-        lines.push("- **PTT uinput Driver:** " + ((typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputAvailable) ? "Ready (/dev/uinput)" : "Fallback / User Mode"));
-        lines.push("- **Audio Hardware Target:** " + ((typeof projectController !== "undefined" && projectController.outputDeviceName.length > 0) ? projectController.outputDeviceName : "System Default"));
-        lines.push("- **Virtual Routing Target:** Caster Soundboard Mic (caster_sink.monitor)");
-        lines.push("- **Audio Ducking:** " + ((typeof projectController !== "undefined" && projectController.isDuckingActive) ? "Active" : "Idle") + " (" + ((typeof projectController !== "undefined") ? Math.round(projectController.duckingVolumeRatio * 100) + "% volume" : "25%") + ")");
-        lines.push("- **Web Remote Server:** " + ((typeof webRemoteController !== "undefined" && webRemoteController.isRunning) ? ("Online (Port " + webRemoteController.port + ")") : "Stopped"));
-        lines.push("- **Model Context Protocol (MCP):** " + ((typeof mcpServerController !== "undefined" && mcpServerController.isRunning) ? ("Online (Port " + mcpServerController.port + ")") : "Stopped"));
-        lines.push("- **Open Sound Control (OSC):** " + ((typeof oscController !== "undefined" && oscController.isRunning) ? ("Listening (Port " + oscController.inboundPort + ")") : "Stopped"));
+        var tabCount = (typeof projectController !== "undefined" && projectController.tabModel) ? projectController.tabModel.count : 0;
+        var zoomStr = (typeof projectController !== "undefined") ? Math.round(projectController.tileScale * 100) + "%" : "100%";
+        lines.push("- **Active Project:** " + projPath + " (" + projStatus + " · " + tabCount + " tab(s) · " + calculateTotalTiles() + " tile(s) · " + zoomStr + " zoom)");
+
+        var webStr = (typeof webRemoteController !== "undefined" && webRemoteController.isRunning) ? ("Online (Port " + webRemoteController.port + ")") : "Stopped";
+        var mcpStr = (typeof mcpServerController !== "undefined" && mcpServerController.isRunning) ? ("Online (Port " + mcpServerController.port + ")") : "Stopped";
+        var oscStr = (typeof oscController !== "undefined" && oscController.isRunning) ? ("Listening (Port " + oscController.inboundPort + ")") : "Stopped";
+        lines.push("- **Servers:** Web Remote: " + webStr + " · MCP: " + mcpStr + " · OSC: " + oscStr);
         lines.push("- **Bug Tracker & Feature Requests:** https://github.com/covarianttensor/CasterSoundboard/issues");
         return lines.join("\n");
     }
@@ -491,11 +545,27 @@ Item {
 
                             InfoRow {
                                 label: qsTr("Audio Subsystem:")
-                                value: qsTr("Direct PipeWire & PulseAudio integration via pactl")
+                                value: (root.sysInfo && root.sysInfo.audioServer)
+                                       ? (root.sysInfo.audioServer + " (pactl: " + (root.sysInfo.pactlStatus || "Unknown") + ")")
+                                       : qsTr("Direct PipeWire & PulseAudio integration via pactl")
                             }
                             InfoRow {
                                 label: qsTr("Virtual Mic Endpoint:")
-                                value: qsTr("Caster Soundboard Mic (caster_sink.monitor)")
+                                value: (typeof audioRoutingController !== "undefined")
+                                       ? ((audioRoutingController.isRouting ? qsTr("Active — ") : qsTr("Inactive — ")) + (audioRoutingController.virtualMicName || "Caster Soundboard Mic"))
+                                       : qsTr("Caster Soundboard Mic (caster_sink.monitor)")
+                            }
+                            InfoRow {
+                                label: qsTr("Platform & Desktop:")
+                                value: (root.sysInfo && root.sysInfo.distro)
+                                       ? (root.sysInfo.distro + " • " + (root.sysInfo.desktopEnvironment || "Linux"))
+                                       : qsTr("Linux Desktop")
+                            }
+                            InfoRow {
+                                label: qsTr("Display & Runtime:")
+                                value: (root.sysInfo && root.sysInfo.displayServer)
+                                       ? (root.sysInfo.displayServer + " • Qt " + (root.sysInfo.qtRuntimeVersion || "6") + " (" + (root.sysInfo.packageFormat || "Native") + ")")
+                                       : qsTr("Qt 6")
                             }
                             InfoRow {
                                 label: qsTr("Direct Hardware Output:")

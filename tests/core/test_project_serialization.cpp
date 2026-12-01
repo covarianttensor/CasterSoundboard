@@ -2,6 +2,7 @@
 #include <QTemporaryDir>
 #include <QDataStream>
 #include "SoundboardProjectController.h"
+#include "SystemDiagnostics.h"
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -321,6 +322,61 @@ private slots:
         QCOMPARE(clonedIdx, 1);
         QCOMPARE(project.isDirty(), true);
         QCOMPARE(project.tabModel()->count(), 2);
+    }
+
+    void testSystemDiagnosticsParsingAndSanitization()
+    {
+        // 1. /etc/os-release parsing
+        const QString cachyOs = "NAME=\"CachyOS Linux\"\nPRETTY_NAME=\"CachyOS\"\nID=cachyos\n";
+        QCOMPARE(SystemDiagnostics::parseOsReleasePrettyName(cachyOs), QString("CachyOS"));
+
+        const QString fallbackOs = "NAME=\"Void Linux\"\nVERSION=\"rolling\"\n";
+        QCOMPARE(SystemDiagnostics::parseOsReleasePrettyName(fallbackOs), QString("Void Linux rolling"));
+
+        // 2. Package format detection
+        QCOMPARE(SystemDiagnostics::detectPackageFormat(true, "", "", "/app/bin"), QString("Flatpak"));
+        QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "/snap/castersoundboard/1", "", "/snap/castersoundboard/1/usr/bin"), QString("Snap"));
+        QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "/tmp/Caster.AppImage", "/tmp/.mount_xyz/usr/bin"), QString("AppImage"));
+        QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "", "/nix/store/abc-castersoundboard/bin"), QString("Nix"));
+        QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "", "/usr/bin"), QString("Native"));
+
+        // 3. Display server formatting
+        QCOMPARE(SystemDiagnostics::formatDisplayServer("wayland", "wayland-0", ":0", "wayland"), QString("Wayland (Qt QPA: wayland)"));
+        QCOMPARE(SystemDiagnostics::formatDisplayServer("wayland", "wayland-0", ":0", "xcb"), QString("XWayland (Qt QPA: xcb)"));
+        QCOMPARE(SystemDiagnostics::formatDisplayServer("x11", "", ":0", "xcb"), QString("X11 (Qt QPA: xcb)"));
+        QCOMPARE(SystemDiagnostics::formatDisplayServer("wayland", "wayland-0", ":0", "offscreen"), QString("Offscreen / Headless (Qt QPA: offscreen)"));
+
+        // 4. pactl info parsing
+        const QString pipewireInfo = "Server String: /run/user/1000/pulse/native\nServer Name: PulseAudio (on PipeWire 1.4.2)\nServer Version: 15.0.0\n";
+        QCOMPARE(SystemDiagnostics::parsePactlServerName(pipewireInfo), QString("PulseAudio (on PipeWire 1.4.2)"));
+
+        const QString pulseInfo = "Server Name: pulseaudio\nServer Version: 17.0\n";
+        QCOMPARE(SystemDiagnostics::parsePactlServerName(pulseInfo), QString("pulseaudio 17.0"));
+
+        // 5. Desktop environment version extraction
+        QCOMPARE(SystemDiagnostics::parseDesktopVersion("KDE Plasma", "plasmashell 6.3.4"), QString("KDE Plasma 6.3.4"));
+        QCOMPARE(SystemDiagnostics::parseDesktopVersion("GNOME", "GNOME Shell 48.1"), QString("GNOME 48.1"));
+        QCOMPARE(SystemDiagnostics::parseDesktopVersion("Hyprland", "Hyprland 0.49.0 built from branch main"), QString("Hyprland 0.49.0"));
+
+        // 6. Privacy path sanitization
+        QCOMPARE(SystemDiagnostics::sanitizePathForDiagnostics("/home/alice/Shows/podcast.caster", "/home/alice"),
+                 QString("~/Shows/podcast.caster"));
+        QCOMPARE(SystemDiagnostics::sanitizePathForDiagnostics("/home/alice", "/home/alice"),
+                 QString("~"));
+        QCOMPARE(SystemDiagnostics::sanitizePathForDiagnostics("/opt/shows/live.caster", "/home/alice"),
+                 QString("/opt/shows/live.caster"));
+
+        // 7. Live collection via SoundboardProjectController returns expected keys
+        SoundboardProjectController project;
+        const QVariantMap diag = project.systemDiagnostics(true);
+        QVERIFY(!diag.value("distro").toString().isEmpty());
+        QVERIFY(!diag.value("kernel").toString().isEmpty());
+        QVERIFY(!diag.value("arch").toString().isEmpty());
+        QVERIFY(!diag.value("packageFormat").toString().isEmpty());
+        QVERIFY(!diag.value("desktopEnvironment").toString().isEmpty());
+        QVERIFY(!diag.value("displayServer").toString().isEmpty());
+        QVERIFY(!diag.value("qtRuntimeVersion").toString().isEmpty());
+        QVERIFY(!diag.value("qtBuildVersion").toString().isEmpty());
     }
 };
 

@@ -755,6 +755,10 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     onActionHotkeyPromptRequested: (action) => openActionHotkeyPrompt(action)
+                    onOpenWaylandShortcutsDocsRequested: {
+                        sidebar.currentIndex = 4;
+                        documentationView.focusWaylandShortcuts();
+                    }
                 }
 
                 Views.DocumentationView {

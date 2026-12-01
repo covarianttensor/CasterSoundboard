@@ -5,6 +5,7 @@
 #include <QKeySequence>
 #include <QMap>
 #include <QKeyEvent>
+#include <QElapsedTimer>
 
 #include "SoundTileController.h"
 #include "SoundboardProjectController.h"
@@ -34,6 +35,9 @@ public:
     // In-app key dispatch (returns true if an assigned hotkey matched and triggered)
     Q_INVOKABLE bool handleKeyEvent(QKeyEvent *event);
 
+    // XDG GlobalShortcuts portal dispatch (Wayland system-wide hotkeys)
+    Q_INVOKABLE bool handlePortalShortcut(const QString &shortcutId, const QString &triggerDescription = QString());
+
     // Helpers to format keyboard shortcuts for UI prompts
     Q_INVOKABLE QString keySequenceToString(int key, int modifiers) const;
     Q_INVOKABLE QString modifiersToString(int modifiers) const;
@@ -57,6 +61,8 @@ private slots:
 
 private:
     void rebuildMap();
+    void recordPortalTrigger(const QString &actionKey);
+    bool wasRecentlyTriggeredByPortal(const QString &actionKey) const;
 
     bool m_isMuted{false};
     bool m_isCapturingKey{false};
@@ -67,6 +73,8 @@ private:
     QMap<QKeySequence, int> m_defaultTabKeyMap;
     QKeySequence m_stopAllSeq;
     QKeySequence m_duckingSeq;
+    QElapsedTimer m_portalTimer;
+    QMap<QString, qint64> m_recentPortalTriggersMs;
 };
 
 #endif // HOTKEYMANAGER_H

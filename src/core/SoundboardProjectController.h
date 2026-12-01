@@ -127,6 +127,8 @@ public:
     QAudioDevice currentAudioOutputDevice() const;
     Q_INVOKABLE void refreshAudioDevices();
     Q_INVOKABLE void copyToClipboard(const QString &text);
+    Q_INVOKABLE QVariantMap systemDiagnostics(bool forceRefresh = false) const;
+    Q_INVOKABLE QString sanitizePathForDiagnostics(const QString &filePath) const;
     Q_INVOKABLE bool isLegacyFile(const QString &filePath) const;
 
     // Serialization

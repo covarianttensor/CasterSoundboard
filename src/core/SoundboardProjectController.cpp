@@ -4,8 +4,10 @@
 #include "SoundTileController.h"
 #include "PttController.h"
 #include "LegacyProjectImporter.h"
+#include "SystemDiagnostics.h"
 #include "CasterVersion.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -699,6 +701,16 @@ void SoundboardProjectController::copyToClipboard(const QString &text)
     if (auto clip = QGuiApplication::clipboard()) {
         clip->setText(text);
     }
+}
+
+QVariantMap SoundboardProjectController::systemDiagnostics(bool forceRefresh) const
+{
+    return SystemDiagnostics::collect(forceRefresh);
+}
+
+QString SoundboardProjectController::sanitizePathForDiagnostics(const QString &filePath) const
+{
+    return SystemDiagnostics::sanitizePathForDiagnostics(filePath, QDir::homePath());
 }
 
 QString SoundboardProjectController::appVersion() const

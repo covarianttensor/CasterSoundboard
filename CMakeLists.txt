@@ -56,6 +56,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia Network Test)
+find_package(Qt6 QUIET COMPONENTS DBus)
 
 # -------------------------------------------------------------
 # Core C++ Soundboard Engine Library
@@ -71,6 +72,10 @@ set(CORE_SOURCES
     src/core/SoundboardProjectController.cpp
     src/core/HotkeyManager.h
     src/core/HotkeyManager.cpp
+    src/core/WaylandGlobalShortcuts.h
+    src/core/WaylandGlobalShortcuts.cpp
+    src/core/SystemDiagnostics.h
+    src/core/SystemDiagnostics.cpp
     src/core/OscServerController.h
     src/core/OscServerController.cpp
     src/core/AudioRoutingController.h
@@ -111,6 +116,11 @@ target_link_libraries(CasterCore PUBLIC
     Qt6::Multimedia
     Qt6::Network
 )
+
+if(TARGET Qt6::DBus)
+    target_link_libraries(CasterCore PUBLIC Qt6::DBus)
+    target_compile_definitions(CasterCore PUBLIC CASTER_HAS_QTDBUS=1)
+endif()
 
 # -------------------------------------------------------------
 # QML Application Executable

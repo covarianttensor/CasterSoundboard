@@ -6,6 +6,7 @@ Item {
     id: root
 
     signal actionHotkeyPromptRequested(string action)
+    signal openWaylandShortcutsDocsRequested()
 
     component DarkTextField : TextField {
         id: dtf
@@ -147,7 +148,7 @@ Item {
                         }
 
                         Text {
-                            text: qsTr("Control whether sound tile hotkeys trigger only on the currently active tab (Bank Mode) or trigger sounds globally across all tabs.")
+                            text: qsTr("Control whether in-app sound tile hotkeys trigger only on the currently active tab (Bank Mode) or across all tabs.")
                             color: "#AAAAAA"
                             font.pointSize: 9.5
                             wrapMode: Text.WordWrap
@@ -268,13 +269,13 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: 2
                                         Text {
-                                            text: qsTr("Global (All Tabs)")
+                                            text: qsTr("All Tabs (Project-Wide)")
                                             color: (typeof projectController !== "undefined" && projectController.hotkeyScope === 1) ? "#FFFFFF" : "#CCCCCC"
                                             font.bold: true
                                             font.pointSize: 9.5
                                         }
                                         Text {
-                                            text: qsTr("Tile hotkeys trigger regardless of which tab is currently active.")
+                                            text: qsTr("In-app tile hotkeys trigger regardless of which tab is currently active.")
                                             color: "#888888"
                                             font.pointSize: 8.5
                                         }
@@ -284,6 +285,395 @@ Item {
                     }
                 }
             }
+
+                // Wayland Global Shortcuts (XDG Desktop Portal)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: waylandShortcutsCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: (typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.isConnected) ? "#2E4F44" : "#33373B"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: waylandShortcutsCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 12
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("Wayland Global Shortcuts (XDG Portal)")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+
+                            Rectangle {
+                                property bool connected: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.isConnected
+                                implicitHeight: 22
+                                implicitWidth: waylandStatusText.implicitWidth + 16
+                                radius: 11
+                                color: connected ? "#14352A" : "#282C32"
+                                border.color: connected ? "#10B981" : "#454B54"
+                                border.width: 1
+
+                                Text {
+                                    id: waylandStatusText
+                                    anchors.centerIn: parent
+                                    text: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.statusText : qsTr("Unavailable")
+                                    color: parent.connected ? "#34D399" : "#9CA3AF"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Button {
+                                text: qsTr("? How It Works")
+                                Layout.preferredHeight: 28
+                                implicitWidth: wlHelpBtnText.implicitWidth + 20
+                                background: Rectangle {
+                                    color: parent.hovered ? "#3A2654" : "#281D38"
+                                    radius: 6
+                                    border.color: parent.hovered ? "#A855F7" : "#6D28D9"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: wlHelpBtnText
+                                    text: parent.text
+                                    color: "#D8B4FE"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: root.openWaylandShortcutsDocsRequested()
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("Trigger sounds, Panic Stop, and Ducking globally while unfocused on Wayland (KDE Plasma, GNOME 48+, Hyprland). Sync registers your tiles and controls with your desktop's Shortcuts settings so you can bind keys like F13–F24.")
+                            color: "#AAAAAA"
+                            font.pointSize: 9.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        // Action Buttons Row
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Button {
+                                text: qsTr("Sync Shortcuts with Desktop")
+                                enabled: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.isConnected
+                                Layout.preferredHeight: 34
+                                implicitWidth: syncBtnText.implicitWidth + 28
+                                background: Rectangle {
+                                    color: !parent.enabled ? "#2B2F36" : (parent.hovered ? "#9D3BF0" : "#8E2DE2")
+                                    radius: 6
+                                }
+                                contentItem: Text {
+                                    id: syncBtnText
+                                    text: parent.text
+                                    color: parent.enabled ? "#FFFFFF" : "#6B7280"
+                                    font.bold: true
+                                    font.pointSize: 9.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    if (typeof waylandGlobalShortcuts !== "undefined") {
+                                        waylandGlobalShortcuts.syncShortcuts();
+                                    }
+                                }
+                            }
+
+                            Button {
+                                text: qsTr("Configure in System")
+                                enabled: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.isConnected
+                                visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.canConfigure
+                                Layout.preferredHeight: 34
+                                implicitWidth: cfgBtnText.implicitWidth + 24
+                                background: Rectangle {
+                                    color: !parent.enabled ? "#24272C" : (parent.hovered ? "#383E46" : "#282C32")
+                                    radius: 6
+                                    border.color: parent.enabled ? "#4A525D" : "#33373B"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: cfgBtnText
+                                    text: parent.text
+                                    color: parent.enabled ? "#FFFFFF" : "#6B7280"
+                                    font.bold: true
+                                    font.pointSize: 9.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    if (typeof waylandGlobalShortcuts !== "undefined") {
+                                        waylandGlobalShortcuts.openSystemConfiguration();
+                                    }
+                                }
+                            }
+
+                            Button {
+                                text: qsTr("Refresh")
+                                enabled: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.isAvailable
+                                Layout.preferredHeight: 34
+                                implicitWidth: refBtnText.implicitWidth + 20
+                                background: Rectangle {
+                                    color: !parent.enabled ? "#24272C" : (parent.hovered ? "#383E46" : "#282C32")
+                                    radius: 6
+                                    border.color: parent.enabled ? "#4A525D" : "#33373B"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: refBtnText
+                                    text: parent.text
+                                    color: parent.enabled ? "#CCCCCC" : "#6B7280"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    if (typeof waylandGlobalShortcuts !== "undefined") {
+                                        waylandGlobalShortcuts.refreshShortcuts();
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        // Optional Active-Bank Slots toggle
+                        CheckBox {
+                            id: exposeBankSlotsCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            checked: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.exposeBankSlots : false
+                            onToggled: {
+                                if (typeof waylandGlobalShortcuts !== "undefined") {
+                                    waylandGlobalShortcuts.exposeBankSlots = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: exposeBankSlotsCb.leftPadding
+                                y: exposeBankSlotsCb.height / 2 - height / 2
+                                radius: 4
+                                color: exposeBankSlotsCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: exposeBankSlotsCb.checked ? "#A855F7" : (exposeBankSlotsCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: exposeBankSlotsCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: exposeBankSlotsCb.indicator.width + exposeBankSlotsCb.spacing
+                                text: qsTr("Expose 12 reusable Active-Tab Slots (Tile 1–12) so keys like F13–F24 follow your active tab in Bank Mode")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        // Wayland Opt-In Activation Tip
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: waylandTipRow.implicitHeight + 16
+                            Layout.preferredHeight: implicitHeight
+                            radius: 6
+                            color: "#1B222C"
+                            border.color: "#2B3B52"
+                            border.width: 1
+
+                            RowLayout {
+                                id: waylandTipRow
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.preferredWidth: 34
+                                    Layout.preferredHeight: 20
+                                    Layout.alignment: Qt.AlignTop
+                                    Layout.topMargin: 1
+                                    radius: 4
+                                    color: "#1E3A5F"
+                                    border.color: "#3B82F6"
+                                    border.width: 1
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: qsTr("TIP")
+                                        color: "#93C5FD"
+                                        font.bold: true
+                                        font.pointSize: 7.5
+                                    }
+                                }
+
+                                Text {
+                                    text: qsTr("For security, Wayland registers newly synced shortcuts disabled by default. Tick the checkbox or assign keys once in the system dialog (or System Settings → Keyboard → Shortcuts → Applications → Caster Soundboard) to activate them — your bindings are saved automatically across restarts.")
+                                    color: "#B6C2D2"
+                                    font.pointSize: 8.5
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+
+                        // Last Error Alert (only visible if portal returned an error)
+                        Text {
+                            visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.lastError.length > 0
+                            text: typeof waylandGlobalShortcuts !== "undefined" ? qsTr("Portal notice: %1").arg(waylandGlobalShortcuts.lastError) : ""
+                            color: "#F59E0B"
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        // PTT Key Overlap Warning (only visible when an active PTT key collides with a bound Wayland shortcut)
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: pttConflictCol.implicitHeight + 16
+                            Layout.preferredHeight: implicitHeight
+                            radius: 6
+                            color: "#2C2214"
+                            border.color: "#F59E0B"
+                            border.width: 1
+                            visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.pttConflicts.length > 0
+
+                            ColumnLayout {
+                                id: pttConflictCol
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 4
+
+                                Text {
+                                    text: qsTr("PTT Key Conflict Detected")
+                                    color: "#FBBF24"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                }
+
+                                Repeater {
+                                    model: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.pttConflicts : []
+                                    delegate: Text {
+                                        text: "• " + modelData
+                                        color: "#FDE68A"
+                                        font.pointSize: 8.5
+                                        wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                            }
+                        }
+
+                        // Active Compositor Bindings Preview
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: boundListCol.implicitHeight + 20
+                            Layout.preferredHeight: implicitHeight
+                            radius: 6
+                            color: "#181A1D"
+                            border.color: "#33383E"
+                            border.width: 1
+                            visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.isConnected
+
+                            ColumnLayout {
+                                id: boundListCol
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Text {
+                                        text: typeof waylandGlobalShortcuts !== "undefined"
+                                              ? qsTr("Compositor-Registered Global Shortcuts (%1)").arg(waylandGlobalShortcuts.boundShortcutCount)
+                                              : ""
+                                        color: "#C084FC"
+                                        font.bold: true
+                                        font.pointSize: 9
+                                        Layout.fillWidth: true
+                                    }
+
+                                    Text {
+                                        visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.lastRefreshedText.length > 0
+                                        text: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.lastRefreshedText : ""
+                                        color: "#6B7280"
+                                        font.pointSize: 8
+                                    }
+                                }
+
+                                Text {
+                                    visible: typeof waylandGlobalShortcuts !== "undefined" && waylandGlobalShortcuts.boundShortcutCount === 0
+                                    text: qsTr("No shortcuts registered with the desktop yet. Click \"Sync Shortcuts with Desktop\" to register them.")
+                                    color: "#7E8590"
+                                    font.pointSize: 8.5
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                }
+
+                                Repeater {
+                                    model: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.boundShortcuts : []
+                                    delegate: RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Text {
+                                            text: modelData.description || modelData.id
+                                            color: "#E5E7EB"
+                                            font.pointSize: 9
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Rectangle {
+                                            implicitHeight: 22
+                                            implicitWidth: Math.max(54, portalTrigText.implicitWidth + 14)
+                                            radius: 4
+                                            color: "#222528"
+                                            border.color: (modelData.trigger && modelData.trigger.length > 0) ? "#10B981" : "#3A3F47"
+                                            border.width: 1
+
+                                            Text {
+                                                id: portalTrigText
+                                                anchors.centerIn: parent
+                                                text: (modelData.trigger && modelData.trigger.length > 0) ? modelData.trigger : qsTr("Unbound")
+                                                color: (modelData.trigger && modelData.trigger.length > 0) ? "#34D399" : "#6B7280"
+                                                font.bold: modelData.trigger && modelData.trigger.length > 0
+                                                font.pointSize: 8.5
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Global & Top Bar Action Shortcuts Setting
                 Rectangle {

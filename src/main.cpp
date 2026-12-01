@@ -14,6 +14,7 @@
 
 #include "SoundboardProjectController.h"
 #include "HotkeyManager.h"
+#include "WaylandGlobalShortcuts.h"
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -142,6 +143,7 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setApplicationName("CasterSoundboard");
     app.setApplicationDisplayName("Caster Soundboard");
+    app.setDesktopFileName(QStringLiteral("io.github.covarianttensor.CasterSoundboard"));
     app.setOrganizationName("JupiterBroadcasting");
     app.setOrganizationDomain("jupiterbroadcasting.com");
     app.setApplicationVersion(CASTER_VERSION_STRING);
@@ -221,6 +223,7 @@ int main(int argc, char *argv[])
     // Register CasterCore C++ models & controllers with QML engine
     qmlRegisterType<SoundboardProjectController>("CasterCore", 1, 0, "SoundboardProjectController");
     qmlRegisterType<HotkeyManager>("CasterCore", 1, 0, "HotkeyManager");
+    qmlRegisterType<WaylandGlobalShortcuts>("CasterCore", 1, 0, "WaylandGlobalShortcuts");
     qmlRegisterType<SoundboardTabModel>("CasterCore", 1, 0, "SoundboardTabModel");
     qmlRegisterType<SoundboardGridModel>("CasterCore", 1, 0, "SoundboardGridModel");
     qmlRegisterType<SoundTileController>("CasterCore", 1, 0, "SoundTileController");
@@ -232,6 +235,15 @@ int main(int argc, char *argv[])
     SoundboardProjectController projectController;
     HotkeyManager hotkeyManager;
     hotkeyManager.monitorProject(&projectController);
+
+    WaylandGlobalShortcuts waylandGlobalShortcuts;
+    waylandGlobalShortcuts.setProjectController(&projectController);
+    QObject::connect(&waylandGlobalShortcuts, &WaylandGlobalShortcuts::shortcutActivated,
+                     &hotkeyManager, [&hotkeyManager, &waylandGlobalShortcuts](const QString &shortcutId) {
+                         hotkeyManager.handlePortalShortcut(
+                             shortcutId,
+                             waylandGlobalShortcuts.triggerDescriptionForId(shortcutId));
+                     });
 
     OscServerController oscController;
     oscController.setProjectController(&projectController);
@@ -335,6 +347,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("projectController", &projectController);
     engine.rootContext()->setContextProperty("hotkeyManager", &hotkeyManager);
+    engine.rootContext()->setContextProperty("waylandGlobalShortcuts", &waylandGlobalShortcuts);
     engine.rootContext()->setContextProperty("oscController", &oscController);
     engine.rootContext()->setContextProperty("audioRoutingController", &audioRoutingController);
     engine.rootContext()->setContextProperty("webRemoteController", &webRemoteController);
@@ -361,6 +374,10 @@ int main(int argc, char *argv[])
     // Install application-wide hotkey event filter
     GlobalHotkeyFilter hotkeyFilter(&hotkeyManager, &app);
     app.installEventFilter(&hotkeyFilter);
+
+    // Initialize XDG Desktop Portal GlobalShortcuts once the event loop starts
+    // (lets Qt QPA finish its own portal registration first on Qt 6.12+, skips D-Bus in offscreen mode)
+    QTimer::singleShot(0, &waylandGlobalShortcuts, &WaylandGlobalShortcuts::initialize);
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, []() { QCoreApplication::exit(-1); },
