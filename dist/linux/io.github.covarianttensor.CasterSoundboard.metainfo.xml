@@ -58,6 +58,11 @@
   <url type="help">https://github.com/covarianttensor/CasterSoundboard/tree/main/docs</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.2.0" date="2026-12-01">
+      <description>
+        <p>Added native Wayland Global Shortcuts via the XDG Desktop Portal (with optional F13-F24 Active-Tab Bank Slots and PTT key-conflict detection), rich System Diagnostics and an in-app documentation guide, GPG-signed self-hosted Flatpak repository publishing for Discover and GNOME Software, Ubuntu 26.04 LTS (resolute) .deb and Launchpad PPA support, and native packages for Fedora/RPM, Snap, Arch Linux, and Void Linux (XBPS).</p>
+      </description>
+    </release>
     <release version="2.1.2" date="2026-10-18">
       <description>
         <p>Enabled virtual audio routing in Flatpak sandboxes, resolved blank dropdown items in the audio device selector, fixed boundary alignment on audio cards and shortcut dialogs, and increased default window width to prevent top bar buttons from clipping.</p>
