@@ -238,10 +238,23 @@ Discovery PulseCompatBackend::enumerateDevices() {
         pipeWireKnown = discovery.backend.contains("PipeWire", Qt::CaseInsensitive);
         cards = list("cards"); sinks = list("sinks"); sources = list("sources");
         discovery.endpoints = decodeDevices(cards, sinks, sources);
+        const QString defaultSinkName = i.value("default_sink_name").toString();
+        const QString defaultSourceName = i.value("default_source_name").toString();
+        for (const auto &ep : discovery.endpoints) {
+            if (!ep.available) continue;
+            if (!ep.input && !defaultSinkName.isEmpty() && resolve(ep, sinks) == defaultSinkName) {
+                if (discovery.defaultOutputEndpointId.isEmpty() || ep.active)
+                    discovery.defaultOutputEndpointId = ep.id;
+            }
+            if (ep.input && !defaultSourceName.isEmpty() && resolve(ep, sources) == defaultSourceName) {
+                if (discovery.defaultInputEndpointId.isEmpty() || ep.active)
+                    discovery.defaultInputEndpointId = ep.id;
+            }
+        }
         discovery.capabilities = {true, true, true, true, true, false};
-        discovery.status = running ? "Routing active (playback redirection experimental)" : "Ready — changes are applied only with Apply";
-        discovery.status += "\nCurrent system default input: " + i.value("default_source_name").toString();
-        discovery.status += "\nCurrent system default output: " + i.value("default_sink_name").toString();
+        discovery.status = running ? "Routing active — desktop default output untouched" : "Ready — virtual audio routing inactive";
+        discovery.status += "\nCurrent system default input: " + defaultSourceName;
+        discovery.status += "\nCurrent system default output: " + defaultSinkName;
         int attentionCount = 0;
         for (auto e : discovery.endpoints) if (!e.healthWarning.isEmpty()) ++attentionCount;
         if (attentionCount) discovery.status += QString("\n%1 device endpoint(s) are disabled or missing. Select a device in Device recovery to inspect recovery options.").arg(attentionCount);
@@ -426,7 +439,13 @@ Plan PulseCompatBackend::validateConfiguration(const Configuration &desired) {
     try {
         auto d = enumerateDevices(); if (!d.error.isEmpty()) fail(d.error);
         QVector<Endpoint> selected;
-        auto output = endpoint(desired.systemOutput); if (output.input) fail("Choose a playback output."); selected << output;
+        const bool manageSystemOutput = !desired.systemOutput.isEmpty();
+        Endpoint output;
+        if (manageSystemOutput) {
+            output = endpoint(desired.systemOutput);
+            if (output.input) fail("Choose a playback output.");
+            selected << output;
+        }
         if (desired.mix) { auto e = endpoint(desired.microphone); if (!e.input) fail("Choose a physical microphone."); selected << e; }
         if (desired.monitor) { auto e = endpoint(desired.monitorOutput); if (e.input) fail("Choose a monitoring output."); selected << e; }
         QMap<QString, QStringList> choices;
@@ -450,7 +469,19 @@ Plan PulseCompatBackend::validateConfiguration(const Configuration &desired) {
             auto current = c.value("active_profile").toString(); QString best = current; int priority = std::numeric_limits<int>::min();
             if (!choices[name].contains(current)) {
                 auto profiles = named(c.value("profiles"));
-                for (auto p : choices[name]) if (profiles.value(p).toObject().value("priority").toInt() > priority) {
+                // Preserve already-active playback/capture directions on duplex cards when activating the other direction.
+                const bool preserveSinks = profiles.value(current).toObject().value("sinks").toInt() > 0;
+                const bool preserveSources = profiles.value(current).toObject().value("sources").toInt() > 0;
+                QStringList preferred;
+                for (auto p : choices[name]) {
+                    const auto po = profiles.value(p).toObject();
+                    if ((!preserveSinks || po.value("sinks").toInt() > 0) &&
+                        (!preserveSources || po.value("sources").toInt() > 0)) {
+                        preferred << p;
+                    }
+                }
+                const QStringList &candidates = preferred.isEmpty() ? choices[name] : preferred;
+                for (auto p : candidates) if (profiles.value(p).toObject().value("priority").toInt() > priority) {
                     best = p; priority = profiles.value(p).toObject().value("priority").toInt();
                 }
                 transitions[name] = best;
@@ -458,7 +489,7 @@ Plan PulseCompatBackend::validateConfiguration(const Configuration &desired) {
             }
         }
         plan.metadata["profiles"] = transitions;
-        plan.changes << "Global system playback output: " + output.label;
+        if (manageSystemOutput) plan.changes << "Global system playback output: " + output.label;
         QString micDisplay = desired.virtualMicName.trimmed();
         micDisplay.replace(QRegularExpression("\\s+"), "_");
         micDisplay.remove(QRegularExpression("[^A-Za-z0-9_.-]"));
@@ -585,17 +616,18 @@ Result PulseCompatBackend::apply(const Plan &supplied) {
             }
         }
         // Profile changes can complete asynchronously on PipeWire.
+        const bool manageSystemOutput = !desired.systemOutput.isEmpty();
         QString input, output, monitor;
         for (int retry = 0; retry < 10; ++retry) {
             auto d = enumerateDevices(); if (!d.error.isEmpty()) fail(d.error);
-            output = resolve(endpoint(desired.systemOutput), sinks);
+            output = manageSystemOutput ? resolve(endpoint(desired.systemOutput), sinks) : QString();
             input = desired.mix ? resolve(endpoint(desired.microphone), sources) : QString();
             monitor = desired.monitor ? resolve(endpoint(desired.monitorOutput), sinks) : QString();
-            if (!output.isEmpty() && (!desired.mix || !input.isEmpty()) && (!desired.monitor || !monitor.isEmpty())) break;
+            if ((!manageSystemOutput || !output.isEmpty()) && (!desired.mix || !input.isEmpty()) && (!desired.monitor || !monitor.isEmpty())) break;
             QThread::msleep(100);
         }
-        if (output.isEmpty() || (desired.mix && input.isEmpty()) || (desired.monitor && monitor.isEmpty())) fail("Selected endpoint did not appear after profile activation.");
-        if (desired.monitor && output == monitor && desired.systemOutput != desired.monitorOutput) fail("The selected output ports share one sink; choose the same port or separate devices.");
+        if ((manageSystemOutput && output.isEmpty()) || (desired.mix && input.isEmpty()) || (desired.monitor && monitor.isEmpty())) fail("Selected endpoint did not appear after profile activation.");
+        if (manageSystemOutput && desired.monitor && output == monitor && desired.systemOutput != desired.monitorOutput) fail("The selected output ports share one sink; choose the same port or separate devices.");
         auto setPort = [&](const QString &id, const QString &device, bool isInput) {
             auto e = endpoint(id); const QString port = e.metadata.value("port").toString();
             if (port.isEmpty()) return;
@@ -607,7 +639,7 @@ Result PulseCompatBackend::apply(const Plan &supplied) {
                 command({"set-" + kind + "-port", device, port}); portChanges.append({kind, device, previous, port}); return;
             }
         };
-        setPort(desired.systemOutput, output, false);
+        if (manageSystemOutput) setPort(desired.systemOutput, output, false);
         if (desired.mix) setPort(desired.microphone, input, true);
         if (desired.monitor) setPort(desired.monitorOutput, monitor, false);
         if (boardSink.isEmpty()) {
@@ -677,16 +709,21 @@ Result PulseCompatBackend::apply(const Plan &supplied) {
             if (!appliedSource.isEmpty() && before.value("default_source_name").toString() == appliedSource) newDefaultSource = previousSource;
             restoreSource();
         }
-        newDefaultSink = output; command({"set-default-sink", output});
-        bool defaultsReady = false;
-        for (int retry = 0; retry < 10; ++retry) {
-            auto now = info();
-            defaultsReady = now.value("default_sink_name").toString() == output &&
-                (newDefaultSource.isEmpty() || now.value("default_source_name").toString() == newDefaultSource);
-            if (defaultsReady) break;
-            QThread::msleep(50);
+        if (manageSystemOutput) {
+            newDefaultSink = output;
+            command({"set-default-sink", output});
         }
-        if (!defaultsReady) fail("Audio server did not retain the requested defaults.");
+        if (!newDefaultSink.isEmpty() || !newDefaultSource.isEmpty()) {
+            bool defaultsReady = false;
+            for (int retry = 0; retry < 10; ++retry) {
+                auto now = info();
+                defaultsReady = (newDefaultSink.isEmpty() || now.value("default_sink_name").toString() == newDefaultSink) &&
+                    (newDefaultSource.isEmpty() || now.value("default_source_name").toString() == newDefaultSource);
+                if (defaultsReady) break;
+                QThread::msleep(50);
+            }
+            if (!defaultsReady) fail("Audio server did not retain the requested defaults.");
+        }
         sinks = list("sinks"); sources = list("sources");
         bool boardExists = false, voiceExists = !desired.mix;
         for (auto v : sinks) if (v.toObject().value("name").toString() == boardSink) boardExists = true;
@@ -739,7 +776,7 @@ Result PulseCompatBackend::stopManagedRouting() {
         try { unload(modules[i].id); } catch (const std::exception &e) { errors << QString::fromUtf8(e.what()); }
     }
     if (owned.isEmpty()) { loops.clear(); boardSink.clear(); micSink.clear(); micSource.clear(); appliedMicDescription.clear(); running = false; healthError.clear(); }
-    return {errors.isEmpty(), errors.isEmpty() ? "Routing stopped. Physical default output and card profiles retained." : "Partial cleanup:\n" + errors.join('\n'), {}, {}};
+    return {errors.isEmpty(), errors.isEmpty() ? "Routing stopped. Direct playback restored; system default output untouched." : "Partial cleanup:\n" + errors.join('\n'), {}, {}};
 }
 Result PulseCompatBackend::status() {
     if (!healthError.isEmpty()) return {false, healthError, boardSink, {}};
@@ -750,12 +787,10 @@ Result PulseCompatBackend::status() {
             bool found = false;
             for (auto v : sinks) if (v.toObject().value("name").toString() == boardSink) found = true;
             if (!found) fail("Managed soundboard sink disappeared. Stop routing and Apply again.");
-            if (!endpoint(effective.systemOutput).available ||
-                (effective.mix && !endpoint(effective.microphone).available) ||
-                (effective.monitor && !endpoint(effective.monitorOutput).available) ||
-                resolve(endpoint(effective.systemOutput), sinks).isEmpty() ||
-                (effective.mix && resolve(endpoint(effective.microphone), sources).isEmpty()) ||
-                (effective.monitor && resolve(endpoint(effective.monitorOutput), sinks).isEmpty())) fail("A selected device is disconnected. Stop routing and reconnect, then Apply.");
+            if ((!effective.systemOutput.isEmpty() && (!endpoint(effective.systemOutput).available || resolve(endpoint(effective.systemOutput), sinks).isEmpty())) ||
+                (effective.mix && (!endpoint(effective.microphone).available || resolve(endpoint(effective.microphone), sources).isEmpty())) ||
+                (effective.monitor && (!endpoint(effective.monitorOutput).available || resolve(endpoint(effective.monitorOutput), sinks).isEmpty())))
+                fail("A selected device is disconnected. Stop routing and reconnect, then Apply.");
         } catch (const std::exception &e) { return {false, QString::fromUtf8(e.what()), {}, {}}; }
     }
     return {true, d.status, boardSink, running && effective.mix ? micSource : QString()};
@@ -783,13 +818,26 @@ Result PulseCompatBackend::routePlayback(qint64 processId) {
         }
         for (auto v : streams) {
             const auto s = v.toObject();
-            const auto pid = s.value("properties").toObject().value("application.process.id");
+            const auto props = s.value("properties").toObject();
+            if (!props.value("caster.owner").toString().isEmpty()) continue;
+            const auto pid = props.value("application.process.id");
             const auto client = s.value("client");
             const auto owner = pid.isUndefined()
                 ? (client.isString() || client.isDouble() ? clientProcesses.value(str(client)) : QString())
                 : (pid.isString() || pid.isDouble() ? str(pid) : QString());
-            if (owner == QString::number(processId) && str(s.value("sink")) != index)
-                command({"move-sink-input", str(s.value("index")), boardSink});
+            if (owner == QString::number(processId) && str(s.value("sink")) != index) {
+                const auto moved = runner({"move-sink-input", str(s.value("index")), boardSink});
+                if (!moved.ok) {
+                    // Ignore transient "No such entity" (short clip finished before move) and
+                    // "Invalid argument" (native PipeWire Qt6 QPipewireAudioSink streams with
+                    // fixed targets, which Qt Multimedia retargets directly via QAudioOutput::setDevice).
+                    if (moved.error.contains("No such entity", Qt::CaseInsensitive) ||
+                        moved.error.contains("Invalid argument", Qt::CaseInsensitive)) {
+                        continue;
+                    }
+                    fail("pactl move-sink-input " + str(s.value("index")) + " " + boardSink + ": " + moved.error);
+                }
+            }
         }
         return {true, {}, boardSink, {}};
     } catch (const std::exception &e) { return {false, QString::fromUtf8(e.what()), {}, {}}; }

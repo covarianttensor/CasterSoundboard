@@ -336,10 +336,24 @@ void SoundTileController::setColor(const QString &c)
     emit colorChanged();
 }
 
+QAudioDevice SoundTileController::audioOutputDevice() const
+{
+    return m_audioOutput ? m_audioOutput->device() : QAudioDevice();
+}
+
 void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)
 {
-    if (m_audioOutput) {
-        m_audioOutput->setDevice(device);
+    if (!m_audioOutput)
+        return;
+
+    const bool changed = (m_audioOutput->device().id() != device.id());
+    m_audioOutput->setDevice(device);
+
+    // Qt 6.8 FFmpeg/PulseAudio backend workaround: re-attach QAudioOutput while stopped
+    // so the next playback opens the newly selected sink rather than reusing a cached stream target.
+    if (changed && m_player && m_player->playbackState() == QMediaPlayer::StoppedState) {
+        m_player->setAudioOutput(nullptr);
+        m_player->setAudioOutput(m_audioOutput);
     }
 }
 
@@ -396,6 +410,12 @@ void SoundTileController::playDirect()
 {
     if (m_filePath.isEmpty())
         return;
+
+    // Refresh the bound audio output device immediately prior to playback so
+    // "Default System Output" always tracks live desktop default sink changes.
+    if (m_outputDeviceResolver) {
+        setAudioOutputDevice(m_outputDeviceResolver());
+    }
 
     if (m_hasCueRegion) {
         qint64 startPos = m_cueBeginMs;

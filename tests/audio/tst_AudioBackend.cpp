@@ -569,6 +569,92 @@ private slots:
             QJsonObject{{"index",701},{"sink",1},{"properties",QJsonObject{{"application.process.id","4321"},{"application.name","CasterSoundboard"}}}}};
         f.mutations.clear();QVERIFY(b.routePlayback(1234).ok);QCOMPARE(f.mutations.size(),1);QVERIFY(f.mutations[0].startsWith("move-sink-input 700 "));
     }
+    void routingWithoutSystemOutputLeavesDefaultSinkUntouched() {
+        FakeServer f;
+        f.defaultSink = "sink.card.focusrite";
+        PulseCompatBackend b([&](const QStringList &a) { return f.run(a); });
+
+        // Discovery must resolve the server's actual default sink/source, not blindly device #0.
+        auto d = b.probe();
+        QVERIFY2(d.error.isEmpty(), qPrintable(d.error));
+        QCOMPARE(d.defaultOutputEndpointId, QString("card.focusrite|output|analog-output"));
+        QCOMPARE(d.defaultInputEndpointId, QString("card.focusrite|input|analog-input"));
+
+        Configuration c;
+        c.microphone = "card.focusrite|input|analog-input";
+        c.systemOutput.clear(); // Option A: never touch desktop global default sink
+        c.monitorOutput = "card.jbl|output|analog-output";
+        c.mix = true;
+        c.monitor = true;
+        c.defaultInput = false;
+
+        auto plan = b.validateConfiguration(c);
+        QVERIFY2(plan.error.isEmpty(), qPrintable(plan.error));
+        auto r = b.apply(plan);
+        QVERIFY2(r.ok, qPrintable(r.message));
+        QVERIFY(b.status().ok);
+
+        // Verify pactl set-default-sink was never invoked and defaultSink stayed untouched.
+        for (const QString &cmd : f.mutations) {
+            QVERIFY2(!cmd.startsWith("set-default-sink"), qPrintable("Unexpected mutation: " + cmd));
+        }
+        QCOMPARE(f.defaultSink, QString("sink.card.focusrite"));
+
+        QVERIFY(b.stopManagedRouting().ok);
+        QCOMPARE(f.defaultSink, QString("sink.card.focusrite"));
+        QCOMPARE(f.lists["modules"].size(), 0);
+    }
+    void activatingMicOnDuplexCardPreservesOutputWithoutSystemOutput() {
+        FakeServer f;
+        f.outputOnly();
+        PulseCompatBackend b([&](const QStringList &a) { return f.run(a); });
+
+        Configuration c;
+        c.microphone = "card.focusrite|input|analog-input";
+        c.systemOutput.clear();
+        c.mix = true;
+        c.monitor = false;
+        c.defaultInput = false;
+
+        auto plan = b.validateConfiguration(c);
+        QVERIFY2(plan.error.isEmpty(), qPrintable(plan.error));
+        QCOMPARE(plan.metadata["profiles"].toMap()["card.focusrite"].toString(),
+                 QString("output:analog-stereo+input:analog-stereo"));
+        auto r = b.apply(plan);
+        QVERIFY2(r.ok, qPrintable(r.message));
+        for (const QString &cmd : f.mutations) {
+            QVERIFY2(!cmd.startsWith("set-default-sink"), qPrintable("Unexpected mutation: " + cmd));
+        }
+        QVERIFY(b.stopManagedRouting().ok);
+    }
+    void routePlaybackToleratesNativePipeWireAndEndedStreams() {
+        FakeServer f;
+        QString failReason;
+        PulseCompatBackend b([&](const QStringList &a) {
+            if (a[0] == "move-sink-input" && !failReason.isEmpty()) {
+                return CommandResult{false, {}, failReason};
+            }
+            return f.run(a);
+        });
+        QVERIFY(b.apply(b.validateConfiguration(f.config())).ok);
+        f.lists["sink-inputs"] = QJsonArray{
+            QJsonObject{{"index", 2693}, {"sink", 66}, {"properties", QJsonObject{{"application.process.id", "1234"}}}}
+        };
+
+        // Native PipeWire streams (Qt 6.10+ QPipewireAudioSink) return Invalid argument on pactl move-sink-input
+        failReason = "Failure: Invalid argument";
+        QVERIFY(b.routePlayback(1234).ok);
+
+        // Short sound clips that finished before move-sink-input return No such entity
+        failReason = "Failure: No such entity";
+        QVERIFY(b.routePlayback(1234).ok);
+
+        // Genuine server errors must still fail loudly
+        failReason = "Connection failure: Connection refused";
+        QVERIFY(!b.routePlayback(1234).ok);
+
+        QVERIFY(b.stopManagedRouting().ok);
+    }
 };
 QTEST_GUILESS_MAIN(AudioTests)
 #include "tst_AudioBackend.moc"

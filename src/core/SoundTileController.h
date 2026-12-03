@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QMediaPlayer>
 #include <QAudioOutput>
+#include <QAudioDevice>
 #include <functional>
 
 class SoundTileController : public QObject
@@ -102,6 +103,10 @@ public:
     void setStopCoordinator(std::function<void(SoundTileController*)> coordinator) {
         m_stopCoordinator = coordinator;
     }
+    void setOutputDeviceResolver(std::function<QAudioDevice()> resolver) {
+        m_outputDeviceResolver = std::move(resolver);
+    }
+    QAudioDevice audioOutputDevice() const;
 
 public slots:
     void trigger();
@@ -167,6 +172,7 @@ private:
     QAudioOutput *m_audioOutput{nullptr};
     std::function<void(SoundTileController*, std::function<void()>)> m_playbackCoordinator;
     std::function<void(SoundTileController*)> m_stopCoordinator;
+    std::function<QAudioDevice()> m_outputDeviceResolver;
 };
 
 #endif // SOUNDTILECONTROLLER_H

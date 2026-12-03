@@ -159,13 +159,30 @@ void SoundboardProjectController::setOutputDeviceName(const QString &deviceName)
     emit outputDeviceNameChanged();
 }
 
+void SoundboardProjectController::setManagedRoutingSinkName(const QString &sinkName)
+{
+    if (m_managedRoutingSinkName == sinkName)
+        return;
+    m_managedRoutingSinkName = sinkName;
+    applyOutputDeviceToAllTiles();
+    emit managedRoutingSinkNameChanged();
+}
+
 QStringList SoundboardProjectController::availableAudioOutputs() const
 {
     QStringList list;
     list.append(tr("Default System Output"));
     const auto outputs = QMediaDevices::audioOutputs();
     for (const auto &dev : outputs) {
-        QString desc = dev.description();
+        const QString desc = dev.description();
+        const QString id = QString::fromUtf8(dev.id());
+        // Exclude Caster's own managed internal virtual sinks from the Direct Playback list
+        if (desc.contains("Caster_Soundboard", Qt::CaseInsensitive) ||
+            desc.contains("Caster Virtual Mic Mixer", Qt::CaseInsensitive) ||
+            id.startsWith("SoundboardSink", Qt::CaseInsensitive) ||
+            id.endsWith("_Mix", Qt::CaseInsensitive)) {
+            continue;
+        }
         if (!desc.isEmpty() && !list.contains(desc)) {
             list.append(desc);
         }
@@ -454,11 +471,16 @@ void SoundboardProjectController::applyDuckingToAllTiles()
 
 QAudioDevice SoundboardProjectController::currentAudioOutputDevice() const
 {
+    const QString &effectiveTarget = !m_managedRoutingSinkName.isEmpty()
+                                         ? m_managedRoutingSinkName
+                                         : m_outputDeviceName;
     const auto devices = QMediaDevices::audioOutputs();
-    if (!m_outputDeviceName.isEmpty() && m_outputDeviceName != tr("Default System Output")) {
+    if (!effectiveTarget.isEmpty() &&
+        effectiveTarget != tr("Default System Output") &&
+        effectiveTarget != QStringLiteral("Default System Output")) {
         // 1. Direct exact match on description or ID
         for (const auto &dev : devices) {
-            if (dev.description() == m_outputDeviceName || dev.id() == m_outputDeviceName.toUtf8()) {
+            if (dev.description() == effectiveTarget || dev.id() == effectiveTarget.toUtf8()) {
                 return dev;
             }
         }
@@ -467,9 +489,9 @@ QAudioDevice SoundboardProjectController::currentAudioOutputDevice() const
         for (const auto &dev : devices) {
             const QString desc = dev.description();
             const QByteArray id = dev.id();
-            if (id.contains(m_outputDeviceName.toUtf8()) ||
-                desc.contains(m_outputDeviceName, Qt::CaseInsensitive) ||
-                (m_outputDeviceName.contains("Soundboard", Qt::CaseInsensitive) &&
+            if (id.contains(effectiveTarget.toUtf8()) ||
+                desc.contains(effectiveTarget, Qt::CaseInsensitive) ||
+                (effectiveTarget.contains("Soundboard", Qt::CaseInsensitive) &&
                  (desc.contains("Caster_Soundboard", Qt::CaseInsensitive) ||
                   desc.contains("Caster Soundboard", Qt::CaseInsensitive) ||
                   desc.contains("Soundboard", Qt::CaseInsensitive)))) {
@@ -562,6 +584,9 @@ void SoundboardProjectController::setupPttCoordination()
                 if (m_pttController) {
                     m_pttController->coordinatePlaybackFinished(tile);
                 }
+            });
+            tile->setOutputDeviceResolver([this]() {
+                return currentAudioOutputDevice();
             });
         }
     }

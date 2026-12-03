@@ -230,6 +230,7 @@ Item {
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 4
                             Text {
                                 text: {
@@ -242,22 +243,24 @@ Item {
                                 color: "#FFFFFF"
                                 font.bold: true
                                 font.pointSize: 13
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
                             Text {
                                 text: (typeof audioRoutingController !== "undefined" && audioRoutingController.statusMessage.length > 0)
                                       ? audioRoutingController.statusMessage
-                                      : qsTr("Ready — changes are applied only with Apply")
+                                      : qsTr("Ready — virtual audio routing inactive")
                                 color: "#AAAAAA"
                                 font.pointSize: 10
-                                elide: Text.ElideRight
+                                wrapMode: Text.Wrap
                                 Layout.fillWidth: true
                             }
                         }
 
                         Button {
                             id: stopBtn
-                            text: qsTr("Stop Audio Sharing")
-                            Layout.preferredWidth: 160
+                            text: qsTr("Disable Audio Routing")
+                            Layout.preferredWidth: 180
                             Layout.preferredHeight: 44
                             visible: typeof audioRoutingController !== "undefined" && audioRoutingController.isRouting
                             onClicked: {
@@ -280,8 +283,9 @@ Item {
 
                         Button {
                             id: applyBtn
-                            text: qsTr("Apply Routing")
-                            Layout.preferredWidth: 150
+                            readonly property bool routingActive: typeof audioRoutingController !== "undefined" && audioRoutingController.isRouting
+                            text: routingActive ? qsTr("Apply Changes") : qsTr("Enable Audio Routing")
+                            Layout.preferredWidth: routingActive ? 150 : 180
                             Layout.preferredHeight: 44
                             enabled: typeof audioRoutingController !== "undefined" && !audioRoutingController.isBusy
                             onClicked: {
@@ -586,15 +590,19 @@ Item {
                                             model: (typeof audioRoutingController !== "undefined" && audioRoutingController.inputDevices.length > 0)
                                                    ? audioRoutingController.inputDevices
                                                    : [qsTr("None / Disconnected")]
-                                            currentIndex: {
-                                                if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedMicrophone)
-                                                    return 0;
-                                                var idx = micCombo.model.indexOf(audioRoutingController.selectedMicrophone);
-                                                return idx >= 0 ? idx : 0;
+                                            Binding {
+                                                target: micCombo
+                                                property: "currentIndex"
+                                                value: {
+                                                    if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedMicrophone)
+                                                        return 0;
+                                                    var idx = micCombo.model.indexOf(audioRoutingController.selectedMicrophone);
+                                                    return idx >= 0 ? idx : 0;
+                                                }
                                             }
                                             onActivated: (index) => {
                                                 if (typeof audioRoutingController !== "undefined") {
-                                                    audioRoutingController.selectedMicrophone = currentText;
+                                                    audioRoutingController.selectedMicrophone = micCombo.textAt(index);
                                                 }
                                             }
                                         }
@@ -951,7 +959,12 @@ Item {
                                         }
 
                                         Text {
-                                            text: qsTr("Where soundboard plays directly when virtual routing is off:")
+                                            readonly property string savedDirectOut: (typeof projectController !== "undefined" && projectController.outputDeviceName)
+                                                                                     ? projectController.outputDeviceName
+                                                                                     : qsTr("Default System Output")
+                                            text: cardDir.isRouting
+                                                  ? qsTr("Routed via virtual sink (restores \"%1\" when disabled):").arg(savedDirectOut)
+                                                  : qsTr("Where soundboard plays directly when virtual routing is off (applied immediately):")
                                             color: "#888888"
                                             font.pointSize: 8.5
                                             Layout.fillWidth: true
@@ -965,21 +978,22 @@ Item {
                                             model: (typeof projectController !== "undefined" && projectController.availableAudioOutputs.length > 0)
                                                    ? projectController.availableAudioOutputs
                                                    : [qsTr("Default System Output")]
-                                            currentIndex: {
-                                                if (typeof projectController === "undefined" || !projectController.outputDeviceName)
-                                                    return 0;
-                                                var idx = sbOutCombo.model.indexOf(projectController.outputDeviceName);
-                                                return idx >= 0 ? idx : 0;
+                                            Binding {
+                                                target: sbOutCombo
+                                                property: "currentIndex"
+                                                value: {
+                                                    if (typeof projectController === "undefined" || !projectController.outputDeviceName)
+                                                        return 0;
+                                                    var idx = sbOutCombo.model.indexOf(projectController.outputDeviceName);
+                                                    return idx >= 0 ? idx : 0;
+                                                }
                                             }
                                             displayText: (typeof audioRoutingController !== "undefined" && audioRoutingController.isRouting)
                                                          ? qsTr("Virtual Sink (Managed)")
                                                          : currentText
                                             onActivated: (index) => {
                                                 if (typeof projectController !== "undefined") {
-                                                    projectController.outputDeviceName = currentText;
-                                                }
-                                                if (typeof audioRoutingController !== "undefined") {
-                                                    audioRoutingController.selectedSystemOutput = currentText;
+                                                    projectController.outputDeviceName = sbOutCombo.textAt(index);
                                                 }
                                             }
                                         }
@@ -1009,11 +1023,13 @@ Item {
                                     implicitHeight: monCol.implicitHeight + 24
                                     color: isHoveredOrFocused ? "#28241D" : "#1C2025"
                                     radius: 10
-                                    border.color: (isRouting || isHoveredOrFocused) ? "#F59E0B" : "#362C1E"
+                                    border.color: (isMonitorActive || isHoveredOrFocused) ? "#F59E0B" : "#362C1E"
                                     border.width: isHoveredOrFocused ? 2 : 1.5
-                                    opacity: isRouting ? 1.0 : (isHoveredOrFocused ? 1.0 : 0.45)
+                                    opacity: isMonitorActive ? 1.0 : (isHoveredOrFocused ? 1.0 : 0.45)
 
                                     readonly property bool isRouting: typeof audioRoutingController !== "undefined" && audioRoutingController.isRouting
+                                    readonly property bool monitorEnabled: typeof audioRoutingController !== "undefined" ? audioRoutingController.monitorSoundboard : true
+                                    readonly property bool isMonitorActive: isRouting && monitorEnabled
                                     readonly property bool isHoveredOrFocused: cardMonHover.hovered || monOutCombo.activeFocus || monOutCombo.popup.visible
 
                                     Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -1036,7 +1052,7 @@ Item {
 
                                             Text {
                                                 text: "🎧 " + qsTr("Headphones Monitor Output")
-                                                color: (cardMon.isRouting || cardMon.isHoveredOrFocused) ? "#FCD34D" : "#8A795D"
+                                                color: (cardMon.isMonitorActive || cardMon.isHoveredOrFocused) ? "#FCD34D" : "#8A795D"
                                                 font.bold: true
                                                 font.pointSize: 10.5
                                                 Layout.fillWidth: true
@@ -1044,32 +1060,51 @@ Item {
                                                 Behavior on color { ColorAnimation { duration: 180 } }
                                             }
                                             Rectangle {
+                                                id: monTogglePill
                                                 Layout.alignment: Qt.AlignVCenter
-                                                Layout.preferredWidth: monBadgeTxt.implicitWidth + 12
-                                                Layout.preferredHeight: 18
+                                                Layout.preferredWidth: monBadgeTxt.implicitWidth + 14
+                                                Layout.preferredHeight: 20
                                                 implicitWidth: Layout.preferredWidth
-                                                implicitHeight: 18
+                                                implicitHeight: 20
                                                 radius: 4
-                                                color: (cardMon.isRouting || cardMon.isHoveredOrFocused) ? "#342211" : "#1E1A16"
-                                                border.color: (cardMon.isRouting || cardMon.isHoveredOrFocused) ? "#B45309" : "#362C1E"
+                                                color: cardMon.monitorEnabled
+                                                       ? (monPillHover.hovered ? "#4A2E14" : "#342211")
+                                                       : (monPillHover.hovered ? "#2B2F36" : "#1E1A16")
+                                                border.color: cardMon.monitorEnabled ? "#B45309" : "#454B54"
                                                 border.width: 1
-                                                Behavior on color { ColorAnimation { duration: 180 } }
-                                                Behavior on border.color { ColorAnimation { duration: 180 } }
+                                                Behavior on color { ColorAnimation { duration: 150 } }
+                                                Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                                                HoverHandler {
+                                                    id: monPillHover
+                                                    cursorShape: Qt.PointingHandCursor
+                                                }
+                                                TapHandler {
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onTapped: {
+                                                        if (typeof audioRoutingController !== "undefined") {
+                                                            audioRoutingController.monitorSoundboard = !audioRoutingController.monitorSoundboard;
+                                                        }
+                                                    }
+                                                }
+
                                                 Text {
                                                     id: monBadgeTxt
                                                     anchors.centerIn: parent
-                                                    text: qsTr("YOU Hear")
-                                                    color: (cardMon.isRouting || cardMon.isHoveredOrFocused) ? "#FCD34D" : "#8A795D"
+                                                    text: cardMon.monitorEnabled ? qsTr("● YOU Hear") : qsTr("○ Monitor OFF")
+                                                    color: cardMon.monitorEnabled ? "#FCD34D" : "#8E96A0"
                                                     font.pointSize: 8
                                                     font.bold: true
-                                                    Behavior on color { ColorAnimation { duration: 180 } }
+                                                    Behavior on color { ColorAnimation { duration: 150 } }
                                                 }
                                             }
                                         }
 
                                         Text {
-                                            text: qsTr("Plays soundboard clips into your ears. Your live voice is excluded.")
-                                            color: "#888888"
+                                            text: cardMon.monitorEnabled
+                                                  ? qsTr("Plays soundboard clips into your ears. Your live voice is excluded.")
+                                                  : qsTr("Headphone monitoring is OFF. Toggle above and click Apply Changes to enable.")
+                                            color: cardMon.monitorEnabled ? "#888888" : "#B0946A"
                                             font.pointSize: 8.5
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
@@ -1078,18 +1113,23 @@ Item {
                                         DarkComboBox {
                                             id: monOutCombo
                                             Layout.fillWidth: true
+                                            enabled: cardMon.monitorEnabled
                                             model: (typeof audioRoutingController !== "undefined" && audioRoutingController.outputDevices.length > 0)
                                                    ? audioRoutingController.outputDevices
                                                    : [qsTr("Default System Output")]
-                                            currentIndex: {
-                                                if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedMonitorOutput)
-                                                    return 0;
-                                                var idx = monOutCombo.model.indexOf(audioRoutingController.selectedMonitorOutput);
-                                                return idx >= 0 ? idx : 0;
+                                            Binding {
+                                                target: monOutCombo
+                                                property: "currentIndex"
+                                                value: {
+                                                    if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedMonitorOutput)
+                                                        return 0;
+                                                    var idx = monOutCombo.model.indexOf(audioRoutingController.selectedMonitorOutput);
+                                                    return idx >= 0 ? idx : 0;
+                                                }
                                             }
                                             onActivated: (index) => {
                                                 if (typeof audioRoutingController !== "undefined") {
-                                                    audioRoutingController.selectedMonitorOutput = currentText;
+                                                    audioRoutingController.selectedMonitorOutput = monOutCombo.textAt(index);
                                                 }
                                             }
                                         }
@@ -1104,7 +1144,7 @@ Item {
                                         width: 10
                                         height: 10
                                         radius: 5
-                                        color: (cardMon.isRouting || cardMon.isHoveredOrFocused) ? "#F59E0B" : "#362C1E"
+                                        color: (cardMon.isMonitorActive || cardMon.isHoveredOrFocused) ? "#F59E0B" : "#362C1E"
                                         border.color: "#131518"
                                         border.width: 2
                                         z: 10
@@ -1225,11 +1265,16 @@ Item {
                                         drawArrow(ctx, corMidX, mixerCenterY + mixerRadius + 2, -Math.PI / 2, "#A855F7");
 
                                         // 2B. Amber Monitor Wire: Junction -> 90° RIGHT across to Headphones
+                                        var monActive = cardMon.monitorEnabled;
+                                        var monLitActive = monActive || cardMon.isHoveredOrFocused;
                                         ctx.save();
                                         ctx.strokeStyle = "#F59E0B";
-                                        ctx.lineWidth = 2.5;
-                                        ctx.setLineDash([7, 7]);
-                                        ctx.lineDashOffset = wireCanvas.dashOffset;
+                                        ctx.globalAlpha = monActive ? 1.0 : (cardMon.isHoveredOrFocused ? 0.8 : 0.14);
+                                        ctx.lineWidth = monLitActive ? 2.5 : 2;
+                                        if (monLitActive) {
+                                            ctx.setLineDash([7, 7]);
+                                            ctx.lineDashOffset = wireCanvas.dashOffset;
+                                        }
                                         ctx.beginPath();
                                         if (Math.abs(pSb.y - pMon.y) < 3) {
                                             ctx.moveTo(lane1X, pSb.y);
@@ -1242,7 +1287,7 @@ Item {
                                         }
                                         ctx.stroke();
                                         ctx.restore();
-                                        drawArrow(ctx, pMon.x - 2, pMon.y, 0, "#F59E0B");
+                                        drawArrow(ctx, pMon.x - 2, pMon.y, 0, monActive ? "#F59E0B" : (cardMon.isHoveredOrFocused ? "rgba(245, 158, 11, 0.8)" : "rgba(245, 158, 11, 0.14)"));
 
                                         // 3. Green Virtual Mic Wire: Mixer Right -> Straight horizontal to Virtual Mic Pin
                                         ctx.save();
@@ -1785,7 +1830,11 @@ Item {
                                     Layout.fillWidth: true
                                     DarkCheckBox {
                                         id: mixCheck
-                                        checked: typeof audioRoutingController !== "undefined" ? audioRoutingController.mixMicrophone : true
+                                        Binding {
+                                            target: mixCheck
+                                            property: "checked"
+                                            value: typeof audioRoutingController !== "undefined" ? audioRoutingController.mixMicrophone : true
+                                        }
                                         onToggled: {
                                             if (typeof audioRoutingController !== "undefined") {
                                                 audioRoutingController.mixMicrophone = checked;
@@ -1797,7 +1846,11 @@ Item {
                                         Layout.fillWidth: true
                                         TapHandler {
                                             cursorShape: Qt.PointingHandCursor
-                                            onTapped: mixCheck.toggle()
+                                            onTapped: {
+                                                if (typeof audioRoutingController !== "undefined") {
+                                                    audioRoutingController.mixMicrophone = !audioRoutingController.mixMicrophone;
+                                                }
+                                            }
                                         }
                                         Text {
                                             text: qsTr("Send microphone + soundboard to virtual microphone (Summing Mixer ⊕)")
@@ -1821,7 +1874,11 @@ Item {
                                     Layout.fillWidth: true
                                     DarkCheckBox {
                                         id: monCheck
-                                        checked: typeof audioRoutingController !== "undefined" ? audioRoutingController.monitorSoundboard : true
+                                        Binding {
+                                            target: monCheck
+                                            property: "checked"
+                                            value: typeof audioRoutingController !== "undefined" ? audioRoutingController.monitorSoundboard : true
+                                        }
                                         onToggled: {
                                             if (typeof audioRoutingController !== "undefined") {
                                                 audioRoutingController.monitorSoundboard = checked;
@@ -1833,7 +1890,11 @@ Item {
                                         Layout.fillWidth: true
                                         TapHandler {
                                             cursorShape: Qt.PointingHandCursor
-                                            onTapped: monCheck.toggle()
+                                            onTapped: {
+                                                if (typeof audioRoutingController !== "undefined") {
+                                                    audioRoutingController.monitorSoundboard = !audioRoutingController.monitorSoundboard;
+                                                }
+                                            }
                                         }
                                         Text {
                                             text: qsTr("Monitor soundboard through headphones (never plays your live microphone back)")
@@ -1857,7 +1918,11 @@ Item {
                                     Layout.fillWidth: true
                                     DarkCheckBox {
                                         id: defInputCheck
-                                        checked: typeof audioRoutingController !== "undefined" ? audioRoutingController.useAsDefaultInput : false
+                                        Binding {
+                                            target: defInputCheck
+                                            property: "checked"
+                                            value: typeof audioRoutingController !== "undefined" ? audioRoutingController.useAsDefaultInput : false
+                                        }
                                         onToggled: {
                                             if (typeof audioRoutingController !== "undefined") {
                                                 audioRoutingController.useAsDefaultInput = checked;
@@ -1869,7 +1934,11 @@ Item {
                                         Layout.fillWidth: true
                                         TapHandler {
                                             cursorShape: Qt.PointingHandCursor
-                                            onTapped: defInputCheck.toggle()
+                                            onTapped: {
+                                                if (typeof audioRoutingController !== "undefined") {
+                                                    audioRoutingController.useAsDefaultInput = !audioRoutingController.useAsDefaultInput;
+                                                }
+                                            }
                                         }
                                         Text {
                                             text: qsTr("Use mixed virtual microphone as system default input (global)")
@@ -1924,15 +1993,19 @@ Item {
                                         model: (typeof audioRoutingController !== "undefined" && audioRoutingController.recoveryDevices.length > 0)
                                                ? audioRoutingController.recoveryDevices
                                                : [qsTr("Choose a device to enable or reset...")]
-                                        currentIndex: {
-                                            if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedRecoveryDevice)
-                                                return 0;
-                                            var idx = recCombo.model.indexOf(audioRoutingController.selectedRecoveryDevice);
-                                            return idx >= 0 ? idx : 0;
+                                        Binding {
+                                            target: recCombo
+                                            property: "currentIndex"
+                                            value: {
+                                                if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedRecoveryDevice)
+                                                    return 0;
+                                                var idx = recCombo.model.indexOf(audioRoutingController.selectedRecoveryDevice);
+                                                return idx >= 0 ? idx : 0;
+                                            }
                                         }
                                         onActivated: (index) => {
                                             if (typeof audioRoutingController !== "undefined") {
-                                                audioRoutingController.selectedRecoveryDevice = currentText;
+                                                audioRoutingController.selectedRecoveryDevice = recCombo.textAt(index);
                                             }
                                         }
                                     }

@@ -94,6 +94,28 @@ private slots:
         audio.stopSharing();
         QVERIFY(!audio.statusMessage().isEmpty());
     }
+
+    void testDirectPlaybackPreservedAcrossManagedRouting()
+    {
+        SoundboardProjectController project;
+        project.setOutputDeviceName(QStringLiteral("Custom USB Headphones"));
+        QCOMPARE(project.outputDeviceName(), QStringLiteral("Custom USB Headphones"));
+        QCOMPARE(project.toJson()["audio"].toObject()["outputDevice"].toString(),
+                 QStringLiteral("Custom USB Headphones"));
+
+        // Enabling managed virtual routing must not overwrite the configured Direct Playback Output
+        // or serialize the temporary managed sink into the project JSON.
+        project.setManagedRoutingSinkName(QStringLiteral("SoundboardSink"));
+        QCOMPARE(project.managedRoutingSinkName(), QStringLiteral("SoundboardSink"));
+        QCOMPARE(project.outputDeviceName(), QStringLiteral("Custom USB Headphones"));
+        QCOMPARE(project.toJson()["audio"].toObject()["outputDevice"].toString(),
+                 QStringLiteral("Custom USB Headphones"));
+
+        // Disabling managed virtual routing clears the override while preserving the user's choice.
+        project.setManagedRoutingSinkName(QString());
+        QVERIFY(project.managedRoutingSinkName().isEmpty());
+        QCOMPARE(project.outputDeviceName(), QStringLiteral("Custom USB Headphones"));
+    }
 };
 
 QTEST_MAIN(TestAudioRouting)

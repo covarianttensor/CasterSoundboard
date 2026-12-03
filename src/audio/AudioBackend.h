@@ -34,6 +34,8 @@ struct Discovery {
     QString backend, status, error;
     Capabilities capabilities;
     QVector<Endpoint> endpoints;
+    QString defaultOutputEndpointId;
+    QString defaultInputEndpointId;
 };
 struct Plan {
     Configuration desired;

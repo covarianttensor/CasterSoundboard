@@ -28,6 +28,7 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(bool isDuckingActive READ isDuckingActive WRITE setIsDuckingActive NOTIFY isDuckingActiveChanged)
     Q_PROPERTY(qreal duckingVolumeRatio READ duckingVolumeRatio WRITE setDuckingVolumeRatio NOTIFY duckingVolumeRatioChanged)
     Q_PROPERTY(QString outputDeviceName READ outputDeviceName WRITE setOutputDeviceName NOTIFY outputDeviceNameChanged)
+    Q_PROPERTY(QString managedRoutingSinkName READ managedRoutingSinkName NOTIFY managedRoutingSinkNameChanged)
     Q_PROPERTY(QStringList availableAudioOutputs READ availableAudioOutputs NOTIFY availableAudioOutputsChanged)
     Q_PROPERTY(int hotkeyScope READ hotkeyScope WRITE setHotkeyScope NOTIFY hotkeyScopeChanged)
     Q_PROPERTY(QString stopAllHotkey READ stopAllHotkey WRITE setStopAllHotkey NOTIFY stopAllHotkeyChanged)
@@ -89,6 +90,9 @@ public:
 
     QString outputDeviceName() const { return m_outputDeviceName; }
     void setOutputDeviceName(const QString &deviceName);
+
+    QString managedRoutingSinkName() const { return m_managedRoutingSinkName; }
+    void setManagedRoutingSinkName(const QString &sinkName);
 
     int hotkeyScope() const { return m_hotkeyScope; }
     void setHotkeyScope(int scope);
@@ -155,6 +159,7 @@ signals:
     void isDuckingActiveChanged();
     void duckingVolumeRatioChanged();
     void outputDeviceNameChanged();
+    void managedRoutingSinkNameChanged();
     void availableAudioOutputsChanged();
     void hotkeyScopeChanged();
     void stopAllHotkeyChanged();
@@ -194,6 +199,7 @@ private:
     bool m_isDuckingActive{false};
     qreal m_duckingVolumeRatio{0.25};
     QString m_outputDeviceName;
+    QString m_managedRoutingSinkName;
     int m_hotkeyScope{TabScoped};
     QString m_stopAllHotkey{"Space"};
     QString m_duckingHotkey{"Ctrl+D"};

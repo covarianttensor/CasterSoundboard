@@ -144,7 +144,10 @@ void AudioRoutingController::apply()
 
     Audio::Configuration config;
     config.microphone = endpointIdForLabel(m_selectedMicrophone, true);
-    config.systemOutput = endpointIdForLabel(m_selectedSystemOutput, false);
+    // Do not overwrite the desktop's global default output sink when enabling/updating
+    // virtual audio routing. Leave systemOutput empty so PulseCompatBackend skips
+    // `pactl set-default-sink` and leaves OS speakers untouched.
+    config.systemOutput.clear();
     config.monitorOutput = endpointIdForLabel(m_selectedMonitorOutput, false);
 
     // If no microphone is selected, automatically disable mixing so validation succeeds
@@ -154,9 +157,9 @@ void AudioRoutingController::apply()
         config.mix = m_mixMicrophone;
     }
 
-    // If monitor output is empty, fallback to system output
+    // If monitor output is empty (e.g. "Default System Output"), resolve to actual desktop default
     if (config.monitorOutput.isEmpty()) {
-        config.monitorOutput = config.systemOutput;
+        config.monitorOutput = m_defaultOutputId;
     }
     config.monitor = m_monitorSoundboard;
     config.defaultInput = m_useAsDefaultInput;
@@ -209,7 +212,9 @@ void AudioRoutingController::restartDesktopAudio()
 
 void AudioRoutingController::onDevicesChanged(const Audio::Discovery &discovery)
 {
-    updateEndpointLists(discovery.endpoints);
+    updateEndpointLists(discovery.endpoints,
+                        discovery.defaultOutputEndpointId,
+                        discovery.defaultInputEndpointId);
 
     QString logEntry = tr("[%1] Probed backend: %2 | Status: %3\n")
                            .arg(QDateTime::currentDateTime().toString("hh:mm:ss"))
@@ -307,15 +312,21 @@ void AudioRoutingController::onPlaybackRoutingChanged(bool active)
     emit routingChanged();
     if (m_project) {
         if (active && !m_audioController->playbackSinkName().isEmpty()) {
-            m_project->setOutputDeviceName(m_audioController->playbackSinkName());
+            // Temporarily direct tile playback into the managed virtual sink without
+            // overwriting the user's configured Direct Playback Output preference.
+            m_project->setManagedRoutingSinkName(m_audioController->playbackSinkName());
         } else {
-            m_project->setOutputDeviceName(tr("Default System Output"));
+            // Clear the temporary override so the user's configured Direct Playback
+            // Output (including "Default System Output") is cleanly restored.
+            m_project->setManagedRoutingSinkName(QString());
         }
         m_project->refreshAudioDevices();
     }
 }
 
-void AudioRoutingController::updateEndpointLists(const QVector<Audio::Endpoint> &endpoints)
+void AudioRoutingController::updateEndpointLists(const QVector<Audio::Endpoint> &endpoints,
+                                                 const QString &defaultOutputId,
+                                                 const QString &defaultInputId)
 {
     m_inputDeviceNames.clear();
     m_outputDeviceNames.clear();
@@ -326,24 +337,29 @@ void AudioRoutingController::updateEndpointLists(const QVector<Audio::Endpoint> 
     m_outputIdToLabel.clear();
     m_recoveryLabelToId.clear();
 
-    m_defaultOutputId.clear();
-    m_defaultInputId.clear();
+    m_defaultOutputId = defaultOutputId;
+    m_defaultInputId = defaultInputId;
 
-    // Identify active and available default endpoints
+    // Fallback to the first active/available endpoint only if the server's actual
+    // default sink/source did not map to a physical card endpoint.
     for (const auto &ep : endpoints) {
-        if (!ep.input && ep.available) {
-            if (ep.active && m_defaultOutputId.isEmpty()) {
-                m_defaultOutputId = ep.id;
-            } else if (m_defaultOutputId.isEmpty()) {
+        if (!ep.input && ep.available && m_defaultOutputId.isEmpty()) {
+            if (ep.active) {
                 m_defaultOutputId = ep.id;
             }
         }
-        if (ep.input && ep.available) {
-            if (ep.active && m_defaultInputId.isEmpty()) {
-                m_defaultInputId = ep.id;
-            } else if (m_defaultInputId.isEmpty()) {
+        if (ep.input && ep.available && m_defaultInputId.isEmpty()) {
+            if (ep.active) {
                 m_defaultInputId = ep.id;
             }
+        }
+    }
+    for (const auto &ep : endpoints) {
+        if (!ep.input && ep.available && m_defaultOutputId.isEmpty()) {
+            m_defaultOutputId = ep.id;
+        }
+        if (ep.input && ep.available && m_defaultInputId.isEmpty()) {
+            m_defaultInputId = ep.id;
         }
     }
 
@@ -398,8 +414,8 @@ void AudioRoutingController::updateEndpointLists(const QVector<Audio::Endpoint> 
 
     if (!prefs.monitorOutput.isEmpty() && m_outputIdToLabel.contains(prefs.monitorOutput)) {
         m_selectedMonitorOutput = m_outputIdToLabel.value(prefs.monitorOutput);
-    } else if (m_selectedMonitorOutput.isEmpty() && m_outputDeviceNames.size() > 1) {
-        m_selectedMonitorOutput = m_outputDeviceNames.at(1);
+    } else if (m_selectedMonitorOutput.isEmpty()) {
+        m_selectedMonitorOutput = m_outputDeviceNames.first();
     }
 
     emit devicesChanged();

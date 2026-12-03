@@ -108,7 +108,9 @@ private slots:
     void onPlaybackRoutingChanged(bool active);
 
 private:
-    void updateEndpointLists(const QVector<Audio::Endpoint> &endpoints);
+    void updateEndpointLists(const QVector<Audio::Endpoint> &endpoints,
+                             const QString &defaultOutputId = QString(),
+                             const QString &defaultInputId = QString());
     QString endpointIdForLabel(const QString &label, bool isInput) const;
     QString labelForEndpointId(const QString &id, bool isInput) const;
 
