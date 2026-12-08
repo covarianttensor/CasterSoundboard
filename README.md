@@ -251,15 +251,54 @@ sudo xbps-install -R hostdir/binpkgs castersoundboard
 ```
 
 ### 8. NixOS / Nix Flakes
+
+#### Option A: Try Without Installing
 Run directly via Nix Flakes:
 ```bash
 nix run github:covarianttensor/CasterSoundboard
 ```
 
-Or build locally with `default.nix`:
+#### Option B: Imperative User Install
+Install into your user Nix profile:
 ```bash
-nix-build
-./result/bin/CasterSoundboard
+nix profile install github:covarianttensor/CasterSoundboard
+```
+
+#### Option C: Declarative NixOS Configuration (`flake.nix`)
+Add Caster Soundboard as a flake input (following your system `nixpkgs` to avoid duplicate Qt 6 downloads) and install either via `packages.${pkgs.stdenv.hostPlatform.system}.default` or `overlays.default`:
+```nix
+# flake.nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    castersoundboard = {
+      url = "github:covarianttensor/CasterSoundboard";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { nixpkgs, castersoundboard, ... }: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ({ pkgs, ... }: {
+          # Option 1: Install package directly from flake output
+          environment.systemPackages = [
+            castersoundboard.packages.${pkgs.stdenv.hostPlatform.system}.default
+          ];
+
+          # Option 2: Or use the overlay and install `pkgs.castersoundboard`
+          # nixpkgs.overlays = [ castersoundboard.overlays.default ];
+          # environment.systemPackages = [ pkgs.castersoundboard ];
+
+          # Optional: Required only for kernel-level Push-to-Talk (/dev/uinput)
+          hardware.uinput.enable = true;
+          users.users.<your-username>.extraGroups = [ "uinput" ];
+        })
+      ];
+    };
+  };
+}
 ```
 
 ### 9. Native Build from Source (CMake)
