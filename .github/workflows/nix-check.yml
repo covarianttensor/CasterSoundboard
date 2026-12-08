@@ -1,0 +1,70 @@
+name: Nix Build & Install Check
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'default.nix'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'src/**'
+      - 'VERSION'
+      - '.github/workflows/nix-check.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'default.nix'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'src/**'
+      - 'VERSION'
+      - '.github/workflows/nix-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nix-build:
+    name: Nix Flake Build & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Setup Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Validate Flake Schema
+        run: nix flake check --no-build
+
+      - name: Build CasterSoundboard Nix Package
+        run: nix build . --print-build-logs
+
+      - name: Verify Installed Artifacts & Runtime Smoke Test
+        run: |
+          test -x ./result/bin/CasterSoundboard
+          test -f ./result/share/applications/io.github.covarianttensor.CasterSoundboard.desktop
+          test -f ./result/share/metainfo/io.github.covarianttensor.CasterSoundboard.metainfo.xml
+          test -f ./result/share/icons/hicolor/256x256/apps/io.github.covarianttensor.CasterSoundboard.png
+          test -f ./result/share/icons/hicolor/scalable/apps/io.github.covarianttensor.CasterSoundboard.svg
+
+          ./result/bin/CasterSoundboard --help
+
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          QT_QPA_PLATFORM=offscreen ./result/bin/CasterSoundboard -s /tmp/nix_smoke.png
+          test -s /tmp/nix_smoke.png
+
+          nix profile install .
+          export PATH="$HOME/.nix-profile/bin:$PATH"
+          command -v CasterSoundboard
+          CasterSoundboard --help
