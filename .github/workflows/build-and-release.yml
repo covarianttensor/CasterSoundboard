@@ -16,6 +16,21 @@ on:
         required: false
         type: boolean
         default: false
+      publish_snap_store:
+        description: 'Publish Snap package to Ubuntu Snap Store'
+        required: false
+        type: boolean
+        default: false
+      snap_channel:
+        description: 'Snap Store channel for manual publish_snap_store runs'
+        required: false
+        type: choice
+        options:
+          - stable
+          - candidate
+          - beta
+          - edge
+        default: stable
 
 jobs:
   appimage:
@@ -302,6 +317,27 @@ jobs:
         with:
           name: snap-bundle
           path: ${{ steps.snapcraft.outputs.snap }}
+
+      - name: Check Snap Store Credentials
+        id: check_snap_creds
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_snap_store == true
+        env:
+          SNAP_CREDS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          if [ -n "${SNAP_CREDS}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::SNAPCRAFT_STORE_CREDENTIALS secret is not configured; skipping Snap Store upload."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to Ubuntu Snap Store
+        if: steps.check_snap_creds.outputs.enabled == 'true'
+        uses: snapcore/action-publish@v1
+        with:
+          store_login: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+          snap: ${{ steps.snapcraft.outputs.snap }}
+          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable' || inputs.snap_channel }}
 
   arch:
     name: Build Arch Linux Package

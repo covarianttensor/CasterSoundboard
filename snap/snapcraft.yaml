@@ -1,6 +1,12 @@
 name: castersoundboard
 base: core24
 adopt-info: castersoundboard
+title: Caster Soundboard
+license: LGPL-3.0-or-later
+website: https://github.com/covarianttensor/CasterSoundboard
+source-code: https://github.com/covarianttensor/CasterSoundboard
+issues: https://github.com/covarianttensor/CasterSoundboard/issues
+contact: https://github.com/covarianttensor/CasterSoundboard/issues
 summary: Touch-first live soundboard and audio routing tool for Linux
 description: |
   Caster Soundboard is a high-performance, touch-first soundboard and live audio
@@ -18,6 +24,8 @@ apps:
     extensions: [kde-neon-6]
     desktop: usr/share/applications/io.github.covarianttensor.CasterSoundboard.desktop
     common-id: io.github.covarianttensor.CasterSoundboard
+    environment:
+      PULSE_PROP: "media.category=Manager"
     plugs:
       - desktop
       - desktop-legacy
@@ -25,7 +33,6 @@ apps:
       - x11
       - audio-playback
       - audio-record
-      - pulseaudio
       - network
       - network-bind
       - home
