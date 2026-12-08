@@ -20,6 +20,7 @@
 #include "SoundTileController.h"
 #include "OscServerController.h"
 #include "AudioRoutingController.h"
+#include "AudioMeterController.h"
 #include "WebRemoteController.h"
 #include "McpServerController.h"
 #include "CasterVersion.h"
@@ -173,6 +174,7 @@ int main(int argc, char *argv[])
     QCommandLineOption tabHotkeyPromptOption("open-tab-hotkey-prompt", "Open tab hotkey prompt dialog on startup for testing.");
     QCommandLineOption actionHotkeyPromptOption("open-action-hotkey-prompt", "Open action hotkey prompt dialog on startup for testing.", "action");
     QCommandLineOption testRoutingActiveOption("test-routing-active", "Simulate active virtual audio routing for visual testing.");
+    QCommandLineOption testMetersOption("test-meters", "Simulate active audio meter levels for visual testing.");
     QCommandLineOption scrollBottomOption("scroll-bottom", "Scroll active view to bottom for testing.");
     QCommandLineOption openAccordionOption("open-accordion", "Expand advanced accordion on startup.");
     QCommandLineOption testFocusMicOption("test-focus-mic", "Focus microphone selector on startup for visual verification.");
@@ -206,6 +208,7 @@ int main(int argc, char *argv[])
     parser.addOption(tabHotkeyPromptOption);
     parser.addOption(actionHotkeyPromptOption);
     parser.addOption(testRoutingActiveOption);
+    parser.addOption(testMetersOption);
     parser.addOption(scrollBottomOption);
     parser.addOption(openAccordionOption);
     parser.addOption(testFocusMicOption);
@@ -255,6 +258,14 @@ int main(int argc, char *argv[])
     audioRoutingController.setProjectController(&projectController);
     if (parser.isSet(testRoutingActiveOption)) {
         audioRoutingController.setRoutingActiveForTesting(true);
+    }
+
+    AudioMeterController audioMeterController;
+    audioMeterController.setProjectController(&projectController);
+    audioMeterController.setAudioRoutingController(&audioRoutingController);
+    audioMeterController.setHeadless(headless || parser.isSet(screenshotOption));
+    if (parser.isSet(testMetersOption)) {
+        audioMeterController.setSimulatedLevelsForTesting(0.64, 0.78, 0.80, 0.93);
     }
 
     WebRemoteController webRemoteController;
@@ -350,6 +361,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("waylandGlobalShortcuts", &waylandGlobalShortcuts);
     engine.rootContext()->setContextProperty("oscController", &oscController);
     engine.rootContext()->setContextProperty("audioRoutingController", &audioRoutingController);
+    engine.rootContext()->setContextProperty("audioMeterController", &audioMeterController);
     engine.rootContext()->setContextProperty("webRemoteController", &webRemoteController);
     engine.rootContext()->setContextProperty("mcpServerController", &mcpServerController);
     engine.rootContext()->setContextProperty("openDrawerOnStart", parser.isSet(drawerOption) || parser.isSet(hotkeyPromptOption) || parser.isSet(scrollCueOption));

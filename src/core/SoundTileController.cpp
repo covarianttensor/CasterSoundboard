@@ -8,6 +8,34 @@
 #include <QVector>
 #include <QtMath>
 #include <QDebug>
+#include <cmath>
+
+namespace {
+QVector<float> computeTrueAmplitudeEnvelope(const qint16 *samples, int totalSamples, int channelStride)
+{
+    QVector<float> env;
+    if (!samples || totalSamples <= 0 || channelStride <= 0)
+        return env;
+
+    const int envBins = qBound(120, totalSamples / 100, 600);
+    env.resize(envBins);
+    for (int b = 0; b < envBins; ++b) {
+        int startSample = static_cast<int>((static_cast<qint64>(b) * totalSamples) / envBins);
+        int endSample = static_cast<int>((static_cast<qint64>(b + 1) * totalSamples) / envBins);
+        if (endSample <= startSample) endSample = startSample + 1;
+        if (endSample > totalSamples) endSample = totalSamples;
+
+        double peak = 0.0;
+        const int step = qMax(1, (endSample - startSample) / 128);
+        for (int s = startSample; s < endSample; s += step) {
+            const double absVal = qAbs(static_cast<double>(samples[s * channelStride]));
+            if (absVal > peak) peak = absVal;
+        }
+        env[b] = static_cast<float>(qBound(0.0, peak / 32768.0, 1.0));
+    }
+    return env;
+}
+} // namespace
 
 SoundTileController::SoundTileController(QObject *parent)
     : SoundTileController(QUuid::createUuid().toString(QUuid::WithoutBraces), parent)
@@ -76,6 +104,7 @@ void SoundTileController::autoDetectDisplayName(const QString &path)
 
 void SoundTileController::updateWaveform()
 {
+    m_envelopeLevels.clear();
     if (m_filePath.isEmpty()) {
         if (!m_waveform.isEmpty()) {
             m_waveform.clear();
@@ -165,6 +194,7 @@ void SoundTileController::updateWaveform()
                         norm = qMax(0.08, qMin(1.0, norm));
                         points.append(norm);
                     }
+                    m_envelopeLevels = computeTrueAmplitudeEnvelope(samples, totalSamples, channelStride);
                     parsedDirect = true;
                 }
             }
@@ -219,6 +249,7 @@ void SoundTileController::updateWaveform()
                     norm = qMax(0.08, qMin(1.0, norm));
                     points.append(norm);
                 }
+                m_envelopeLevels = computeTrueAmplitudeEnvelope(samples, totalSamples, 1);
             }
         }
     }
@@ -339,6 +370,27 @@ void SoundTileController::setColor(const QString &c)
 QAudioDevice SoundTileController::audioOutputDevice() const
 {
     return m_audioOutput ? m_audioOutput->device() : QAudioDevice();
+}
+
+qreal SoundTileController::currentOutputAmplitude() const
+{
+    if (m_playbackState != QMediaPlayer::PlayingState) {
+        return 0.0;
+    }
+
+    qreal amp = 0.5;
+    if (!m_envelopeLevels.isEmpty() && m_durationMs > 0) {
+        const double progress = qBound(0.0, static_cast<double>(m_positionMs) / static_cast<double>(m_durationMs), 1.0);
+        const double pos = progress * static_cast<double>(m_envelopeLevels.size() - 1);
+        const int idx0 = static_cast<int>(std::floor(pos));
+        const int idx1 = qMin(m_envelopeLevels.size() - 1, idx0 + 1);
+        const double frac = pos - static_cast<double>(idx0);
+        const double a0 = static_cast<double>(m_envelopeLevels.at(idx0));
+        const double a1 = static_cast<double>(m_envelopeLevels.at(idx1));
+        amp = a0 + (a1 - a0) * frac;
+    }
+
+    return qBound(0.0, amp * m_volume * m_duckingFactor, 1.0);
 }
 
 void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)

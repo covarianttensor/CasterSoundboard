@@ -126,6 +126,133 @@ Item {
                     }
                 }
 
+                // Audio Activity Meters Settings
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: metersCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: "#33373B"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: metersCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        Text {
+                            text: qsTr("Audio Activity Meters")
+                            color: "#FFFFFF"
+                            font.bold: true
+                            font.pointSize: 12
+                        }
+
+                        Text {
+                            text: qsTr("Configure the live segmented LED meters for microphone voice activity and soundboard SFX playback.")
+                            color: "#AAAAAA"
+                            font.pointSize: 9.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        CheckBox {
+                            id: showMeterBarCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: showMeterBarCb
+                                property: "checked"
+                                value: typeof audioMeterController !== "undefined" ? audioMeterController.showMeterBar : true
+                            }
+                            onToggled: {
+                                if (typeof audioMeterController !== "undefined") {
+                                    audioMeterController.showMeterBar = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: showMeterBarCb.leftPadding
+                                y: showMeterBarCb.height / 2 - height / 2
+                                radius: 4
+                                color: showMeterBarCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: showMeterBarCb.checked ? "#A855F7" : (showMeterBarCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: showMeterBarCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: showMeterBarCb.indicator.width + showMeterBarCb.spacing
+                                text: qsTr("Show bottom audio level meter bar")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        CheckBox {
+                            id: passiveMicMonitorCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: passiveMicMonitorCb
+                                property: "checked"
+                                value: typeof audioMeterController !== "undefined" ? audioMeterController.micMonitorEnabled : false
+                            }
+                            onToggled: {
+                                if (typeof audioMeterController !== "undefined") {
+                                    audioMeterController.micMonitorEnabled = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: passiveMicMonitorCb.leftPadding
+                                y: passiveMicMonitorCb.height / 2 - height / 2
+                                radius: 4
+                                color: passiveMicMonitorCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: passiveMicMonitorCb.checked ? "#A855F7" : (passiveMicMonitorCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: passiveMicMonitorCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: passiveMicMonitorCb.indicator.width + passiveMicMonitorCb.spacing
+                                text: qsTr("Monitor microphone voice activity when virtual routing is off (note: keeps the system mic input open and may switch Bluetooth headsets to call mode)")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+                }
+
                 // Hotkey Scope Setting (Mode B Tab-Scoped vs Mode A Global)
                 Rectangle {
                     Layout.fillWidth: true

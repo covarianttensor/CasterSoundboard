@@ -96,6 +96,8 @@ set(CORE_SOURCES
     src/audio/AudioBackend.h
     src/audio/AudioDeviceController.h
     src/audio/AudioDeviceController.cpp
+    src/core/AudioMeterController.h
+    src/core/AudioMeterController.cpp
     src/audio/PulseCompatBackend.h
     src/audio/PulseCompatBackend.cpp
     src/audio/CasterPlaybackRouter.h
@@ -160,6 +162,8 @@ qt_add_qml_module(CasterSoundboard
         src/qml/Main.qml
         src/qml/NavSidebar.qml
         src/qml/TopActionBar.qml
+        src/qml/LedAudioMeter.qml
+        src/qml/AudioMeterBar.qml
         src/qml/SoundboardTabBar.qml
         src/qml/SoundTile.qml
         src/qml/SoundTileDrawer.qml
@@ -239,6 +243,7 @@ if(BUILD_TESTING)
     add_caster_test(test_web_remote tests/core/test_web_remote.cpp)
     add_caster_test(test_ptt tests/core/test_ptt.cpp)
     add_caster_test(test_mcp_server tests/core/test_mcp_server.cpp)
+    add_caster_test(test_audio_meter tests/core/test_audio_meter.cpp)
 endif()
 
 # -------------------------------------------------------------

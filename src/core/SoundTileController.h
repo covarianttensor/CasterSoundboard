@@ -107,6 +107,7 @@ public:
         m_outputDeviceResolver = std::move(resolver);
     }
     QAudioDevice audioOutputDevice() const;
+    qreal currentOutputAmplitude() const;
 
 public slots:
     void trigger();
@@ -167,6 +168,7 @@ private:
     qint64 m_positionMs{0};
     qint64 m_durationMs{0};
     QVariantList m_waveform;
+    QVector<float> m_envelopeLevels;
 
     QMediaPlayer *m_player{nullptr};
     QAudioOutput *m_audioOutput{nullptr};

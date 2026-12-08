@@ -774,6 +774,13 @@ ApplicationWindow {
                     onOpenDocumentationRequested: sidebar.currentIndex = 4
                 }
             }
+
+            // Bottom Live Audio Activity Meter Strip (Mic + Soundboard SFX)
+            AudioMeterBar {
+                id: meterBar
+                Layout.fillWidth: true
+                visible: typeof audioMeterController !== "undefined" ? audioMeterController.showMeterBar : true
+            }
         }
     }
 

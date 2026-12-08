@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import ".."
 
 Item {
     id: root
@@ -606,6 +607,19 @@ Item {
                                                 }
                                             }
                                         }
+
+                                        LedAudioMeter {
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: 2
+                                            mode: "mic"
+                                            segmentCount: 20
+                                            barHeight: 12
+                                            showScale: false
+                                            level: typeof audioMeterController !== "undefined" ? audioMeterController.micLevel : 0.0
+                                            peak: typeof audioMeterController !== "undefined" ? audioMeterController.micPeak : 0.0
+                                            active: typeof audioMeterController !== "undefined" && audioMeterController.micMonitorActive
+                                            inactiveText: qsTr("Mic monitor paused")
+                                        }
                                     }
 
                                     // Right Pin
@@ -721,6 +735,19 @@ Item {
                                                     Layout.alignment: Qt.AlignRight
                                                 }
                                             }
+                                        }
+
+                                        LedAudioMeter {
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: 2
+                                            mode: "sfx"
+                                            segmentCount: 20
+                                            barHeight: 12
+                                            showScale: false
+                                            level: typeof audioMeterController !== "undefined" ? audioMeterController.sfxLevel : 0.0
+                                            peak: typeof audioMeterController !== "undefined" ? audioMeterController.sfxPeak : 0.0
+                                            active: true
+                                            ducked: typeof projectController !== "undefined" && projectController.isDuckingActive
                                         }
                                     }
 
