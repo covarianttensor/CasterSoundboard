@@ -55,7 +55,9 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia Network Test)
+option(BUILD_TESTING "Build unit tests" ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia Network)
 find_package(Qt6 QUIET COMPONENTS DBus)
 
 # -------------------------------------------------------------
@@ -214,27 +216,30 @@ qt_add_qml_module(CasterSoundboard
 # -------------------------------------------------------------
 # Unit Tests
 # -------------------------------------------------------------
-enable_testing()
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    enable_testing()
 
-function(add_caster_test test_name test_source)
-    add_executable(${test_name} ${test_source})
-    target_link_libraries(${test_name} PRIVATE CasterCore Qt6::Test)
-    add_dependencies(${test_name} generate_version_header)
-    add_test(NAME ${test_name} COMMAND ${test_name})
-endfunction()
+    function(add_caster_test test_name test_source)
+        add_executable(${test_name} ${test_source})
+        target_link_libraries(${test_name} PRIVATE CasterCore Qt6::Test)
+        add_dependencies(${test_name} generate_version_header)
+        add_test(NAME ${test_name} COMMAND ${test_name})
+    endfunction()
 
-add_caster_test(test_sound_tile tests/core/test_sound_tile.cpp)
-add_caster_test(test_grid_model tests/core/test_grid_model.cpp)
-add_caster_test(test_tab_model tests/core/test_tab_model.cpp)
-add_caster_test(test_project_serialization tests/core/test_project_serialization.cpp)
-add_caster_test(test_hotkey_manager tests/core/test_hotkey_manager.cpp)
-add_caster_test(test_osc_server tests/core/test_osc_server.cpp)
-add_caster_test(test_audio_routing tests/core/test_audio_routing.cpp)
-add_caster_test(test_audio_backend tests/audio/tst_AudioBackend.cpp)
-set_tests_properties(test_audio_backend PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio")
-add_caster_test(test_web_remote tests/core/test_web_remote.cpp)
-add_caster_test(test_ptt tests/core/test_ptt.cpp)
-add_caster_test(test_mcp_server tests/core/test_mcp_server.cpp)
+    add_caster_test(test_sound_tile tests/core/test_sound_tile.cpp)
+    add_caster_test(test_grid_model tests/core/test_grid_model.cpp)
+    add_caster_test(test_tab_model tests/core/test_tab_model.cpp)
+    add_caster_test(test_project_serialization tests/core/test_project_serialization.cpp)
+    add_caster_test(test_hotkey_manager tests/core/test_hotkey_manager.cpp)
+    add_caster_test(test_osc_server tests/core/test_osc_server.cpp)
+    add_caster_test(test_audio_routing tests/core/test_audio_routing.cpp)
+    add_caster_test(test_audio_backend tests/audio/tst_AudioBackend.cpp)
+    set_tests_properties(test_audio_backend PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio")
+    add_caster_test(test_web_remote tests/core/test_web_remote.cpp)
+    add_caster_test(test_ptt tests/core/test_ptt.cpp)
+    add_caster_test(test_mcp_server tests/core/test_mcp_server.cpp)
+endif()
 
 # -------------------------------------------------------------
 # Installation

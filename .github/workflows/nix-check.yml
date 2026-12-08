@@ -45,7 +45,9 @@ jobs:
         uses: DeterminateSystems/magic-nix-cache-action@main
 
       - name: Validate Flake Schema
-        run: nix flake check --no-build
+        run: |
+          nix flake check --no-build
+          nix eval .#overlays.default --apply 'o: true'
 
       - name: Build CasterSoundboard Nix Package
         run: nix build . --print-build-logs

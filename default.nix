@@ -31,16 +31,18 @@ stdenv.mkDerivation rec {
     qt6.qtbase
     qt6.qtdeclarative
     qt6.qtmultimedia
+    qt6.qtwayland
   ];
 
   cmakeFlags = [
     "-DCMAKE_BUILD_TYPE=Release"
+    "-DBUILD_TESTING=OFF"
     "-DCASTER_VERSION=${version}"
   ];
 
-  # Wrap binary so runtime dependencies are automatically available on PATH
+  # Provide runtime utilities without overriding matching host system tools (e.g. systemd/pactl)
   qtWrapperArgs = [
-    "--prefix PATH : ${lib.makeBinPath [ ffmpeg pulseaudio systemd ]}"
+    "--suffix PATH : ${lib.makeBinPath [ ffmpeg pulseaudio systemd ]}"
   ];
 
   meta = with lib; {
