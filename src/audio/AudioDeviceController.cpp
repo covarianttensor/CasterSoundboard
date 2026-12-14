@@ -36,7 +36,10 @@ AudioDeviceController::AudioDeviceController(QObject *parent) : QObject(parent),
         preferences.monitorOutput = s.value("monitorOutput").toString(); preferences.mix = s.value("mix", true).toBool();
         preferences.monitor = s.value("monitor", true).toBool(); preferences.defaultInput = s.value("defaultInput", false).toBool();
         preferences.virtualMicName = s.value("virtualMicName", "Virtual_Microphone").toString();
+        preferences.micMixVolume = qBound(0.0, s.value("micMixVolume", 1.0).toDouble(), 1.5);
+        preferences.sfxToMicVolume = qBound(0.0, s.value("sfxToMicVolume", 1.0).toDouble(), 1.5);
         preferences.monitorVolume = qBound(0.0, s.value("monitorVolume", 1.0).toDouble(), 1.5);
+        preferences.sfxToMicMuted = s.value("sfxToMicMuted", false).toBool();
         preferences.monitorMuted = s.value("monitorMuted", false).toBool();
         preferences.micPassthroughMuted = s.value("micPassthroughMuted", false).toBool();
     }
@@ -62,7 +65,10 @@ AudioDeviceController::AudioDeviceController(QObject *parent) : QObject(parent),
             emit resultReady(r);
         } else if (op == UpdateMixer) {
             if (r.ok) {
+                preferences.micMixVolume = p.desired.micMixVolume;
+                preferences.sfxToMicVolume = p.desired.sfxToMicVolume;
                 preferences.monitorVolume = p.desired.monitorVolume;
+                preferences.sfxToMicMuted = p.desired.sfxToMicMuted;
                 preferences.monitorMuted = p.desired.monitorMuted;
                 preferences.micPassthroughMuted = p.desired.micPassthroughMuted;
                 save();
@@ -117,7 +123,10 @@ QString AudioDeviceController::save() {
     s.setValue("monitorOutput", preferences.monitorOutput); s.setValue("mix", preferences.mix);
     s.setValue("monitor", preferences.monitor); s.setValue("defaultInput", preferences.defaultInput);
     s.setValue("virtualMicName", preferences.virtualMicName);
+    s.setValue("micMixVolume", preferences.micMixVolume);
+    s.setValue("sfxToMicVolume", preferences.sfxToMicVolume);
     s.setValue("monitorVolume", preferences.monitorVolume);
+    s.setValue("sfxToMicMuted", preferences.sfxToMicMuted);
     s.setValue("monitorMuted", preferences.monitorMuted);
     s.setValue("micPassthroughMuted", preferences.micPassthroughMuted);
     s.sync();

@@ -142,7 +142,28 @@ private slots:
         audio.toggleMicPassthroughMuted();
         QCOMPARE(audio.micPassthroughMuted(), initMicMute);
 
-        QVERIFY(mixerSpy.count() >= 7);
+        // Mic mix & SFX-to-mic independent volumes & mutes
+        audio.setMicMixVolume(1.3);
+        QCOMPARE(audio.micMixVolume(), 1.3);
+        audio.setMicMixVolume(2.0);
+        QCOMPARE(audio.micMixVolume(), 1.5);
+        audio.setMicMixVolume(-0.2);
+        QCOMPARE(audio.micMixVolume(), 0.0);
+
+        audio.setSfxToMicVolume(0.6);
+        QCOMPARE(audio.sfxToMicVolume(), 0.6);
+        audio.setSfxToMicVolume(3.0);
+        QCOMPARE(audio.sfxToMicVolume(), 1.5);
+        audio.setSfxToMicVolume(-1.0);
+        QCOMPARE(audio.sfxToMicVolume(), 0.0);
+
+        const bool initSfxMute = audio.sfxToMicMuted();
+        audio.toggleSfxToMicMuted();
+        QCOMPARE(audio.sfxToMicMuted(), !initSfxMute);
+        audio.toggleSfxToMicMuted();
+        QCOMPARE(audio.sfxToMicMuted(), initSfxMute);
+
+        QVERIFY(mixerSpy.count() >= 15);
     }
 };
 

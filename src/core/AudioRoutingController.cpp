@@ -25,7 +25,10 @@ AudioRoutingController::AudioRoutingController(QObject *parent)
     Audio::Configuration prefs = m_audioController->saved();
     m_mixMicrophone = prefs.mix;
     m_monitorSoundboard = prefs.monitor;
+    m_micMixVolume = qBound(0.0, prefs.micMixVolume, 1.5);
+    m_sfxToMicVolume = qBound(0.0, prefs.sfxToMicVolume, 1.5);
     m_monitorVolume = qBound(0.0, prefs.monitorVolume, 1.5);
+    m_sfxToMicMuted = prefs.sfxToMicMuted;
     m_monitorMuted = prefs.monitorMuted;
     m_micPassthroughMuted = prefs.micPassthroughMuted;
     m_useAsDefaultInput = prefs.defaultInput;
@@ -106,6 +109,41 @@ void AudioRoutingController::setMonitorSoundboard(bool mon)
         return;
     m_monitorSoundboard = mon;
     emit configurationChanged();
+}
+
+void AudioRoutingController::setMicMixVolume(qreal vol)
+{
+    vol = qBound(0.0, vol, 1.5);
+    if (qFuzzyCompare(m_micMixVolume, vol))
+        return;
+    m_micMixVolume = vol;
+    emit mixerChanged();
+    m_mixerDebounceTimer.start();
+}
+
+void AudioRoutingController::setSfxToMicVolume(qreal vol)
+{
+    vol = qBound(0.0, vol, 1.5);
+    if (qFuzzyCompare(m_sfxToMicVolume, vol))
+        return;
+    m_sfxToMicVolume = vol;
+    emit mixerChanged();
+    m_mixerDebounceTimer.start();
+}
+
+void AudioRoutingController::setSfxToMicMuted(bool muted)
+{
+    if (m_sfxToMicMuted == muted)
+        return;
+    m_sfxToMicMuted = muted;
+    emit mixerChanged();
+    m_mixerDebounceTimer.stop();
+    dispatchMixerUpdate();
+}
+
+void AudioRoutingController::toggleSfxToMicMuted()
+{
+    setSfxToMicMuted(!m_sfxToMicMuted);
 }
 
 void AudioRoutingController::setMonitorVolume(qreal vol)
@@ -204,7 +242,10 @@ Audio::Configuration AudioRoutingController::buildConfiguration() const
     }
     config.monitor = m_monitorSoundboard;
     config.defaultInput = m_useAsDefaultInput;
+    config.micMixVolume = m_micMixVolume;
+    config.sfxToMicVolume = m_sfxToMicVolume;
     config.monitorVolume = m_monitorVolume;
+    config.sfxToMicMuted = m_sfxToMicMuted;
     config.monitorMuted = m_monitorMuted;
     config.micPassthroughMuted = m_micPassthroughMuted;
 

@@ -651,6 +651,76 @@ Item {
                                             }
                                         }
 
+                                        // Independent Mic Mix Volume (Passthrough -> Virtual Mic)
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            opacity: (typeof audioRoutingController !== "undefined" && audioRoutingController.mixMicrophone) ? 1.0 : 0.45
+
+                                            readonly property bool micMuted: typeof audioRoutingController !== "undefined" && audioRoutingController.micPassthroughMuted
+
+                                            Text {
+                                                text: qsTr("Mix Level:")
+                                                color: "#888888"
+                                                font.pointSize: 8.5
+                                            }
+
+                                            Slider {
+                                                id: micMixSlider
+                                                Layout.fillWidth: true
+                                                from: 0.0
+                                                to: 1.5
+                                                stepSize: 0.05
+                                                value: typeof audioRoutingController !== "undefined" ? audioRoutingController.micMixVolume : 1.0
+                                                onMoved: {
+                                                    if (typeof audioRoutingController !== "undefined") {
+                                                        audioRoutingController.micMixVolume = value;
+                                                    }
+                                                }
+
+                                                background: Rectangle {
+                                                    x: micMixSlider.leftPadding
+                                                    y: micMixSlider.topPadding + micMixSlider.availableHeight / 2 - height / 2
+                                                    width: micMixSlider.availableWidth
+                                                    height: 5
+                                                    radius: 2.5
+                                                    color: "#16181B"
+                                                    border.color: "#1E2D45"
+                                                    border.width: 1
+
+                                                    Rectangle {
+                                                        width: micMixSlider.visualPosition * parent.width
+                                                        height: parent.height
+                                                        radius: 2.5
+                                                        color: (typeof audioRoutingController !== "undefined" && audioRoutingController.micPassthroughMuted) ? "#6B7280" : "#3B82F6"
+                                                    }
+                                                }
+
+                                                handle: Rectangle {
+                                                    x: micMixSlider.leftPadding + micMixSlider.visualPosition * (micMixSlider.availableWidth - width)
+                                                    y: micMixSlider.topPadding + micMixSlider.availableHeight / 2 - height / 2
+                                                    width: 14
+                                                    height: 14
+                                                    radius: 7
+                                                    color: micMixSlider.pressed ? "#BFDBFE" : "#3B82F6"
+                                                    border.color: "#181A1B"
+                                                    border.width: 1.5
+                                                }
+                                            }
+
+                                            Text {
+                                                Layout.preferredWidth: 42
+                                                horizontalAlignment: Text.AlignRight
+                                                text: parent.micMuted
+                                                      ? qsTr("MUTE")
+                                                      : Math.round((typeof audioRoutingController !== "undefined" ? audioRoutingController.micMixVolume : 1.0) * 100) + "%"
+                                                color: parent.micMuted ? "#FCA5A5" : "#93C5FD"
+                                                font.family: "Monospace"
+                                                font.pointSize: 8.5
+                                                font.bold: true
+                                            }
+                                        }
+
                                         LedAudioMeter {
                                             Layout.fillWidth: true
                                             Layout.topMargin: 2
@@ -750,33 +820,109 @@ Item {
                                             wrapMode: Text.WordWrap
                                         }
 
-                                        Rectangle {
+                                        // Independent SFX -> Virtual Mic Volume & Mute (or Standalone Master)
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            implicitHeight: 32
-                                            height: 32
-                                            radius: 6
-                                            color: "#14171A"
-                                            border.color: "#3E4652"
-                                            border.width: 1
+                                            spacing: 8
 
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.margins: 8
-                                                Text {
-                                                    text: qsTr("Master Output Level:")
-                                                    color: "#94A3B8"
-                                                    font.pointSize: 9
-                                                    Layout.fillWidth: true
-                                                    elide: Text.ElideRight
+                                            readonly property bool routingActive: typeof audioRoutingController !== "undefined" && audioRoutingController.isRouting
+                                            readonly property bool sfxMuted: routingActive
+                                                ? (typeof audioRoutingController !== "undefined" && audioRoutingController.sfxToMicMuted)
+                                                : (typeof projectController !== "undefined" && projectController.isSfxMuted)
+                                            readonly property real sfxVol: routingActive
+                                                ? (typeof audioRoutingController !== "undefined" ? audioRoutingController.sfxToMicVolume : 1.0)
+                                                : (typeof projectController !== "undefined" ? projectController.masterVolume : 1.0)
+
+                                            Rectangle {
+                                                Layout.preferredWidth: 28
+                                                Layout.preferredHeight: 26
+                                                radius: 5
+                                                color: parent.sfxMuted
+                                                       ? (sfxMuteHover.hovered ? "#5C1E24" : "#3F171B")
+                                                       : (sfxMuteHover.hovered ? "#3D235A" : "#28193B")
+                                                border.color: parent.sfxMuted ? "#E74C3C" : "#7E22CE"
+                                                border.width: 1
+
+                                                HoverHandler {
+                                                    id: sfxMuteHover
+                                                    cursorShape: Qt.PointingHandCursor
                                                 }
-                                                Text {
-                                                    text: "100% (0 dB)"
-                                                    color: "#C084FC"
-                                                    font.bold: true
-                                                    font.pointSize: 9
-                                                    font.family: "Monospace"
-                                                    Layout.alignment: Qt.AlignRight
+                                                TapHandler {
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onTapped: {
+                                                        if (parent.parent.routingActive && typeof audioRoutingController !== "undefined") {
+                                                            audioRoutingController.toggleSfxToMicMuted();
+                                                        } else if (typeof projectController !== "undefined") {
+                                                            projectController.toggleSfxMuted();
+                                                        }
+                                                    }
                                                 }
+                                                ToolTip.visible: sfxMuteHover.hovered
+                                                ToolTip.text: parent.routingActive
+                                                    ? (parent.sfxMuted ? qsTr("Unmute Soundboard SFX -> Virtual Mic") : qsTr("Mute Soundboard SFX -> Virtual Mic (audition privately in headphones)"))
+                                                    : (parent.sfxMuted ? qsTr("Unmute Direct Soundboard Playback") : qsTr("Mute Direct Soundboard Playback"))
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: parent.parent.sfxMuted ? "🔇" : "🔊"
+                                                    font.pointSize: 9.5
+                                                    color: parent.parent.sfxMuted ? "#FCA5A5" : "#D8B4FE"
+                                                }
+                                            }
+
+                                            Slider {
+                                                id: sbMixSlider
+                                                Layout.fillWidth: true
+                                                from: 0.0
+                                                to: parent.routingActive ? 1.5 : 1.0
+                                                stepSize: 0.05
+                                                value: parent.sfxVol
+                                                onMoved: {
+                                                    if (parent.routingActive && typeof audioRoutingController !== "undefined") {
+                                                        audioRoutingController.sfxToMicVolume = value;
+                                                    } else if (typeof projectController !== "undefined") {
+                                                        projectController.masterVolume = value;
+                                                    }
+                                                }
+
+                                                background: Rectangle {
+                                                    x: sbMixSlider.leftPadding
+                                                    y: sbMixSlider.topPadding + sbMixSlider.availableHeight / 2 - height / 2
+                                                    width: sbMixSlider.availableWidth
+                                                    height: 5
+                                                    radius: 2.5
+                                                    color: "#16181B"
+                                                    border.color: "#3A2254"
+                                                    border.width: 1
+
+                                                    Rectangle {
+                                                        width: sbMixSlider.visualPosition * parent.width
+                                                        height: parent.height
+                                                        radius: 2.5
+                                                        color: sbMixSlider.parent.sfxMuted ? "#6B7280" : "#8E2DE2"
+                                                    }
+                                                }
+
+                                                handle: Rectangle {
+                                                    x: sbMixSlider.leftPadding + sbMixSlider.visualPosition * (sbMixSlider.availableWidth - width)
+                                                    y: sbMixSlider.topPadding + sbMixSlider.availableHeight / 2 - height / 2
+                                                    width: 14
+                                                    height: 14
+                                                    radius: 7
+                                                    color: sbMixSlider.pressed ? "#E9D5FF" : "#A855F7"
+                                                    border.color: "#181A1B"
+                                                    border.width: 1.5
+                                                }
+                                            }
+
+                                            Text {
+                                                Layout.preferredWidth: 42
+                                                horizontalAlignment: Text.AlignRight
+                                                text: parent.sfxMuted ? qsTr("MUTE") : Math.round(parent.sfxVol * 100) + "%"
+                                                color: parent.sfxMuted ? "#FCA5A5" : "#C084FC"
+                                                font.family: "Monospace"
+                                                font.pointSize: 8.5
+                                                font.bold: true
                                             }
                                         }
 
@@ -1304,6 +1450,21 @@ Item {
                                                 font.pointSize: 8.5
                                                 font.bold: true
                                             }
+                                        }
+
+                                        LedAudioMeter {
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: 2
+                                            mode: "monitor"
+                                            segmentCount: 20
+                                            barHeight: 12
+                                            showScale: false
+                                            level: typeof audioMeterController !== "undefined" ? audioMeterController.monitorLevel : 0.0
+                                            peak: typeof audioMeterController !== "undefined" ? audioMeterController.monitorPeak : 0.0
+                                            active: cardMon.isMonitorActive && !(typeof audioRoutingController !== "undefined" && audioRoutingController.monitorMuted)
+                                            inactiveText: (typeof audioRoutingController !== "undefined" && audioRoutingController.monitorMuted)
+                                                ? qsTr("Monitor muted")
+                                                : (cardMon.monitorEnabled ? qsTr("Monitor ready") : qsTr("Monitor off"))
                                         }
                                     }
 

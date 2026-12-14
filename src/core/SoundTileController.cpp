@@ -331,10 +331,20 @@ void SoundTileController::setDuckingAttenuation(qreal factor)
     updateEffectiveVolume();
 }
 
+void SoundTileController::setMasterGain(qreal factor)
+{
+    factor = qBound(0.0, factor, 1.0);
+    if (qFuzzyCompare(m_masterFactor, factor))
+        return;
+
+    m_masterFactor = factor;
+    updateEffectiveVolume();
+}
+
 void SoundTileController::updateEffectiveVolume()
 {
     if (m_audioOutput) {
-        const qreal effective = qBound<qreal>(0.0, m_volume * m_duckingFactor * loudnessGain(), 1.0);
+        const qreal effective = qBound<qreal>(0.0, m_volume * m_duckingFactor * m_masterFactor * loudnessGain(), 1.0);
         m_audioOutput->setVolume(static_cast<float>(effective));
     }
 }
@@ -594,7 +604,7 @@ qreal SoundTileController::currentOutputAmplitude() const
         amp = a0 + (a1 - a0) * frac;
     }
 
-    return qBound(0.0, amp * m_volume * m_duckingFactor * loudnessGain(), 1.0);
+    return qBound(0.0, amp * m_volume * m_duckingFactor * m_masterFactor * loudnessGain(), 1.0);
 }
 
 void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)

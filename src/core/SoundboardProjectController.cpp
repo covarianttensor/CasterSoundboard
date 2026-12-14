@@ -47,6 +47,7 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
         }
         applyOutputDeviceToAllTiles();
         applyDuckingToAllTiles();
+        applyMasterVolumeToAllTiles();
         applyNormalizationToAllTiles();
         setupPttCoordination();
         setDirty(true);
@@ -127,8 +128,24 @@ void SoundboardProjectController::setMasterVolume(qreal vol)
     if (qFuzzyCompare(m_masterVolume, vol))
         return;
     m_masterVolume = vol;
+    applyMasterVolumeToAllTiles();
     setDirty(true);
     emit masterVolumeChanged();
+}
+
+void SoundboardProjectController::setIsSfxMuted(bool muted)
+{
+    if (m_isSfxMuted == muted)
+        return;
+    m_isSfxMuted = muted;
+    applyMasterVolumeToAllTiles();
+    setDirty(true);
+    emit isSfxMutedChanged();
+}
+
+void SoundboardProjectController::toggleSfxMuted()
+{
+    setIsSfxMuted(!m_isSfxMuted);
 }
 
 void SoundboardProjectController::setIsDuckingActive(bool active)
@@ -193,6 +210,7 @@ void SoundboardProjectController::setManagedRoutingSinkName(const QString &sinkN
         return;
     m_managedRoutingSinkName = sinkName;
     applyOutputDeviceToAllTiles();
+    applyMasterVolumeToAllTiles();
     emit managedRoutingSinkNameChanged();
 }
 
@@ -350,6 +368,7 @@ bool SoundboardProjectController::newProject()
 
     m_filePath.clear();
     m_isDirty = false;
+    m_isSfxMuted = false;
     m_isDuckingActive = false;
     m_autoNormalizeEnabled = false;
     m_targetLufs = -14.0;
@@ -371,6 +390,7 @@ bool SoundboardProjectController::newProject()
 
     emit filePathChanged();
     emit isDirtyChanged();
+    emit isSfxMutedChanged();
     emit isDuckingActiveChanged();
     emit autoNormalizeEnabledChanged();
     emit targetLufsChanged();
@@ -516,6 +536,25 @@ void SoundboardProjectController::applyDuckingToAllTiles()
     }
 }
 
+void SoundboardProjectController::applyMasterVolumeToAllTiles()
+{
+    // When managed virtual routing is active, keep SoundboardSink at unity (1.0) so
+    // sfx_to_mic and sfx_monitor loopbacks maintain completely independent levels & mutes.
+    const qreal factor = m_managedRoutingSinkName.isEmpty()
+        ? (m_isSfxMuted ? 0.0 : m_masterVolume)
+        : 1.0;
+    for (int t = 0; t < m_tabModel->count(); ++t) {
+        SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
+        if (grid) {
+            for (SoundTileController *tile : grid->tiles()) {
+                if (tile) {
+                    tile->setMasterGain(factor);
+                }
+            }
+        }
+    }
+}
+
 void SoundboardProjectController::applyNormalizationToAllTiles()
 {
     for (int t = 0; t < m_tabModel->count(); ++t) {
@@ -636,6 +675,7 @@ void SoundboardProjectController::connectGridModel(SoundboardGridModel *grid)
     connect(grid, &QAbstractItemModel::rowsInserted, this, [this]() {
         applyOutputDeviceToAllTiles();
         applyDuckingToAllTiles();
+        applyMasterVolumeToAllTiles();
         applyNormalizationToAllTiles();
         setupPttCoordination();
         setDirty(true);
@@ -734,6 +774,7 @@ QJsonObject SoundboardProjectController::toJson() const
     // Audio & general settings
     QJsonObject audioObj;
     audioObj["masterVolume"] = m_masterVolume;
+    audioObj["sfxMuted"] = m_isSfxMuted;
     audioObj["duckingRatio"] = m_duckingVolumeRatio;
     audioObj["autoNormalizeEnabled"] = m_autoNormalizeEnabled;
     audioObj["targetLufs"] = m_targetLufs;
@@ -791,6 +832,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
     if (json.contains("audio") && json["audio"].isObject()) {
         QJsonObject audio = json["audio"].toObject();
         setMasterVolume(audio["masterVolume"].toDouble(1.0));
+        setIsSfxMuted(audio["sfxMuted"].toBool(false));
         setDuckingVolumeRatio(audio["duckingRatio"].toDouble(0.25));
         setAutoNormalizeEnabled(audio["autoNormalizeEnabled"].toBool(false));
         setTargetLufs(audio["targetLufs"].toDouble(-14.0));
@@ -855,6 +897,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
 
     applyOutputDeviceToAllTiles();
     applyDuckingToAllTiles();
+    applyMasterVolumeToAllTiles();
     applyNormalizationToAllTiles();
     setupPttCoordination();
 

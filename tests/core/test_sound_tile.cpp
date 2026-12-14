@@ -64,6 +64,16 @@ private slots:
         QCOMPARE(tile.volume(), 1.0);
         tile.setVolume(-0.5);
         QCOMPARE(tile.volume(), 0.0);
+
+        // Master gain scales audio output volume (and clamps to [0.0, 1.0])
+        tile.setVolume(0.8);
+        tile.setMasterGain(0.5);
+        QVERIFY(tile.audioOutput() != nullptr);
+        QVERIFY(qAbs(tile.audioOutput()->volume() - 0.4f) < 0.01f);
+        tile.setMasterGain(0.0);
+        QVERIFY(qAbs(tile.audioOutput()->volume()) < 0.001f);
+        tile.setMasterGain(1.5);
+        QVERIFY(qAbs(tile.audioOutput()->volume() - 0.8f) < 0.01f);
     }
 
     void testCuePoints()

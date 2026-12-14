@@ -151,6 +151,7 @@ AudioMeterController::AudioMeterController(QObject *parent)
     QSettings s(QStringLiteral("CasterSoundboard"), QStringLiteral("AudioMeters"));
     m_micMonitorEnabled = s.value(QStringLiteral("micMonitorEnabled"), false).toBool();
     m_showMeterBar = s.value(QStringLiteral("showMeterBar"), true).toBool();
+    m_meterBarStyle = qBound(0, s.value(QStringLiteral("meterBarStyle"), static_cast<int>(CompactMixer)).toInt(), 1);
 
     m_headless = isOffscreenPlatform();
 
@@ -189,6 +190,7 @@ void AudioMeterController::setProjectController(SoundboardProjectController *pro
         }
         connect(m_project, &SoundboardProjectController::projectLoaded, this, &AudioMeterController::connectProjectGrids);
         connect(m_project, &SoundboardProjectController::masterVolumeChanged, this, &AudioMeterController::ensureTickingIfNeeded);
+        connect(m_project, &SoundboardProjectController::isSfxMutedChanged, this, &AudioMeterController::ensureTickingIfNeeded);
         connect(m_project, &SoundboardProjectController::isDuckingActiveChanged, this, &AudioMeterController::ensureTickingIfNeeded);
         connectProjectGrids();
     }
@@ -208,6 +210,7 @@ void AudioMeterController::setAudioRoutingController(AudioRoutingController *rou
     if (m_routing) {
         connect(m_routing, &AudioRoutingController::routingChanged, this, &AudioMeterController::updateCaptureState);
         connect(m_routing, &AudioRoutingController::configurationChanged, this, &AudioMeterController::updateCaptureState);
+        connect(m_routing, &AudioRoutingController::mixerChanged, this, &AudioMeterController::ensureTickingIfNeeded);
         connect(m_routing, &AudioRoutingController::devicesChanged, this, &AudioMeterController::updateCaptureState);
     }
 
@@ -239,6 +242,11 @@ void AudioMeterController::setSimulatedLevelsForTesting(qreal micNorm, qreal mic
     m_sfxDb = normalizedToDb(m_sfxLevel);
     m_sfxActive = (m_sfxLevel > 0.02);
 
+    m_monLevel = qBound(0.0, m_sfxLevel * 0.78, 1.0);
+    m_monPeak = qBound(m_monLevel, m_sfxPeak * 0.78, 1.0);
+    m_monDb = normalizedToDb(m_monLevel);
+    m_monitorActive = (m_monLevel > 0.02);
+
     if (!m_micMonitorActive || m_micStatusText != tr("Active")) {
         m_micMonitorActive = true;
         m_micStatusText = tr("Active");
@@ -266,6 +274,26 @@ void AudioMeterController::setShowMeterBar(bool show)
     QSettings s(QStringLiteral("CasterSoundboard"), QStringLiteral("AudioMeters"));
     s.setValue(QStringLiteral("showMeterBar"), m_showMeterBar);
     emit showMeterBarChanged();
+}
+
+void AudioMeterController::setMeterBarStyle(int style)
+{
+    style = qBound(0, style, 1);
+    if (m_meterBarStyle == style)
+        return;
+    m_meterBarStyle = style;
+    QSettings s(QStringLiteral("CasterSoundboard"), QStringLiteral("AudioMeters"));
+    s.setValue(QStringLiteral("meterBarStyle"), m_meterBarStyle);
+    emit meterBarStyleChanged();
+}
+
+void AudioMeterController::setMeterBarStyleForTesting(int style)
+{
+    style = qBound(0, style, 1);
+    if (m_meterBarStyle == style)
+        return;
+    m_meterBarStyle = style;
+    emit meterBarStyleChanged();
 }
 
 void AudioMeterController::toggleMicMonitor()
@@ -334,7 +362,9 @@ void AudioMeterController::ensureTickingIfNeeded()
     bool anyPlaying = false;
     computeSfxLinear(&anyPlaying);
 
-    const bool hasDecayRemaining = (m_micLevel > 0.0 || m_micPeak > 0.0 || m_sfxLevel > 0.0 || m_sfxPeak > 0.0);
+    const bool hasDecayRemaining = (m_micLevel > 0.0 || m_micPeak > 0.0 ||
+                                    m_sfxLevel > 0.0 || m_sfxPeak > 0.0 ||
+                                    m_monLevel > 0.0 || m_monPeak > 0.0);
     if (m_micMonitorActive || anyPlaying || hasDecayRemaining) {
         if (!m_tickTimer.isActive()) {
             m_tickTimer.start();
@@ -525,7 +555,7 @@ QAudioDevice AudioMeterController::resolveCaptureDevice() const
     return QAudioDevice();
 }
 
-double AudioMeterController::computeSfxLinear(bool *anyPlaying) const
+double AudioMeterController::computeSfxLinear(bool *anyPlaying, bool applyMaster) const
 {
     if (anyPlaying) {
         *anyPlaying = false;
@@ -551,7 +581,11 @@ double AudioMeterController::computeSfxLinear(bool *anyPlaying) const
     if (anyPlaying) {
         *anyPlaying = playing;
     }
-    return qMin(1.0, std::sqrt(sumSq) * m_project->masterVolume());
+    if (!applyMaster) {
+        return qMin(1.0, std::sqrt(sumSq));
+    }
+    const qreal master = m_project->isSfxMuted() ? 0.0 : m_project->masterVolume();
+    return qMin(1.0, std::sqrt(sumSq) * master);
 }
 
 void AudioMeterController::onTick()
@@ -559,12 +593,30 @@ void AudioMeterController::onTick()
     if (m_simulatedMode)
         return;
 
-    const qreal targetMic = m_micMonitorActive ? linearToNormalizedDb(m_pendingMicLinear) : 0.0;
+    const bool routingActive = m_routing && m_routing->isRouting();
+    const double rawMicLinear = m_micMonitorActive ? m_pendingMicLinear : 0.0;
     m_pendingMicLinear = 0.0;
 
     bool anyPlaying = false;
-    const double sfxLinear = computeSfxLinear(&anyPlaying);
+    double sfxLinear = 0.0;
+    double monLinear = 0.0;
+    double micLinear = rawMicLinear;
+
+    if (routingActive) {
+        const double rawSfx = computeSfxLinear(&anyPlaying, false);
+        sfxLinear = m_routing->sfxToMicMuted() ? 0.0 : qMin(1.0, rawSfx * m_routing->sfxToMicVolume());
+        monLinear = (!m_routing->monitorSoundboard() || m_routing->monitorMuted())
+            ? 0.0
+            : qMin(1.0, rawSfx * m_routing->monitorVolume());
+        micLinear = m_routing->micPassthroughMuted() ? 0.0 : qMin(1.0, rawMicLinear * m_routing->micMixVolume());
+    } else {
+        sfxLinear = computeSfxLinear(&anyPlaying, true);
+        monLinear = 0.0;
+    }
+
+    const qreal targetMic = m_micMonitorActive ? linearToNormalizedDb(micLinear) : 0.0;
     const qreal targetSfx = linearToNormalizedDb(sfxLinear);
+    const qreal targetMon = linearToNormalizedDb(monLinear);
 
     const qreal prevMicLevel = m_micLevel;
     const qreal prevMicPeak = m_micPeak;
@@ -572,6 +624,9 @@ void AudioMeterController::onTick()
     const qreal prevSfxLevel = m_sfxLevel;
     const qreal prevSfxPeak = m_sfxPeak;
     const bool prevSfxActive = m_sfxActive;
+    const qreal prevMonLevel = m_monLevel;
+    const qreal prevMonPeak = m_monPeak;
+    const bool prevMonActive = m_monitorActive;
 
     stepMeterChannel(targetMic, m_micLevel, m_micPeak, m_micHoldTicks, m_micDb);
     m_voiceActive = m_micMonitorActive && (m_micLevel > kVoiceActiveThreshold);
@@ -579,18 +634,25 @@ void AudioMeterController::onTick()
     stepMeterChannel(targetSfx, m_sfxLevel, m_sfxPeak, m_sfxHoldTicks, m_sfxDb);
     m_sfxActive = (m_sfxLevel > 0.02);
 
+    stepMeterChannel(targetMon, m_monLevel, m_monPeak, m_monHoldTicks, m_monDb);
+    m_monitorActive = (m_monLevel > 0.02);
+
     if (!qFuzzyCompare(prevMicLevel + 1.0, m_micLevel + 1.0) ||
         !qFuzzyCompare(prevMicPeak + 1.0, m_micPeak + 1.0) ||
         prevVoice != m_voiceActive ||
         !qFuzzyCompare(prevSfxLevel + 1.0, m_sfxLevel + 1.0) ||
         !qFuzzyCompare(prevSfxPeak + 1.0, m_sfxPeak + 1.0) ||
-        prevSfxActive != m_sfxActive) {
+        prevSfxActive != m_sfxActive ||
+        !qFuzzyCompare(prevMonLevel + 1.0, m_monLevel + 1.0) ||
+        !qFuzzyCompare(prevMonPeak + 1.0, m_monPeak + 1.0) ||
+        prevMonActive != m_monitorActive) {
         emit levelsChanged();
     }
 
     if (!m_micMonitorActive && !anyPlaying &&
         m_micLevel <= 0.0 && m_micPeak <= 0.0 &&
-        m_sfxLevel <= 0.0 && m_sfxPeak <= 0.0) {
+        m_sfxLevel <= 0.0 && m_sfxPeak <= 0.0 &&
+        m_monLevel <= 0.0 && m_monPeak <= 0.0) {
         m_tickTimer.stop();
     }
 }

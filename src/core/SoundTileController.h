@@ -139,6 +139,7 @@ public slots:
     void seek(qint64 ms);
     void setAudioOutputDevice(const QAudioDevice &device);
     void setDuckingAttenuation(qreal factor);
+    void setMasterGain(qreal factor);
     void onPositionChanged(qint64 pos);
     void onDurationChanged(qint64 dur);
 
@@ -195,6 +196,7 @@ private:
 
     QMediaPlayer *m_player{nullptr};
     QAudioOutput *m_audioOutput{nullptr};
+    qreal m_masterFactor{1.0};
     QProcess *m_lufsProcess{nullptr};
     double m_measuredLufs{std::numeric_limits<double>::quiet_NaN()};
     bool m_isAnalyzingLoudness{false};

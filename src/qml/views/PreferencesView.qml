@@ -427,6 +427,125 @@ Item {
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
+
+                        // Divider before Bottom Mixer Bar Layout style selector
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            height: 1
+                            color: "#33373B"
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            Text {
+                                text: qsTr("Bottom Mixer Bar Layout")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 10.5
+                            }
+
+                            Text {
+                                text: qsTr("Choose how independent MIC, SFX, and MON volume/mute controls appear in the bottom meter bar:")
+                                color: "#AAAAAA"
+                                font.pointSize: 9
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            Repeater {
+                                model: [
+                                    {
+                                        style: 0,
+                                        title: qsTr("Compact 2-Row Mixer — Default"),
+                                        desc: qsTr("Always-visible volume sliders & mute buttons directly under each meter.")
+                                    },
+                                    {
+                                        style: 1,
+                                        title: qsTr("Slim 1-Row Bar (Popover & Wheel)"),
+                                        desc: qsTr("46 px compact bar; click the % pill to open slider or scroll mouse wheel.")
+                                    }
+                                ]
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property bool isSelected: typeof audioMeterController !== "undefined" && audioMeterController.meterBarStyle === modelData.style
+
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 62
+                                    radius: 6
+                                    color: isSelected ? "#2F2344" : "#1A1C1F"
+                                    border.color: isSelected ? "#8E2DE2" : (barStyleHover.hovered ? "#4D535D" : "#33373B")
+                                    border.width: isSelected ? 2 : 1
+
+                                    HoverHandler {
+                                        id: barStyleHover
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+
+                                    TapHandler {
+                                        onTapped: {
+                                            if (typeof audioMeterController !== "undefined") {
+                                                audioMeterController.meterBarStyle = modelData.style;
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 12
+                                        spacing: 10
+
+                                        Rectangle {
+                                            width: 18
+                                            height: 18
+                                            radius: 9
+                                            color: "transparent"
+                                            border.color: isSelected ? "#8E2DE2" : "#555A62"
+                                            border.width: 2
+
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: 10
+                                                height: 10
+                                                radius: 5
+                                                color: "#8E2DE2"
+                                                visible: isSelected
+                                            }
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Text {
+                                                text: modelData.title
+                                                color: isSelected ? "#FFFFFF" : "#CCCCCC"
+                                                font.bold: true
+                                                font.pointSize: 9.5
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+
+                                            Text {
+                                                text: modelData.desc
+                                                color: "#888888"
+                                                font.pointSize: 8.5
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

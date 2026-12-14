@@ -95,13 +95,17 @@ private slots:
         QCOMPARE(meter.micMonitorActive(), true);
         QCOMPARE(meter.voiceActive(), false);
         QCOMPARE(meter.sfxActive(), false);
+        QCOMPARE(meter.monitorActive(), false);
         QVERIFY(levelSpy.count() == 1);
         QVERIFY(activeSpy.count() == 1);
 
-        // Active speech + SFX levels
+        // Active speech + SFX + Monitor levels
         meter.setSimulatedLevelsForTesting(0.65, 0.80, 0.75, 0.90);
         QCOMPARE(meter.voiceActive(), true);
         QCOMPARE(meter.sfxActive(), true);
+        QCOMPARE(meter.monitorActive(), true);
+        QVERIFY(meter.monitorLevel() > 0.5 && meter.monitorLevel() < 0.7);
+        QVERIFY(meter.monitorDb() > -25.0 && meter.monitorDb() < -10.0);
         QVERIFY(meter.micDb() > -25.0 && meter.micDb() < -10.0);
         QVERIFY(meter.sfxDb() > -16.0 && meter.sfxDb() < -8.0);
         QVERIFY(levelSpy.count() == 2);
@@ -112,6 +116,9 @@ private slots:
         QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("AudioMeters"));
         const QVariant prevShow = settings.value(QStringLiteral("showMeterBar"));
         const QVariant prevMic = settings.value(QStringLiteral("micMonitorEnabled"));
+        const QVariant prevStyle = settings.value(QStringLiteral("meterBarStyle"));
+        settings.remove(QStringLiteral("meterBarStyle"));
+        settings.sync();
 
         SoundboardProjectController project;
         AudioRoutingController routing;
@@ -136,10 +143,23 @@ private slots:
         QCOMPARE(meter.micMonitorActive(), false);
         meter.setMicMonitorEnabled(initialMic);
 
+        // Default meterBarStyle is CompactMixer (0); toggles to SlimPopover (1) and persists
+        QCOMPARE(meter.meterBarStyle(), static_cast<int>(AudioMeterController::CompactMixer));
+        QSignalSpy styleSpy(&meter, &AudioMeterController::meterBarStyleChanged);
+        meter.setMeterBarStyle(AudioMeterController::SlimPopover);
+        QCOMPARE(meter.meterBarStyle(), static_cast<int>(AudioMeterController::SlimPopover));
+        QCOMPARE(styleSpy.count(), 1);
+        meter.setMeterBarStyle(99); // clamps to 1
+        QCOMPARE(meter.meterBarStyle(), 1);
+        meter.setMeterBarStyle(AudioMeterController::CompactMixer);
+        QCOMPARE(meter.meterBarStyle(), 0);
+
         if (prevShow.isValid()) settings.setValue(QStringLiteral("showMeterBar"), prevShow);
         else settings.remove(QStringLiteral("showMeterBar"));
         if (prevMic.isValid()) settings.setValue(QStringLiteral("micMonitorEnabled"), prevMic);
         else settings.remove(QStringLiteral("micMonitorEnabled"));
+        if (prevStyle.isValid()) settings.setValue(QStringLiteral("meterBarStyle"), prevStyle);
+        else settings.remove(QStringLiteral("meterBarStyle"));
     }
 
     void testSoundTileEnvelopeAmplitudeAndDucking()

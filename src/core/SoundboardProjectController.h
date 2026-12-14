@@ -27,6 +27,7 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(bool isMaximized READ isMaximized WRITE setIsMaximized NOTIFY isMaximizedChanged)
     Q_PROPERTY(qreal tileScale READ tileScale WRITE setTileScale NOTIFY tileScaleChanged)
     Q_PROPERTY(qreal masterVolume READ masterVolume WRITE setMasterVolume NOTIFY masterVolumeChanged)
+    Q_PROPERTY(bool isSfxMuted READ isSfxMuted WRITE setIsSfxMuted NOTIFY isSfxMutedChanged)
     Q_PROPERTY(bool isDuckingActive READ isDuckingActive WRITE setIsDuckingActive NOTIFY isDuckingActiveChanged)
     Q_PROPERTY(qreal duckingVolumeRatio READ duckingVolumeRatio WRITE setDuckingVolumeRatio NOTIFY duckingVolumeRatioChanged)
     Q_PROPERTY(bool autoNormalizeEnabled READ autoNormalizeEnabled WRITE setAutoNormalizeEnabled NOTIFY autoNormalizeEnabledChanged)
@@ -95,6 +96,10 @@ public:
 
     qreal masterVolume() const { return m_masterVolume; }
     void setMasterVolume(qreal vol);
+
+    bool isSfxMuted() const { return m_isSfxMuted; }
+    void setIsSfxMuted(bool muted);
+    Q_INVOKABLE void toggleSfxMuted();
 
     bool isDuckingActive() const { return m_isDuckingActive; }
     void setIsDuckingActive(bool active);
@@ -182,6 +187,7 @@ signals:
     void isMaximizedChanged();
     void tileScaleChanged();
     void masterVolumeChanged();
+    void isSfxMutedChanged();
     void isDuckingActiveChanged();
     void duckingVolumeRatioChanged();
     void autoNormalizeEnabledChanged();
@@ -210,6 +216,7 @@ private:
     void setDirty(bool dirty);
     void connectGridModel(SoundboardGridModel *grid);
     void applyDuckingToAllTiles();
+    void applyMasterVolumeToAllTiles();
     void applyNormalizationToAllTiles();
     void applyOutputDeviceToAllTiles();
     void setupPttCoordination();
@@ -228,6 +235,7 @@ private:
     bool m_isMaximized{false};
     qreal m_tileScale{1.0};
     qreal m_masterVolume{1.0};
+    bool m_isSfxMuted{false};
     bool m_isDuckingActive{false};
     qreal m_duckingVolumeRatio{0.25};
     bool m_autoNormalizeEnabled{false};

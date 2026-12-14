@@ -19,14 +19,20 @@ struct Configuration {
     QString microphone, systemOutput, monitorOutput;
     QString virtualMicName;
     bool mix = true, monitor = true, defaultInput = false;
+    double micMixVolume = 1.0;
+    double sfxToMicVolume = 1.0;
     double monitorVolume = 1.0;
+    bool sfxToMicMuted = false;
     bool monitorMuted = false;
     bool micPassthroughMuted = false;
     bool operator==(const Configuration &o) const {
         return microphone == o.microphone && systemOutput == o.systemOutput &&
             monitorOutput == o.monitorOutput && virtualMicName == o.virtualMicName &&
             mix == o.mix && monitor == o.monitor && defaultInput == o.defaultInput &&
+            std::abs(micMixVolume - o.micMixVolume) < 1e-4 &&
+            std::abs(sfxToMicVolume - o.sfxToMicVolume) < 1e-4 &&
             std::abs(monitorVolume - o.monitorVolume) < 1e-4 &&
+            sfxToMicMuted == o.sfxToMicMuted &&
             monitorMuted == o.monitorMuted &&
             micPassthroughMuted == o.micPassthroughMuted;
     }

@@ -690,18 +690,29 @@ Result PulseCompatBackend::apply(const Plan &supplied) {
             }
         }
         QMap<QString, QString> wanted;
-        auto connect = [&](const QString &source, const QString &sink, const QString &role) {
+        auto connect = [&](const QString &source, const QString &sink, const QString &role,
+                           const QString &sinkInputName, const QString &sourceOutputName) {
             const QRegularExpression safeName("^[A-Za-z0-9_.:-]+$");
             if (!safeName.match(source).hasMatch() || !safeName.match(sink).hasMatch())
                 fail("Unsupported audio endpoint name; refusing to interpolate module arguments.");
             QString key = source + "|" + sink;
             wanted[key] = loops.contains(key) ? loops[key] : load("module-loopback", {"source=" + source, "sink=" + sink,
                 "latency_msec=30", "source_dont_move=true", "sink_dont_move=true",
-                "sink_input_properties=\"caster.owner=" + token + " caster.role=" + role + "\"",
-                "source_output_properties=\"caster.owner=" + token + " caster.role=" + role + "\""});
+                "sink_input_properties=\"caster.owner=" + token + " caster.role=" + role +
+                    " application.name=\\\"Caster Soundboard\\\" media.name=\\\"" + sinkInputName + "\\\"\"",
+                "source_output_properties=\"caster.owner=" + token + " caster.role=" + role +
+                    " application.name=\\\"Caster Soundboard\\\" media.name=\\\"" + sourceOutputName + "\\\"\""});
         };
-        if (desired.mix) { connect(boardSink + ".monitor", micSink, "sfx_to_mic"); connect(input, micSink, "mic_passthrough"); }
-        if (desired.monitor) connect(boardSink + ".monitor", monitor, "sfx_monitor");
+        if (desired.mix) {
+            connect(boardSink + ".monitor", micSink, "sfx_to_mic",
+                    "Soundboard SFX -> Virtual Mic", "Soundboard SFX Capture");
+            connect(input, micSink, "mic_passthrough",
+                    "Microphone -> Virtual Mic", "Microphone Passthrough Capture");
+        }
+        if (desired.monitor) {
+            connect(boardSink + ".monitor", monitor, "sfx_monitor",
+                    "Headphones Monitor (SFX)", "Headphones Monitor Capture");
+        }
         if (desired.mix && desired.defaultInput) {
             newDefaultSource = micSource;
             if (appliedSource.isEmpty()) previousSource = before.value("default_source_name").toString();
@@ -845,7 +856,10 @@ Result PulseCompatBackend::routePlayback(qint64 processId) {
     } catch (const std::exception &e) { return {false, QString::fromUtf8(e.what()), {}, {}}; }
 }
 Result PulseCompatBackend::updateMixer(const Configuration &desired) {
+    effective.micMixVolume = qBound(0.0, desired.micMixVolume, 1.5);
+    effective.sfxToMicVolume = qBound(0.0, desired.sfxToMicVolume, 1.5);
     effective.monitorVolume = qBound(0.0, desired.monitorVolume, 1.5);
+    effective.sfxToMicMuted = desired.sfxToMicMuted;
     effective.monitorMuted = desired.monitorMuted;
     effective.micPassthroughMuted = desired.micPassthroughMuted;
     if (!running || token.isEmpty()) {
@@ -853,7 +867,9 @@ Result PulseCompatBackend::updateMixer(const Configuration &desired) {
     }
     try {
         const auto streams = list("sink-inputs");
-        const int volPct = qRound(effective.monitorVolume * 100.0);
+        const int monVolPct = qRound(effective.monitorVolume * 100.0);
+        const int sfxVolPct = qRound(effective.sfxToMicVolume * 100.0);
+        const int micVolPct = qRound(effective.micMixVolume * 100.0);
         for (const auto &v : streams) {
             const auto s = v.toObject();
             const auto props = s.value("properties").toObject();
@@ -866,9 +882,13 @@ Result PulseCompatBackend::updateMixer(const Configuration &desired) {
                 continue;
             }
             if (role == QStringLiteral("sfx_monitor")) {
-                command({QStringLiteral("set-sink-input-volume"), idx, QString::number(volPct) + QStringLiteral("%")});
+                command({QStringLiteral("set-sink-input-volume"), idx, QString::number(monVolPct) + QStringLiteral("%")});
                 command({QStringLiteral("set-sink-input-mute"), idx, effective.monitorMuted ? QStringLiteral("1") : QStringLiteral("0")});
+            } else if (role == QStringLiteral("sfx_to_mic")) {
+                command({QStringLiteral("set-sink-input-volume"), idx, QString::number(sfxVolPct) + QStringLiteral("%")});
+                command({QStringLiteral("set-sink-input-mute"), idx, effective.sfxToMicMuted ? QStringLiteral("1") : QStringLiteral("0")});
             } else if (role == QStringLiteral("mic_passthrough")) {
+                command({QStringLiteral("set-sink-input-volume"), idx, QString::number(micVolPct) + QStringLiteral("%")});
                 command({QStringLiteral("set-sink-input-mute"), idx, effective.micPassthroughMuted ? QStringLiteral("1") : QStringLiteral("0")});
             }
         }

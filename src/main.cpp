@@ -176,6 +176,7 @@ int main(int argc, char *argv[])
     QCommandLineOption actionHotkeyPromptOption("open-action-hotkey-prompt", "Open action hotkey prompt dialog on startup for testing.", "action");
     QCommandLineOption testRoutingActiveOption("test-routing-active", "Simulate active virtual audio routing for visual testing.");
     QCommandLineOption testMetersOption("test-meters", "Simulate active audio meter levels for visual testing.");
+    QCommandLineOption testMeterStyleOption("test-meter-style", "Override bottom meter bar style for visual testing (0=Compact, 1=Slim).", "style");
     QCommandLineOption scrollBottomOption("scroll-bottom", "Scroll active view to bottom for testing.");
     QCommandLineOption openAccordionOption("open-accordion", "Expand advanced accordion on startup.");
     QCommandLineOption testFocusMicOption("test-focus-mic", "Focus microphone selector on startup for visual verification.");
@@ -211,6 +212,7 @@ int main(int argc, char *argv[])
     parser.addOption(actionHotkeyPromptOption);
     parser.addOption(testRoutingActiveOption);
     parser.addOption(testMetersOption);
+    parser.addOption(testMeterStyleOption);
     parser.addOption(scrollBottomOption);
     parser.addOption(openAccordionOption);
     parser.addOption(testFocusMicOption);
@@ -269,6 +271,9 @@ int main(int argc, char *argv[])
     audioMeterController.setHeadless(headless || parser.isSet(screenshotOption));
     if (parser.isSet(testMetersOption)) {
         audioMeterController.setSimulatedLevelsForTesting(0.64, 0.78, 0.80, 0.93);
+    }
+    if (parser.isSet(testMeterStyleOption)) {
+        audioMeterController.setMeterBarStyleForTesting(parser.value(testMeterStyleOption).toInt());
     }
 
     WebRemoteController webRemoteController;

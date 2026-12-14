@@ -32,7 +32,10 @@ class AudioRoutingController : public QObject
 
     Q_PROPERTY(bool mixMicrophone READ mixMicrophone WRITE setMixMicrophone NOTIFY configurationChanged)
     Q_PROPERTY(bool monitorSoundboard READ monitorSoundboard WRITE setMonitorSoundboard NOTIFY configurationChanged)
+    Q_PROPERTY(qreal micMixVolume READ micMixVolume WRITE setMicMixVolume NOTIFY mixerChanged)
+    Q_PROPERTY(qreal sfxToMicVolume READ sfxToMicVolume WRITE setSfxToMicVolume NOTIFY mixerChanged)
     Q_PROPERTY(qreal monitorVolume READ monitorVolume WRITE setMonitorVolume NOTIFY mixerChanged)
+    Q_PROPERTY(bool sfxToMicMuted READ sfxToMicMuted WRITE setSfxToMicMuted NOTIFY mixerChanged)
     Q_PROPERTY(bool monitorMuted READ monitorMuted WRITE setMonitorMuted NOTIFY mixerChanged)
     Q_PROPERTY(bool micPassthroughMuted READ micPassthroughMuted WRITE setMicPassthroughMuted NOTIFY mixerChanged)
     Q_PROPERTY(bool useAsDefaultInput READ useAsDefaultInput WRITE setUseAsDefaultInput NOTIFY configurationChanged)
@@ -75,6 +78,16 @@ public:
 
     bool monitorSoundboard() const { return m_monitorSoundboard; }
     void setMonitorSoundboard(bool mon);
+
+    qreal micMixVolume() const { return m_micMixVolume; }
+    void setMicMixVolume(qreal vol);
+
+    qreal sfxToMicVolume() const { return m_sfxToMicVolume; }
+    void setSfxToMicVolume(qreal vol);
+
+    bool sfxToMicMuted() const { return m_sfxToMicMuted; }
+    void setSfxToMicMuted(bool muted);
+    Q_INVOKABLE void toggleSfxToMicMuted();
 
     qreal monitorVolume() const { return m_monitorVolume; }
     void setMonitorVolume(qreal vol);
@@ -158,7 +171,10 @@ private:
 
     bool m_mixMicrophone{true};
     bool m_monitorSoundboard{true};
+    qreal m_micMixVolume{1.0};
+    qreal m_sfxToMicVolume{1.0};
     qreal m_monitorVolume{1.0};
+    bool m_sfxToMicMuted{false};
     bool m_monitorMuted{false};
     bool m_micPassthroughMuted{false};
     bool m_useAsDefaultInput{false};

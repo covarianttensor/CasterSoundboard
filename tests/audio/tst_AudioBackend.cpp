@@ -671,9 +671,13 @@ private slots:
             }
         }
         QCOMPARE(loopArgs.size(), 3);
-        QVERIFY(loopArgs.join('\n').contains("caster.role=sfx_to_mic"));
-        QVERIFY(loopArgs.join('\n').contains("caster.role=mic_passthrough"));
-        QVERIFY(loopArgs.join('\n').contains("caster.role=sfx_monitor"));
+        const QString allLoopArgs = loopArgs.join('\n');
+        QVERIFY(allLoopArgs.contains("caster.role=sfx_to_mic"));
+        QVERIFY(allLoopArgs.contains("caster.role=mic_passthrough"));
+        QVERIFY(allLoopArgs.contains("caster.role=sfx_monitor"));
+        QVERIFY(allLoopArgs.contains("Soundboard SFX -> Virtual Mic"));
+        QVERIFY(allLoopArgs.contains("Microphone -> Virtual Mic"));
+        QVERIFY(allLoopArgs.contains("Headphones Monitor (SFX)"));
 
         // Extract the generated caster.owner token from one module's arguments
         QRegularExpression tokenRe("caster\\.owner=([^\\s\\\"]+)");
@@ -681,22 +685,29 @@ private slots:
         QVERIFY(match.hasMatch());
         const QString ownerToken = match.captured(1);
 
-        // Populate fake sink-inputs for sfx_monitor (idx 101), mic_passthrough (idx 102), and foreign (idx 103)
+        // Populate fake sink-inputs for sfx_monitor (101), mic_passthrough (102), foreign (103), sfx_to_mic (104)
         f.lists["sink-inputs"] = QJsonArray{
             QJsonObject{{"index", 101}, {"properties", QJsonObject{{"caster.owner", ownerToken}, {"caster.role", "sfx_monitor"}}}},
             QJsonObject{{"index", 102}, {"properties", QJsonObject{{"caster.owner", ownerToken}, {"caster.role", "mic_passthrough"}}}},
-            QJsonObject{{"index", 103}, {"properties", QJsonObject{{"caster.owner", "other-app"}, {"caster.role", "sfx_monitor"}}}}
+            QJsonObject{{"index", 103}, {"properties", QJsonObject{{"caster.owner", "other-app"}, {"caster.role", "sfx_monitor"}}}},
+            QJsonObject{{"index", 104}, {"properties", QJsonObject{{"caster.owner", ownerToken}, {"caster.role", "sfx_to_mic"}}}}
         };
 
         f.mutations.clear();
+        cfg.micMixVolume = 1.25;
+        cfg.sfxToMicVolume = 0.5;
         cfg.monitorVolume = 0.75;
+        cfg.sfxToMicMuted = true;
         cfg.monitorMuted = true;
-        cfg.micPassthroughMuted = true;
+        cfg.micPassthroughMuted = false;
         QVERIFY(b.updateMixer(cfg).ok);
 
         QVERIFY(f.mutations.contains("set-sink-input-volume 101 75%"));
         QVERIFY(f.mutations.contains("set-sink-input-mute 101 1"));
-        QVERIFY(f.mutations.contains("set-sink-input-mute 102 1"));
+        QVERIFY(f.mutations.contains("set-sink-input-volume 102 125%"));
+        QVERIFY(f.mutations.contains("set-sink-input-mute 102 0"));
+        QVERIFY(f.mutations.contains("set-sink-input-volume 104 50%"));
+        QVERIFY(f.mutations.contains("set-sink-input-mute 104 1"));
         for (const QString &cmd : f.mutations) {
             QVERIFY(!cmd.contains(" 103 "));
         }

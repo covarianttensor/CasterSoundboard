@@ -57,6 +57,9 @@ ColumnLayout {
                     readonly property bool isLit: root.active && (index < root.litSegments || index === root.peakSegment)
                     readonly property color onColor: {
                         if (ratio >= 0.88) return "#E74C3C";
+                        if (root.mode === "monitor") {
+                            return ratio >= 0.68 ? "#F97316" : "#F59E0B";
+                        }
                         if (ratio >= 0.72) return "#F59E0B";
                         if (root.mode === "sfx" && ratio < 0.50) {
                             return root.ducked ? "#D97706" : "#8E2DE2";
