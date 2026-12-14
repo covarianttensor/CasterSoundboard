@@ -1,6 +1,7 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QCoreApplication>
+#include <QStandardPaths>
 
 #include "AudioRoutingController.h"
 #include "SoundboardProjectController.h"
@@ -10,6 +11,11 @@ class TestAudioRouting : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+    }
+
     void testInitialState()
     {
         AudioRoutingController audio;
@@ -120,6 +126,9 @@ private slots:
     void testMonitorMixerAndQuickMutes()
     {
         AudioRoutingController audio;
+        audio.setMonitorVolume(1.0);
+        audio.setMicMixVolume(1.0);
+        audio.setSfxToMicVolume(1.0);
         QSignalSpy mixerSpy(&audio, &AudioRoutingController::mixerChanged);
 
         // Monitor volume clamps smoothly to [0.0, 1.5]
