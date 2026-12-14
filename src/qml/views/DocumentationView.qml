@@ -359,6 +359,16 @@ Item {
                         exampleCommand: "./CasterSoundboard ~/shows/live.caster --headless"
                     }
 
+                    // 4b. --start-minimized
+                    CliCard {
+                        optFlag: "--start-minimized"
+                        optParams: qsTr("Flag (no arguments)")
+                        optBadge: qsTr("System Tray")
+                        badgeColor: "#10B981"
+                        description: qsTr("Launches Caster Soundboard silently hidden in the desktop system tray (or minimized to the taskbar if no system tray is available). Ideal for autostart login entries.")
+                        exampleCommand: "./CasterSoundboard ~/shows/live.caster --start-minimized"
+                    }
+
                     // 5. --auto-start-web
                     CliCard {
                         optFlag: "--auto-start-web"

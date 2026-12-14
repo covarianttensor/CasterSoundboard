@@ -6,7 +6,7 @@ import "./views" as Views
 
 ApplicationWindow {
     id: window
-    visible: true
+    visible: !(typeof startMinimizedOnStart !== "undefined" && startMinimizedOnStart)
     property bool forceQuitting: false
     property bool applyingProjectGeometry: false
 
@@ -834,6 +834,18 @@ ApplicationWindow {
     function applyProjectGeometry() {
         geometrySaveTimer.stop();
         window.applyingProjectGeometry = true;
+        if (!window.visible) {
+            if (typeof projectController !== "undefined") {
+                if (projectController.windowWidth >= window.minimumWidth) {
+                    window.width = projectController.windowWidth;
+                }
+                if (projectController.windowHeight >= window.minimumHeight) {
+                    window.height = projectController.windowHeight;
+                }
+            }
+            window.applyingProjectGeometry = false;
+            return;
+        }
         var startFullscreen = (typeof fullscreenOnStart !== "undefined" && fullscreenOnStart) ||
                               (typeof projectController !== "undefined" && projectController.isFullScreen);
         if (startFullscreen) {

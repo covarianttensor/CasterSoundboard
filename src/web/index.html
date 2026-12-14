@@ -183,6 +183,204 @@
       transform: scale(0.96);
     }
 
+    .btn-mixer {
+      background-color: #23272D;
+      color: #D1D5DB;
+      border-color: #383E46;
+    }
+
+    .btn-mixer.active {
+      background-color: #2D2246;
+      color: #E9D5FF;
+      border-color: var(--accent);
+      box-shadow: 0 0 10px rgba(142, 45, 226, 0.35);
+    }
+
+    .btn-mixer.has-muted {
+      border-color: #F59E0B;
+      color: #FCD34D;
+    }
+
+    /* --- COLLAPSIBLE 3-CHANNEL MIXER DRAWER --- */
+    .mixer-drawer {
+      background-color: #171A1E;
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 18px 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mixer-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background-color: #1F2328;
+      border: 1px solid #2D3239;
+      border-radius: 8px;
+      padding: 7px 10px;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mixer-row.disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .mixer-row.muted {
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .mixer-pill {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .mixer-pill.mic {
+      background-color: rgba(59, 130, 246, 0.18);
+      color: #93C5FD;
+      border: 1px solid rgba(59, 130, 246, 0.45);
+    }
+
+    .mixer-pill.sfx {
+      background-color: rgba(168, 85, 247, 0.2);
+      color: #D8B4FE;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+
+    .mixer-pill.monitor {
+      background-color: rgba(245, 158, 11, 0.18);
+      color: #FCD34D;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .mixer-mute-btn {
+      background-color: #282D34;
+      color: #E5E7EB;
+      border: 1px solid #3C424C;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      min-width: 38px;
+    }
+
+    .mixer-mute-btn.muted {
+      background-color: #4C1D24;
+      color: #FCA5A5;
+      border-color: #EF4444;
+    }
+
+    .mixer-slider {
+      flex: 1;
+      accent-color: var(--accent-hover);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .mixer-slider.mic { accent-color: #3B82F6; }
+    .mixer-slider.sfx { accent-color: #A855F7; }
+    .mixer-slider.monitor { accent-color: #F59E0B; }
+
+    .mixer-pct {
+      font-size: 12px;
+      font-weight: 700;
+      font-family: monospace;
+      color: #D1D5DB;
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .mixer-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding-left: 2px;
+    }
+
+    /* --- SEARCH / FILTER BAR --- */
+    .search-bar-container {
+      padding: 8px 18px 2px 18px;
+    }
+
+    .search-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background-color: #1D2126;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0 10px;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input-wrap:focus-within {
+      border-color: var(--accent);
+    }
+
+    .search-icon {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      font-size: 13px;
+      padding: 8px 0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-count {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-left: 8px;
+      white-space: nowrap;
+    }
+
+    .search-clear-btn {
+      background: #2C3138;
+      color: #D1D5DB;
+      border: none;
+      border-radius: 4px;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
+      cursor: pointer;
+      margin-left: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .grid-empty-filter {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+      border: 1px dashed var(--border-color);
+      border-radius: 10px;
+    }
+
     /* --- TAB NAVIGATION BAR --- */
     .tab-bar-container {
       padding: 12px 18px 4px 18px;
@@ -448,18 +646,56 @@
     </div>
 
     <div class="global-actions">
+      <button id="mixerToggleBtn" class="action-btn btn-mixer" title="Toggle 3-Channel Audio Mixer">
+        🎚️ Mixer
+      </button>
       <button id="duckBtn" class="action-btn btn-duck" title="Toggle Audio Ducking (D)">
         🦆 Ducking
       </button>
-      <button id="stopAllBtn" class="action-btn btn-stop-all" title="Panic: Stop All Sounds (Space)">
+      <button id="stopAllBtn" class="action-btn btn-stop-all" title="Panic: Stop All Sounds (Space / Ctrl+Space)">
         ⏹ Stop All
       </button>
     </div>
   </header>
 
+  <!-- COLLAPSIBLE 3-CHANNEL MIXER DRAWER -->
+  <section id="mixerDrawer" class="mixer-drawer" style="display: none;">
+    <div id="mixerRowMic" class="mixer-row">
+      <span class="mixer-pill mic" title="Physical Microphone into Virtual Mic">MIC</span>
+      <button id="muteMicBtn" class="mixer-mute-btn" data-channel="mic" title="Mute/Unmute Microphone">🔊</button>
+      <input id="sliderMic" class="mixer-slider mic" data-channel="mic" type="range" min="0" max="150" value="100">
+      <span id="pctMic" class="mixer-pct">100%</span>
+    </div>
+    <div id="mixerRowSfx" class="mixer-row">
+      <span class="mixer-pill sfx" title="Soundboard Effects Output">SFX</span>
+      <button id="muteSfxBtn" class="mixer-mute-btn" data-channel="sfx" title="Mute/Unmute Soundboard SFX">🔊</button>
+      <input id="sliderSfx" class="mixer-slider sfx" data-channel="sfx" type="range" min="0" max="100" value="100">
+      <span id="pctSfx" class="mixer-pct">100%</span>
+    </div>
+    <div id="mixerRowMonitor" class="mixer-row">
+      <span class="mixer-pill monitor" title="Headphones Monitor Output">MON</span>
+      <button id="muteMonBtn" class="mixer-mute-btn" data-channel="monitor" title="Mute/Unmute Headphones Monitor">🔊</button>
+      <input id="sliderMon" class="mixer-slider monitor" data-channel="monitor" type="range" min="0" max="150" value="100">
+      <span id="pctMon" class="mixer-pct">100%</span>
+    </div>
+    <div id="mixerRoutingHint" class="mixer-hint" style="display: none;">
+      Enable Virtual Audio Routing in the desktop app to adjust MIC &amp; MON channels.
+    </div>
+  </section>
+
   <!-- TAB SELECTION -->
   <div class="tab-bar-container">
     <div id="tabBar" class="tab-bar"></div>
+  </div>
+
+  <!-- SEARCH / FILTER BAR -->
+  <div class="search-bar-container">
+    <div class="search-input-wrap">
+      <span class="search-icon">🔍</span>
+      <input id="searchInput" class="search-input" type="search" placeholder="Filter sounds… (Ctrl+F)" autocomplete="off" spellcheck="false">
+      <span id="searchCount" class="search-count" style="display: none;"></span>
+      <button id="searchClearBtn" class="search-clear-btn" style="display: none;" title="Clear filter (Esc)">✕</button>
+    </div>
   </div>
 
   <!-- SOUND TILE GRID -->
@@ -468,7 +704,7 @@
   </main>
 
   <div class="keyboard-hint">
-    Tip: Press <kbd>Space</kbd> for Stop All &bull; <kbd>D</kbd> for Ducking &bull; Physical keys trigger assigned sound tiles
+    Tip: Press <kbd>Ctrl</kbd>+<kbd>F</kbd> to filter &bull; <kbd>Space</kbd> for Stop All &bull; <kbd>D</kbd> for Ducking &bull; Keys trigger tiles
   </div>
 
   <script>
@@ -479,6 +715,9 @@
     let pollTimer = null;
     let isFetching = false;
     let sseActive = false;
+    let searchQuery = '';
+    let mixerOpen = false;
+    const sliderTimers = {};
 
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
@@ -488,6 +727,12 @@
     const tileGrid = document.getElementById('tileGrid');
     const duckBtn = document.getElementById('duckBtn');
     const stopAllBtn = document.getElementById('stopAllBtn');
+    const mixerToggleBtn = document.getElementById('mixerToggleBtn');
+    const mixerDrawer = document.getElementById('mixerDrawer');
+    const mixerRoutingHint = document.getElementById('mixerRoutingHint');
+    const searchInput = document.getElementById('searchInput');
+    const searchCount = document.getElementById('searchCount');
+    const searchClearBtn = document.getElementById('searchClearBtn');
 
     function formatKey(rawKey) {
       if (!rawKey) return '';
@@ -742,6 +987,9 @@
         }
       }
 
+      // 1c. Mixer State
+      renderMixer();
+
       // 2. Render Tabs
       const currentTabCount = tabBar.children.length;
       const needsTabRebuild = currentTabCount !== appState.tabs.length ||
@@ -785,35 +1033,113 @@
         });
       }
 
-      // 3. Render Sound Tiles
+      // 3. Render Sound Tiles (with client-side search filter)
       const currentTab = appState.tabs[selectedTabIndex] || appState.tabs[0];
       if (!currentTab || !currentTab.tiles) return;
 
-      const tiles = currentTab.tiles;
+      const allTiles = currentTab.tiles;
+      const trimmedQuery = searchQuery.trim().toLowerCase();
+      const isFiltering = trimmedQuery.length > 0;
+      const tiles = isFiltering
+        ? allTiles.filter((tile) => {
+            const tileName = (tile.name || '').toLowerCase();
+            const tileHotkey = (tile.hotkey || '').toLowerCase();
+            return tileName.includes(trimmedQuery) || tileHotkey.includes(trimmedQuery);
+          })
+        : allTiles;
+
+      if (searchCount && searchClearBtn) {
+        if (isFiltering) {
+          const loadedCount = allTiles.filter((t) => !!t.hasFile).length;
+          searchCount.textContent = `${tiles.length} of ${loadedCount || allTiles.length}`;
+          searchCount.style.display = 'inline';
+          searchClearBtn.style.display = 'inline-flex';
+        } else {
+          searchCount.style.display = 'none';
+          searchClearBtn.style.display = 'none';
+        }
+      }
+
       const currentTileCount = tileGrid.children.length;
       const currentGridTabId = tileGrid.dataset.tabId;
+      const currentGridQuery = tileGrid.dataset.query || '';
       const activeTabId = String(currentTab.id || selectedTabIndex);
 
-      const needsGridRebuild = currentGridTabId !== activeTabId || currentTileCount !== tiles.length;
+      const needsGridRebuild = currentGridTabId !== activeTabId ||
+                               currentGridQuery !== trimmedQuery ||
+                               currentTileCount !== tiles.length ||
+                               (isFiltering && tiles.length === 0);
 
       if (needsGridRebuild) {
         tileGrid.innerHTML = '';
         tileGrid.dataset.tabId = activeTabId;
+        tileGrid.dataset.query = trimmedQuery;
 
-        tiles.forEach((tile) => {
-          const btn = document.createElement('button');
-          updateTileButton(btn, tile);
-          tileGrid.appendChild(btn);
-        });
+        if (tiles.length === 0 && isFiltering) {
+          const emptyNotice = document.createElement('div');
+          emptyNotice.className = 'grid-empty-filter';
+          emptyNotice.textContent = `No sounds match "${searchQuery.trim()}"`;
+          tileGrid.appendChild(emptyNotice);
+        } else {
+          tiles.forEach((tile) => {
+            const btn = document.createElement('button');
+            updateTileButton(btn, tile);
+            tileGrid.appendChild(btn);
+          });
+        }
       } else {
         // Targeted in-place tile update
         Array.from(tileGrid.children).forEach((btn, idx) => {
           const tile = tiles[idx];
-          if (tile) {
+          if (tile && btn.classList.contains('tile-btn')) {
             updateTileButton(btn, tile);
           }
         });
       }
+    }
+
+    function updateMixerChannelUI(rowId, btnId, sliderId, pctId, channelData, forceDisabled) {
+      const row = document.getElementById(rowId);
+      const btn = document.getElementById(btnId);
+      const slider = document.getElementById(sliderId);
+      const pct = document.getElementById(pctId);
+      if (!row || !btn || !slider || !pct || !channelData) return;
+
+      const enabled = !forceDisabled && (channelData.enabled !== false);
+      const muted = !!channelData.muted;
+      const maxPct = Math.round((channelData.maxVolume || 1.0) * 100);
+      const volPct = Math.round((channelData.volume !== undefined ? channelData.volume : 1.0) * 100);
+
+      row.classList.toggle('disabled', !enabled);
+      row.classList.toggle('muted', enabled && muted);
+      btn.classList.toggle('muted', muted);
+      btn.textContent = muted ? '🔇' : '🔊';
+      btn.disabled = !enabled;
+      slider.disabled = !enabled;
+      slider.max = String(maxPct);
+
+      if (slider.dataset.dragging !== 'true') {
+        slider.value = String(Math.min(maxPct, Math.max(0, volPct)));
+        pct.textContent = `${volPct}%`;
+      }
+    }
+
+    function renderMixer() {
+      if (!appState || !appState.mixer) return;
+      const m = appState.mixer;
+      const anyMuted = (m.mic && m.mic.enabled && m.mic.muted) ||
+                       (m.sfx && m.sfx.muted) ||
+                       (m.monitor && m.monitor.enabled && m.monitor.muted);
+      if (mixerToggleBtn) {
+        mixerToggleBtn.classList.toggle('active', mixerOpen);
+        mixerToggleBtn.classList.toggle('has-muted', !!anyMuted);
+      }
+      if (mixerRoutingHint) {
+        mixerRoutingHint.style.display = appState.isRoutingActive ? 'none' : 'block';
+      }
+      updateMixerChannelUI('mixerRowMic', 'muteMicBtn', 'sliderMic', 'pctMic', m.mic, false);
+      updateMixerChannelUI('mixerRowSfx', 'muteSfxBtn', 'sliderSfx', 'pctSfx', m.sfx, false);
+      updateMixerChannelUI('mixerRowMonitor', 'muteMonBtn', 'sliderMon', 'pctMon', m.monitor, false);
     }
 
     // Helper to update a single tile button element efficiently
@@ -906,9 +1232,92 @@
     stopAllBtn.onclick = () => apiPost('/api/stopAll');
     duckBtn.onclick = () => apiPost('/api/duck');
 
+    if (mixerToggleBtn && mixerDrawer) {
+      mixerToggleBtn.onclick = () => {
+        mixerOpen = !mixerOpen;
+        mixerDrawer.style.display = mixerOpen ? 'flex' : 'none';
+        mixerToggleBtn.classList.toggle('active', mixerOpen);
+        if (mixerOpen) renderMixer();
+      };
+
+      mixerDrawer.querySelectorAll('.mixer-mute-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ch = btn.dataset.channel;
+          if (ch) apiPost(`/api/mixer/${ch}/mute`);
+        });
+      });
+
+      mixerDrawer.querySelectorAll('.mixer-slider').forEach((slider) => {
+        const ch = slider.dataset.channel;
+        const pctEl = slider.parentElement ? slider.parentElement.querySelector('.mixer-pct') : null;
+        const startDrag = () => { slider.dataset.dragging = 'true'; };
+        const endDrag = () => { slider.dataset.dragging = 'false'; };
+
+        slider.addEventListener('pointerdown', startDrag);
+        slider.addEventListener('touchstart', startDrag, { passive: true });
+        slider.addEventListener('pointerup', endDrag);
+        slider.addEventListener('touchend', endDrag);
+
+        slider.addEventListener('input', () => {
+          slider.dataset.dragging = 'true';
+          const val = slider.value;
+          if (pctEl) pctEl.textContent = `${val}%`;
+          if (sliderTimers[ch]) clearTimeout(sliderTimers[ch]);
+          sliderTimers[ch] = setTimeout(() => {
+            apiPost(`/api/mixer/${ch}/volume/${val}`);
+          }, 80);
+        });
+
+        slider.addEventListener('change', () => {
+          slider.dataset.dragging = 'false';
+          if (sliderTimers[ch]) {
+            clearTimeout(sliderTimers[ch]);
+            delete sliderTimers[ch];
+          }
+          apiPost(`/api/mixer/${ch}/volume/${slider.value}`);
+        });
+      });
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        searchQuery = searchInput.value;
+        render();
+      });
+    }
+
+    if (searchClearBtn && searchInput) {
+      searchClearBtn.addEventListener('click', () => {
+        searchQuery = '';
+        searchInput.value = '';
+        render();
+        searchInput.focus();
+      });
+    }
+
     // Keyboard Shortcuts inside Browser
     window.addEventListener('keydown', (e) => {
-      // Ignore if typing inside input
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+        if (searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+        }
+        return;
+      }
+
+      if (e.target === searchInput) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          searchQuery = '';
+          searchInput.value = '';
+          render();
+          searchInput.blur();
+        }
+        return;
+      }
+
+      // Ignore if typing inside another input
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
       // Ignore OS key repeats (especially from virtual key injection holding keys down)
@@ -920,6 +1329,14 @@
       }
 
       const key = e.key;
+
+      if (key === '/') {
+        if (searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+        }
+        return;
+      }
 
       if (key === ' ' || e.code === 'Space') {
         e.preventDefault();

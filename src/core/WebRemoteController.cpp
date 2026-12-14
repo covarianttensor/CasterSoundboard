@@ -1,5 +1,6 @@
 #include "WebRemoteController.h"
 #include "SoundboardProjectController.h"
+#include "AudioRoutingController.h"
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -62,6 +63,8 @@ void WebRemoteController::setProjectController(SoundboardProjectController *proj
                 this, &WebRemoteController::broadcastState);
         connect(m_projectController, &SoundboardProjectController::masterVolumeChanged,
                 this, &WebRemoteController::broadcastState);
+        connect(m_projectController, &SoundboardProjectController::isSfxMutedChanged,
+                this, &WebRemoteController::broadcastState);
         connect(m_projectController, &SoundboardProjectController::duckingVolumeRatioChanged,
                 this, &WebRemoteController::broadcastState);
 
@@ -88,6 +91,26 @@ void WebRemoteController::setProjectController(SoundboardProjectController *proj
         }
 
         connectTileSignals();
+    }
+}
+
+void WebRemoteController::setAudioRoutingController(AudioRoutingController *routing)
+{
+    if (m_audioRoutingController == routing) return;
+
+    if (m_audioRoutingController) {
+        disconnect(m_audioRoutingController, nullptr, this, nullptr);
+    }
+
+    m_audioRoutingController = routing;
+
+    if (m_audioRoutingController) {
+        connect(m_audioRoutingController, &AudioRoutingController::routingChanged,
+                this, &WebRemoteController::broadcastState);
+        connect(m_audioRoutingController, &AudioRoutingController::mixerChanged,
+                this, &WebRemoteController::broadcastState);
+        connect(m_audioRoutingController, &AudioRoutingController::configurationChanged,
+                this, &WebRemoteController::broadcastState);
     }
 }
 
@@ -572,6 +595,80 @@ void WebRemoteController::onSocketReadyRead()
             }
             sendResponse(socket, "404 Not Found");
         }
+        else if (path.startsWith("/api/mixer/")) {
+            const auto parts = path.split('/');
+            if (parts.size() >= 5) {
+                const QString channel = QString::fromUtf8(parts[3]).trimmed().toLower();
+                const QString action = QString::fromUtf8(parts[4]).trimmed().toLower();
+                const bool routingActive = m_audioRoutingController && m_audioRoutingController->isRouting();
+
+                if (action == "mute" && parts.size() == 5) {
+                    if (channel == "mic") {
+                        if (m_audioRoutingController) {
+                            m_audioRoutingController->toggleMicPassthroughMuted();
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        }
+                    } else if (channel == "monitor") {
+                        if (m_audioRoutingController) {
+                            m_audioRoutingController->toggleMonitorMuted();
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        }
+                    } else if (channel == "sfx") {
+                        if (routingActive) {
+                            m_audioRoutingController->toggleSfxToMicMuted();
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        } else if (m_projectController) {
+                            m_projectController->toggleSfxMuted();
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        }
+                    }
+                } else if (action == "volume" && parts.size() == 6) {
+                    bool ok = false;
+                    const double pct = parts[5].toDouble(&ok);
+                    if (!ok) {
+                        sendResponse(socket, "400 Bad Request", "Invalid mixer volume value.");
+                        return;
+                    }
+                    const qreal vol = pct / 100.0;
+                    if (channel == "mic") {
+                        if (m_audioRoutingController) {
+                            m_audioRoutingController->setMicMixVolume(qBound(0.0, vol, 1.5));
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        }
+                    } else if (channel == "monitor") {
+                        if (m_audioRoutingController) {
+                            m_audioRoutingController->setMonitorVolume(qBound(0.0, vol, 1.5));
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        }
+                    } else if (channel == "sfx") {
+                        if (routingActive) {
+                            m_audioRoutingController->setSfxToMicVolume(qBound(0.0, vol, 1.5));
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        } else if (m_projectController) {
+                            m_projectController->setMasterVolume(qBound(0.0, vol, 1.0));
+                            sendResponse(socket, "204 No Content");
+                            broadcastState();
+                            return;
+                        }
+                    }
+                }
+            }
+            sendResponse(socket, "404 Not Found");
+        }
         else {
             sendResponse(socket, "404 Not Found");
         }
@@ -623,6 +720,35 @@ QByteArray WebRemoteController::generateStateJson() const
     root["isDuckingActive"] = m_projectController->isDuckingActive();
     root["duckingVolumeRatio"] = m_projectController->duckingVolumeRatio();
     root["masterVolume"] = m_projectController->masterVolume();
+    root["isSfxMuted"] = m_projectController->isSfxMuted();
+
+    const bool routingActive = m_audioRoutingController && m_audioRoutingController->isRouting();
+    root["isRoutingActive"] = routingActive;
+
+    QJsonObject mixerObj;
+    QJsonObject micObj;
+    micObj["volume"] = m_audioRoutingController ? m_audioRoutingController->micMixVolume() : 1.0;
+    micObj["muted"] = m_audioRoutingController ? m_audioRoutingController->micPassthroughMuted() : false;
+    micObj["enabled"] = routingActive && m_audioRoutingController->mixMicrophone();
+    micObj["maxVolume"] = 1.5;
+    mixerObj["mic"] = micObj;
+
+    QJsonObject sfxObj;
+    sfxObj["volume"] = routingActive ? m_audioRoutingController->sfxToMicVolume() : m_projectController->masterVolume();
+    sfxObj["muted"] = routingActive ? m_audioRoutingController->sfxToMicMuted() : m_projectController->isSfxMuted();
+    sfxObj["enabled"] = true;
+    sfxObj["maxVolume"] = routingActive ? 1.5 : 1.0;
+    sfxObj["mode"] = routingActive ? QStringLiteral("virtual") : QStringLiteral("direct");
+    mixerObj["sfx"] = sfxObj;
+
+    QJsonObject monObj;
+    monObj["volume"] = m_audioRoutingController ? m_audioRoutingController->monitorVolume() : 1.0;
+    monObj["muted"] = m_audioRoutingController ? m_audioRoutingController->monitorMuted() : false;
+    monObj["enabled"] = routingActive && m_audioRoutingController->monitorSoundboard();
+    monObj["maxVolume"] = 1.5;
+    mixerObj["monitor"] = monObj;
+
+    root["mixer"] = mixerObj;
 
     PttController *ptt = m_projectController->pttController();
     const bool isPttActive = ptt && ptt->isTransmitting();

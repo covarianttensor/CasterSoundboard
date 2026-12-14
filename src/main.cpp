@@ -156,6 +156,7 @@ int main(int argc, char *argv[])
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption headlessOption("headless", "Run in headless mode without showing the GUI window.");
+    QCommandLineOption startMinimizedOption("start-minimized", "Start minimized to the system tray (or taskbar if no tray is available).");
     QCommandLineOption autoStartWebOption("auto-start-web", "Automatically start Web Remote control server on startup.");
     QCommandLineOption webPortOption("web-port", "Inbound TCP port for Web Remote server (defaults to 5052).", "port", "5052");
     QCommandLineOption webUserOption("web-user", "Username for Web Remote authentication (defaults to 'caster').", "user", "caster");
@@ -188,7 +189,19 @@ int main(int argc, char *argv[])
     QCommandLineOption autoStartMcpOption("auto-start-mcp", "Automatically start Model Context Protocol (MCP) AI server on startup.");
     QCommandLineOption mcpPortOption("mcp-port", "Inbound TCP port for MCP server (defaults to 5055).", "port", "5055");
     QCommandLineOption mcpStdioOption("mcp-stdio", "Run MCP server in stdio mode (JSON-RPC 2.0 over stdin/stdout) for AI assistants.");
+
+    for (QCommandLineOption *hiddenOpt : {
+             &drawerOption, &drawerIndexOption, &hotkeyPromptOption, &testSeekMsOption,
+             &scrollCueOption, &deleteTabPromptOption, &tabHotkeyPromptOption, &actionHotkeyPromptOption,
+             &testRoutingActiveOption, &testMetersOption, &testMeterStyleOption, &scrollBottomOption,
+             &openAccordionOption, &testFocusMicOption, &testFocusVirtOption, &legacyImportPromptOption,
+             &pttPromptOption, &importDirPromptOption, &testSearchOption
+         }) {
+        hiddenOpt->setFlags(QCommandLineOption::HiddenFromHelp);
+    }
+
     parser.addOption(headlessOption);
+    parser.addOption(startMinimizedOption);
     parser.addOption(autoStartWebOption);
     parser.addOption(webPortOption);
     parser.addOption(webUserOption);
@@ -278,6 +291,7 @@ int main(int argc, char *argv[])
 
     WebRemoteController webRemoteController;
     webRemoteController.setProjectController(&projectController);
+    webRemoteController.setAudioRoutingController(&audioRoutingController);
     if (parser.isSet(webPortOption)) {
         webRemoteController.setPort(parser.value(webPortOption).toInt());
     }
@@ -363,7 +377,13 @@ int main(int argc, char *argv[])
         return app.exec();
     }
 
+    const bool startMinimized = parser.isSet(startMinimizedOption) && !headless && !parser.isSet(screenshotOption);
+
     SystemTrayController systemTrayController;
+    if (startMinimized) {
+        app.setQuitOnLastWindowClosed(false);
+        systemTrayController.setIsWindowVisible(false);
+    }
     QObject::connect(&systemTrayController, &SystemTrayController::stopAllRequested,
                      &projectController, &SoundboardProjectController::stopAllSounds);
     QObject::connect(&systemTrayController, &SystemTrayController::toggleDuckingRequested,
@@ -408,6 +428,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("openImportDirPromptOnStart", parser.isSet(importDirPromptOption));
     engine.rootContext()->setContextProperty("importDirInitialPath", parser.value(importDirPromptOption));
     engine.rootContext()->setContextProperty("initialSearchQuery", parser.value(testSearchOption));
+    engine.rootContext()->setContextProperty("startMinimizedOnStart", startMinimized);
 
     // Install application-wide hotkey event filter
     GlobalHotkeyFilter hotkeyFilter(&hotkeyManager, &app);
@@ -418,8 +439,13 @@ int main(int argc, char *argv[])
     QTimer::singleShot(0, &waylandGlobalShortcuts, &WaylandGlobalShortcuts::initialize);
 
     const bool skipTrayDbus = headless || parser.isSet(screenshotOption);
-    QTimer::singleShot(0, &systemTrayController, [&systemTrayController, skipTrayDbus]() {
+    QTimer::singleShot(0, &systemTrayController, [&systemTrayController, skipTrayDbus, startMinimized, &engine]() {
         systemTrayController.initialize(skipTrayDbus);
+        if (startMinimized && !systemTrayController.isAvailable() && !engine.rootObjects().isEmpty()) {
+            if (auto *window = qobject_cast<QQuickWindow*>(engine.rootObjects().first())) {
+                window->showMinimized();
+            }
+        }
     });
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,

@@ -356,6 +356,7 @@ CasterSoundboard [options] [project.caster]
 | `--window-width <px>` | Set initial window width in pixels (minimum: 640). |
 | `--window-height <px>` | Set initial window height in pixels (minimum: 480). |
 | `--headless` | Run without a graphical window (ideal for studio servers and OSC/Web controllers). |
+| `--start-minimized` | Launch minimized directly to the desktop system tray (or taskbar if no tray is available). |
 | `--auto-start-web` | Automatically start the Web Remote server on launch. |
 | `--web-port <port>` | Specify custom TCP port for Web Remote (default: `5052`). |
 | `--web-user <user>` | Username for Web Remote authentication (default: `caster`). |
@@ -376,7 +377,7 @@ Caster Soundboard provides three distinct integration protocols for touch surfac
 ### 1. Web Remote (Touch Surface)
 Open `http://<your-computer-ip>:5052` in any web browser on your smartphone, tablet (iPad/Android), or laptop on your local network.
 - **Real-Time Sync**: Server-Sent Events (SSE) provide live status feedback with glowing halos for playing tiles.
-- **Studio Controls**: Dedicated Panic Stop All button, audio ducking toggle, and tab switching.
+- **Studio Controls**: Dedicated Panic Stop All button, audio ducking toggle, tab switching, live tile search/filter (`Ctrl+F`), and collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders).
 - **Security**: Protected with HTTP Basic authentication (default: `caster` / `caster`).
 
 ### 2. TouchOSC & Open Sound Control (OSC)

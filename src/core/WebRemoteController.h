@@ -15,6 +15,7 @@
 
 class SoundboardProjectController;
 class SoundTileController;
+class AudioRoutingController;
 
 class WebRemoteController : public QObject
 {
@@ -37,6 +38,9 @@ public:
 
     void setProjectController(SoundboardProjectController *project);
     SoundboardProjectController* projectController() const { return m_projectController; }
+
+    void setAudioRoutingController(AudioRoutingController *routing);
+    AudioRoutingController* audioRoutingController() const { return m_audioRoutingController; }
 
     bool isRunning() const { return m_server.isListening(); }
 
@@ -96,6 +100,7 @@ private:
     void connectTileSignals();
 
     SoundboardProjectController *m_projectController{nullptr};
+    AudioRoutingController *m_audioRoutingController{nullptr};
     QTcpServer m_server;
     QSet<QTcpSocket*> m_clients;
     QSet<QTcpSocket*> m_streams;

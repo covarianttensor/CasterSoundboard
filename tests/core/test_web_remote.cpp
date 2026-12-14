@@ -8,6 +8,7 @@
 
 #include "WebRemoteController.h"
 #include "SoundboardProjectController.h"
+#include "AudioRoutingController.h"
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -284,6 +285,71 @@ private slots:
         QCOMPARE(doc3.object().value("isPttActive").toBool(), false);
         QCOMPARE(doc3.object().value("activeTransmittingKey").toString(), QString());
         QCOMPARE(doc3.object().value("transmittingKeys").toArray().size(), 0);
+
+        web.stopServer();
+    }
+
+    void testMixerEndpoints()
+    {
+        SoundboardProjectController project;
+        AudioRoutingController routing;
+        WebRemoteController web;
+        web.setProjectController(&project);
+        web.setAudioRoutingController(&routing);
+        QVERIFY(web.startServer());
+
+        QMap<QString, QString> authHeaders;
+        authHeaders["Authorization"] = "Basic " + QByteArray("testuser:testpass").toBase64();
+        QMap<QString, QString> postHeaders = authHeaders;
+        postHeaders["X-Caster-Remote"] = "1";
+
+        // 1. State JSON includes mixer fields
+        {
+            QByteArray resp = sendHttpRequest(15052, "GET", "/api/state", authHeaders);
+            QVERIFY(resp.startsWith("HTTP/1.1 200 OK"));
+            int jsonIdx = resp.indexOf("\r\n\r\n") + 4;
+            QJsonDocument doc = QJsonDocument::fromJson(resp.mid(jsonIdx));
+            QVERIFY(doc.isObject());
+            QJsonObject obj = doc.object();
+            QVERIFY(obj.contains("isSfxMuted"));
+            QVERIFY(obj.contains("isRoutingActive"));
+            QVERIFY(obj.contains("mixer"));
+            QJsonObject mixer = obj.value("mixer").toObject();
+            QVERIFY(mixer.contains("mic"));
+            QVERIFY(mixer.contains("sfx"));
+            QVERIFY(mixer.contains("monitor"));
+        }
+
+        // 2. Direct SFX mute + volume
+        routing.setRoutingActiveForTesting(false);
+        QVERIFY(!project.isSfxMuted());
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/sfx/mute", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QVERIFY(project.isSfxMuted());
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/sfx/volume/65", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QCOMPARE(project.masterVolume(), 0.65);
+
+        // 3. MIC and MON channels
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/mic/mute", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QVERIFY(routing.micPassthroughMuted());
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/mic/volume/125", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QCOMPARE(routing.micMixVolume(), 1.25);
+
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/monitor/mute", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QVERIFY(routing.monitorMuted());
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/monitor/volume/80", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QCOMPARE(routing.monitorVolume(), 0.8);
+
+        // 4. Virtual-mic SFX mode when routing active
+        routing.setRoutingActiveForTesting(true);
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/sfx/mute", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QVERIFY(routing.sfxToMicMuted());
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/sfx/volume/135", postHeaders).startsWith("HTTP/1.1 204 No Content"));
+        QCOMPARE(routing.sfxToMicVolume(), 1.35);
+        routing.setRoutingActiveForTesting(false);
+
+        // 5. Invalid channel / non-numeric volume
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/bogus/mute", postHeaders).startsWith("HTTP/1.1 404 Not Found"));
+        QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/mic/volume/abc", postHeaders).startsWith("HTTP/1.1 400 Bad Request"));
 
         web.stopServer();
     }
