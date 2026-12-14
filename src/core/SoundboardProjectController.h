@@ -48,6 +48,7 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(QString renameTabHotkey READ renameTabHotkey WRITE setRenameTabHotkey NOTIFY renameTabHotkeyChanged)
     Q_PROPERTY(QString pttDialogHotkey READ pttDialogHotkey WRITE setPttDialogHotkey NOTIFY pttDialogHotkeyChanged)
     Q_PROPERTY(QString muteHotkeysHotkey READ muteHotkeysHotkey WRITE setMuteHotkeysHotkey NOTIFY muteHotkeysHotkeyChanged)
+    Q_PROPERTY(QString searchHotkey READ searchHotkey WRITE setSearchHotkey NOTIFY searchHotkeyChanged)
     Q_PROPERTY(PttController* pttController READ pttController CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(bool isDevBuild READ isDevBuild CONSTANT)
@@ -158,6 +159,9 @@ public:
     QString muteHotkeysHotkey() const { return m_muteHotkeysHotkey; }
     void setMuteHotkeysHotkey(const QString &hotkey);
 
+    QString searchHotkey() const { return m_searchHotkey; }
+    void setSearchHotkey(const QString &hotkey);
+
     QStringList availableAudioOutputs() const;
     QAudioDevice currentAudioOutputDevice() const;
     Q_INVOKABLE void refreshAudioDevices();
@@ -208,6 +212,7 @@ signals:
     void renameTabHotkeyChanged();
     void pttDialogHotkeyChanged();
     void muteHotkeysHotkeyChanged();
+    void searchHotkeyChanged();
     void projectLoaded();
     void projectSaved();
     void errorOccurred(const QString &errorMessage);
@@ -256,6 +261,7 @@ private:
     QString m_renameTabHotkey{"F2"};
     QString m_pttDialogHotkey{"Ctrl+Shift+P"};
     QString m_muteHotkeysHotkey{"Ctrl+M"};
+    QString m_searchHotkey{"Ctrl+F"};
 };
 
 #endif // SOUNDBOARDPROJECTCONTROLLER_H

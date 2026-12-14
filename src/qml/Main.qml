@@ -106,7 +106,9 @@ ApplicationWindow {
     }
 
     Shortcut {
-        sequence: "Ctrl+F"
+        sequence: (typeof projectController !== "undefined" && projectController.searchHotkey && projectController.searchHotkey.length > 0)
+                  ? projectController.searchHotkey : ""
+        enabled: sequence.length > 0
         context: Qt.ApplicationShortcut
         onActivated: {
             if (sidebar.currentIndex !== 0) {
@@ -345,6 +347,10 @@ ApplicationWindow {
                 actionTitle = qsTr("Toggle Hotkey Mute (Active / Muted)");
                 defaultKey = "Ctrl+M";
                 pendingSequence = (projectController && projectController.muteHotkeysHotkey) ? projectController.muteHotkeysHotkey : "Ctrl+M";
+            } else if (action === "search") {
+                actionTitle = qsTr("Filter / Search Sound Tiles");
+                defaultKey = "Ctrl+F";
+                pendingSequence = (projectController && projectController.searchHotkey) ? projectController.searchHotkey : "Ctrl+F";
             }
             pendingModifiers = "";
             open();
@@ -375,6 +381,8 @@ ApplicationWindow {
                 projectController.pttDialogHotkey = pendingSequence;
             } else if (actionKey === "muteHotkeys") {
                 projectController.muteHotkeysHotkey = pendingSequence;
+            } else if (actionKey === "search") {
+                projectController.searchHotkey = pendingSequence;
             }
             close();
         }

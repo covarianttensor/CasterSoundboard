@@ -35,6 +35,7 @@ private slots:
         QCOMPARE(project.renameTabHotkey(), QString("F2"));
         QCOMPARE(project.pttDialogHotkey(), QString("Ctrl+Shift+P"));
         QCOMPARE(project.muteHotkeysHotkey(), QString("Ctrl+M"));
+        QCOMPARE(project.searchHotkey(), QString("Ctrl+F"));
         QCOMPARE(project.tabModel()->count(), 1);
     }
 
@@ -65,6 +66,7 @@ private slots:
         p1.setRenameTabHotkey("F6");
         p1.setPttDialogHotkey("F8");
         p1.setMuteHotkeysHotkey("Ctrl+Shift+M");
+        p1.setSearchHotkey("Ctrl+Shift+F");
 
         // Tab 1: Jingles
         p1.tabModel()->renameTab(0, "Jingles");
@@ -122,6 +124,7 @@ private slots:
         QCOMPARE(p2.renameTabHotkey(), QString("F6"));
         QCOMPARE(p2.pttDialogHotkey(), QString("F8"));
         QCOMPARE(p2.muteHotkeysHotkey(), QString("Ctrl+Shift+M"));
+        QCOMPARE(p2.searchHotkey(), QString("Ctrl+Shift+F"));
 
         // Verify tabs
         QCOMPARE(p2.tabModel()->count(), 2);

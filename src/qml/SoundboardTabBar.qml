@@ -385,7 +385,10 @@ Rectangle {
         }
 
         ToolTip.visible: searchHover.hovered
-        ToolTip.text: qsTr("Search sound tiles (Ctrl+F)")
+        ToolTip.text: {
+            var hk = (typeof projectController !== "undefined" && projectController.searchHotkey) ? projectController.searchHotkey : "";
+            return hk.length > 0 ? qsTr("Search sound tiles (%1)").arg(hk) : qsTr("Search sound tiles");
+        }
 
         RowLayout {
             id: searchBtnLayout
@@ -406,6 +409,7 @@ Rectangle {
             }
 
             Rectangle {
+                visible: searchShortcutLabel.text.length > 0
                 implicitWidth: searchShortcutLabel.implicitWidth + 8
                 implicitHeight: 18
                 radius: 4
@@ -416,7 +420,7 @@ Rectangle {
                 Text {
                     id: searchShortcutLabel
                     anchors.centerIn: parent
-                    text: "Ctrl+F"
+                    text: (typeof projectController !== "undefined" && projectController.searchHotkey) ? projectController.searchHotkey : ""
                     color: root.searchActive ? "#E0C3FC" : "#8E96A0"
                     font.pointSize: 7.5
                     font.bold: true

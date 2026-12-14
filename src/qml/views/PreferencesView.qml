@@ -1488,6 +1488,18 @@ Item {
                             }
                         }
 
+                        ShortcutRow {
+                            iconText: "🔍"
+                            iconColor: "#2F2344"
+                            title: qsTr("Filter / Search Sound Tiles")
+                            subtitle: qsTr("Opens the instant search bar to filter sound tiles on the active tab.")
+                            hotkey: typeof projectController !== "undefined" ? projectController.searchHotkey : ""
+                            actionKey: "search"
+                            onClearRequested: {
+                                if (typeof projectController !== "undefined") projectController.searchHotkey = "";
+                            }
+                        }
+
                         // --- Project & File Controls ---
                         Rectangle {
                             Layout.fillWidth: true

@@ -351,6 +351,15 @@ void SoundboardProjectController::setMuteHotkeysHotkey(const QString &hotkey)
     emit muteHotkeysHotkeyChanged();
 }
 
+void SoundboardProjectController::setSearchHotkey(const QString &hotkey)
+{
+    if (m_searchHotkey == hotkey)
+        return;
+    m_searchHotkey = hotkey;
+    setDirty(true);
+    emit searchHotkeyChanged();
+}
+
 void SoundboardProjectController::setDirty(bool dirty)
 {
     if (m_isDirty == dirty)
@@ -387,6 +396,7 @@ bool SoundboardProjectController::newProject()
     m_renameTabHotkey = "F2";
     m_pttDialogHotkey = "Ctrl+Shift+P";
     m_muteHotkeysHotkey = "Ctrl+M";
+    m_searchHotkey = "Ctrl+F";
 
     emit filePathChanged();
     emit isDirtyChanged();
@@ -408,6 +418,7 @@ bool SoundboardProjectController::newProject()
     emit renameTabHotkeyChanged();
     emit pttDialogHotkeyChanged();
     emit muteHotkeysHotkeyChanged();
+    emit searchHotkeyChanged();
     return true;
 }
 
@@ -800,6 +811,7 @@ QJsonObject SoundboardProjectController::toJson() const
     shortcutsObj["renameTab"] = m_renameTabHotkey;
     shortcutsObj["pttDialog"] = m_pttDialogHotkey;
     shortcutsObj["muteHotkeys"] = m_muteHotkeysHotkey;
+    shortcutsObj["search"] = m_searchHotkey;
     root["shortcuts"] = shortcutsObj;
 
     // Push-to-Talk (PTT) profiles
@@ -866,6 +878,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
         setRenameTabHotkey(shortcuts.value("renameTab").toString("F2"));
         setPttDialogHotkey(shortcuts.value("pttDialog").toString("Ctrl+Shift+P"));
         setMuteHotkeysHotkey(shortcuts.value("muteHotkeys").toString("Ctrl+M"));
+        setSearchHotkey(shortcuts.value("search").toString("Ctrl+F"));
     } else {
         setStopAllHotkey("Ctrl+Space");
         setDuckingHotkey("Ctrl+D");
@@ -877,6 +890,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
         setRenameTabHotkey("F2");
         setPttDialogHotkey("Ctrl+Shift+P");
         setMuteHotkeysHotkey("Ctrl+M");
+        setSearchHotkey("Ctrl+F");
     }
 
     if (json.contains("pttProfiles") && json["pttProfiles"].isArray()) {
