@@ -40,6 +40,8 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(bool autoNormalizeEnabled READ autoNormalizeEnabled WRITE setAutoNormalizeEnabled NOTIFY autoNormalizeEnabledChanged)
     Q_PROPERTY(double targetLufs READ targetLufs WRITE setTargetLufs NOTIFY targetLufsChanged)
     Q_PROPERTY(int loudnessAnalyzingCount READ loudnessAnalyzingCount NOTIFY loudnessAnalyzingCountChanged)
+    Q_PROPERTY(int missingFilesCount READ missingFilesCount NOTIFY missingFilesCountChanged)
+    Q_PROPERTY(bool compactListView READ compactListView WRITE setCompactListView NOTIFY compactListViewChanged)
     Q_PROPERTY(QString outputDeviceName READ outputDeviceName WRITE setOutputDeviceName NOTIFY outputDeviceNameChanged)
     Q_PROPERTY(QString managedRoutingSinkName READ managedRoutingSinkName NOTIFY managedRoutingSinkNameChanged)
     Q_PROPERTY(QStringList availableAudioOutputs READ availableAudioOutputs NOTIFY availableAudioOutputsChanged)
@@ -140,6 +142,13 @@ public:
     int loudnessAnalyzingCount() const { return m_lufsActive.size() + m_lufsQueue.size(); }
     Q_INVOKABLE void analyzeAllTilesLoudness(bool forceReanalyze = false);
 
+    int missingFilesCount() const { return m_missingFilesCount; }
+    Q_INVOKABLE void refreshMissingFiles();
+    Q_INVOKABLE int relocateMissingFilesInFolder(const QString &folderPath);
+
+    bool compactListView() const { return m_compactListView; }
+    void setCompactListView(bool compact);
+
     QString outputDeviceName() const { return m_outputDeviceName; }
     void setOutputDeviceName(const QString &deviceName);
 
@@ -226,6 +235,8 @@ signals:
     void autoNormalizeEnabledChanged();
     void targetLufsChanged();
     void loudnessAnalyzingCountChanged();
+    void missingFilesCountChanged();
+    void compactListViewChanged();
     void outputDeviceNameChanged();
     void managedRoutingSinkNameChanged();
     void availableAudioOutputsChanged();
@@ -281,6 +292,8 @@ private:
     int m_autoDuckHoldRemainingMs{0};
     qreal m_currentDuckingGain{1.0};
     QTimer m_duckingRampTimer;
+    int m_missingFilesCount{0};
+    bool m_compactListView{false};
     bool m_autoNormalizeEnabled{false};
     double m_targetLufs{-14.0};
     QList<QPointer<SoundTileController>> m_lufsQueue;

@@ -120,6 +120,28 @@ void SoundTileController::setFilePath(const QString &path)
     }
 
     emit filePathChanged();
+    checkFileExists();
+}
+
+void SoundTileController::checkFileExists()
+{
+    bool missing = false;
+    const QString trimmed = m_filePath.trimmed();
+    if (!trimmed.isEmpty()) {
+        const QUrl url = QUrl::fromUserInput(trimmed);
+        if (url.isLocalFile()) {
+            const QString localPath = url.toLocalFile();
+            missing = localPath.isEmpty() || !QFileInfo::exists(localPath);
+        } else if (url.scheme().isEmpty() || url.scheme().length() == 1) {
+            missing = !QFileInfo::exists(trimmed);
+        } else if (trimmed.startsWith(QStringLiteral("/"))) {
+            missing = !QFileInfo::exists(trimmed);
+        }
+    }
+    if (m_isFileMissing != missing) {
+        m_isFileMissing = missing;
+        emit isFileMissingChanged();
+    }
 }
 
 void SoundTileController::autoDetectDisplayName(const QString &path)

@@ -8,8 +8,10 @@
 #include "CasterVersion.h"
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QSettings>
 #include <QUrl>
 #include <memory>
 #include <QJsonDocument>
@@ -50,10 +52,12 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
         applyMasterVolumeToAllTiles();
         applyNormalizationToAllTiles();
         setupPttCoordination();
+        refreshMissingFiles();
         setDirty(true);
     });
     connect(m_tabModel, &QAbstractItemModel::rowsRemoved, this, [this]() {
         setupPttCoordination();
+        refreshMissingFiles();
         setDirty(true);
     });
     connect(m_tabModel, &QAbstractItemModel::rowsMoved, this, [this]() {
@@ -70,6 +74,9 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
 
     m_duckingRampTimer.setInterval(30);
     connect(&m_duckingRampTimer, &QTimer::timeout, this, &SoundboardProjectController::onDuckingRampTick);
+
+    QSettings uiSettings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    m_compactListView = uiSettings.value(QStringLiteral("ui/compactListView"), false).toBool();
 
     newProject();
 }
@@ -554,6 +561,7 @@ bool SoundboardProjectController::newProject()
     emit pttDialogHotkeyChanged();
     emit muteHotkeysHotkeyChanged();
     emit searchHotkeyChanged();
+    refreshMissingFiles();
     return true;
 }
 
@@ -609,6 +617,7 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
 
     emit filePathChanged();
     emit isDirtyChanged();
+    refreshMissingFiles();
     emit projectLoaded();
     return true;
 }
@@ -831,11 +840,13 @@ void SoundboardProjectController::connectGridModel(SoundboardGridModel *grid)
         applyMasterVolumeToAllTiles();
         applyNormalizationToAllTiles();
         setupPttCoordination();
+        refreshMissingFiles();
         setDirty(true);
     });
 
     connect(grid, &QAbstractItemModel::rowsRemoved, this, [this]() {
         setupPttCoordination();
+        refreshMissingFiles();
         setDirty(true);
     });
 
@@ -906,8 +917,102 @@ void SoundboardProjectController::setupPttCoordination()
             tile->setOutputDeviceResolver([this]() {
                 return currentAudioOutputDevice();
             });
+            connect(tile, &SoundTileController::isFileMissingChanged,
+                    this, &SoundboardProjectController::refreshMissingFiles, Qt::UniqueConnection);
         }
     }
+}
+
+void SoundboardProjectController::setCompactListView(bool compact)
+{
+    if (m_compactListView == compact)
+        return;
+    m_compactListView = compact;
+    QSettings uiSettings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    uiSettings.setValue(QStringLiteral("ui/compactListView"), m_compactListView);
+    emit compactListViewChanged();
+}
+
+void SoundboardProjectController::refreshMissingFiles()
+{
+    int missing = 0;
+    if (m_tabModel) {
+        for (int t = 0; t < m_tabModel->count(); ++t) {
+            SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
+            if (!grid) continue;
+            for (SoundTileController *tile : grid->tiles()) {
+                if (!tile) continue;
+                tile->checkFileExists();
+                if (tile->isFileMissing()) {
+                    ++missing;
+                }
+            }
+        }
+    }
+    if (m_missingFilesCount != missing) {
+        m_missingFilesCount = missing;
+        emit missingFilesCountChanged();
+    }
+}
+
+int SoundboardProjectController::relocateMissingFilesInFolder(const QString &folderPath)
+{
+    QString cleanFolder = folderPath.trimmed();
+    if (cleanFolder.startsWith(QStringLiteral("file://"))) {
+        cleanFolder = QUrl(cleanFolder).toLocalFile();
+    } else {
+        const QUrl url = QUrl::fromUserInput(cleanFolder);
+        if (url.isLocalFile()) {
+            cleanFolder = url.toLocalFile();
+        }
+    }
+    cleanFolder = QDir::cleanPath(cleanFolder);
+    if (cleanFolder.isEmpty() || !QDir(cleanFolder).exists() || !m_tabModel) {
+        return 0;
+    }
+
+    static const QStringList mediaFilters = {
+        QStringLiteral("*.wav"), QStringLiteral("*.mp3"), QStringLiteral("*.ogg"),
+        QStringLiteral("*.flac"), QStringLiteral("*.aac"), QStringLiteral("*.m4a"),
+        QStringLiteral("*.opus"), QStringLiteral("*.mp4"), QStringLiteral("*.mkv"),
+        QStringLiteral("*.webm"), QStringLiteral("*.avi")
+    };
+
+    QHash<QString, QString> indexByLowerName;
+    QDirIterator it(cleanFolder, mediaFilters, QDir::Files | QDir::Readable,
+                    QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
+    while (it.hasNext()) {
+        it.next();
+        const QFileInfo fi = it.fileInfo();
+        const QString key = fi.fileName().toLower();
+        if (!indexByLowerName.contains(key)) {
+            indexByLowerName.insert(key, fi.absoluteFilePath());
+        }
+    }
+
+    int recovered = 0;
+    for (int t = 0; t < m_tabModel->count(); ++t) {
+        SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
+        if (!grid) continue;
+        for (SoundTileController *tile : grid->tiles()) {
+            if (!tile || !tile->isFileMissing()) continue;
+            QString raw = tile->filePath().trimmed();
+            if (raw.startsWith(QStringLiteral("file://"))) {
+                raw = QUrl(raw).toLocalFile();
+            }
+            const QString fileNameKey = QFileInfo(raw).fileName().toLower();
+            if (!fileNameKey.isEmpty() && indexByLowerName.contains(fileNameKey)) {
+                tile->setFilePath(indexByLowerName.value(fileNameKey));
+                ++recovered;
+            }
+        }
+    }
+
+    if (recovered > 0) {
+        setDirty(true);
+    }
+    refreshMissingFiles();
+    return recovered;
 }
 
 QJsonObject SoundboardProjectController::toJson() const

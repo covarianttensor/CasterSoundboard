@@ -258,6 +258,24 @@ private slots:
         QCOMPARE(t2.fadeOutMs(), 2400);
     }
 
+    void testMissingFileDetection()
+    {
+        SoundTileController tile;
+        QCOMPARE(tile.isFileMissing(), false);
+
+        tile.setFilePath("/nonexistent/folder/missing_sound_12345.wav");
+        QCOMPARE(tile.isFileMissing(), true);
+
+        const QString chimePath = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("../cues/test_loop_chime.wav");
+        QVERIFY(QFile::exists(chimePath));
+        tile.setFilePath(chimePath);
+        QCOMPARE(tile.isFileMissing(), false);
+
+        // Clearing path resets missing state
+        tile.setFilePath("");
+        QCOMPARE(tile.isFileMissing(), false);
+    }
+
     void testLufsSerializationAndAnalysis()
     {
         SoundTileController tile("lufs-tile-1");

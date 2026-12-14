@@ -546,3 +546,39 @@ bool SoundboardTabModel::fromJson(const QJsonArray &array)
     setCurrentIndex(0);
     return true;
 }
+
+bool SoundboardTabModel::transferTileToTab(int sourceTabIndex, int sourceTileIndex, int targetTabIndex, bool copy)
+{
+    if (sourceTabIndex == targetTabIndex ||
+        sourceTabIndex < 0 || sourceTabIndex >= m_tabs.size() ||
+        targetTabIndex < 0 || targetTabIndex >= m_tabs.size()) {
+        return false;
+    }
+
+    SoundboardGridModel *sourceGrid = m_tabs.at(sourceTabIndex).gridModel;
+    SoundboardGridModel *targetGrid = m_tabs.at(targetTabIndex).gridModel;
+    if (!sourceGrid || !targetGrid) {
+        return false;
+    }
+
+    SoundTileController *srcTile = sourceGrid->tileAt(sourceTileIndex);
+    if (!srcTile) {
+        return false;
+    }
+
+    QJsonObject tileData = srcTile->toJson();
+    if (copy) {
+        tileData["id"] = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
+
+    SoundTileController *destTile = targetGrid->appendTile();
+    if (!destTile) {
+        return false;
+    }
+    destTile->fromJson(tileData);
+
+    if (!copy) {
+        sourceGrid->removeTile(sourceTileIndex);
+    }
+    return true;
+}

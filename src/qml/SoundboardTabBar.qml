@@ -16,6 +16,7 @@ Rectangle {
     signal setTabHotkeyRequested(int index)
     signal configureTabPttRequested(int index)
     signal toggleSearchRequested()
+    signal tileDroppedOnTab(int sourceTabIndex, int sourceTileIndex, int targetTabIndex, bool copyMode)
 
     height: 48
     implicitHeight: 48
@@ -26,7 +27,7 @@ Rectangle {
         id: flickable
         anchors.fill: parent
         anchors.leftMargin: 8
-        anchors.rightMargin: searchToggleBtn.width + 18
+        anchors.rightMargin: viewModeBtn.width + searchToggleBtn.width + 26
         contentWidth: rowLayout.implicitWidth
         contentHeight: parent.height
         clip: true
@@ -64,9 +65,34 @@ Rectangle {
                     implicitWidth: Math.max(140, tabLabel.implicitWidth + (hasPttBadge ? (pttBadge.implicitWidth + 8) : 0) + (effectiveHotkey.length > 0 ? (hotkeyBadge.implicitWidth + 10) : 0) + (showCloseBtn ? 48 : 24))
                     implicitHeight: 38
                     radius: 6
-                    color: isActive ? "#2D3035" : (tabMouse.containsMouse ? "#24272B" : "#1E2023")
-                    border.color: tabItem.isTransmitting ? "#2ECC71" : (isActive ? "#8E2DE2" : "#33363B")
-                    border.width: (tabItem.isTransmitting || isActive) ? 2 : 1
+                    readonly property bool isTileDropTarget: tabTileDropArea.containsDrag &&
+                                                           tabTileDropArea.drag.source &&
+                                                           tabTileDropArea.drag.source.sourceTabIndex !== tabItem.index
+                    color: isTileDropTarget ? "#064E3B" : (isActive ? "#2D3035" : (tabMouse.containsMouse ? "#24272B" : "#1E2023"))
+                    border.color: isTileDropTarget ? "#10B981" : (tabItem.isTransmitting ? "#2ECC71" : (isActive ? "#8E2DE2" : "#33363B"))
+                    border.width: (isTileDropTarget || tabItem.isTransmitting || isActive) ? 2 : 1
+
+                    DropArea {
+                        id: tabTileDropArea
+                        anchors.fill: parent
+                        keys: ["caster-tile"]
+                        onEntered: (drag) => {
+                            if (drag.source && drag.source.sourceTabIndex !== tabItem.index) {
+                                drag.acceptProposedAction();
+                            }
+                        }
+                        onDropped: (drop) => {
+                            if (drop.source && drop.source.sourceTabIndex !== undefined &&
+                                drop.source.sourceTileIndex !== undefined &&
+                                drop.source.sourceTabIndex !== tabItem.index) {
+                                root.tileDroppedOnTab(drop.source.sourceTabIndex,
+                                                      drop.source.sourceTileIndex,
+                                                      tabItem.index,
+                                                      !!drop.source.copyMode);
+                                drop.acceptProposedAction();
+                            }
+                        }
+                    }
 
                     // Transmitting Pulse Glow on the tab card itself (matches SoundTile style)
                     Rectangle {
@@ -361,7 +387,56 @@ Rectangle {
         }
     }
 
-    // Pinned Right Search Toggle Pill (Ctrl+F)
+    // Pinned Right Grid / Compact List Toggle Pill
+    Rectangle {
+        id: viewModeBtn
+        anchors.right: searchToggleBtn.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        height: 34
+        width: viewModeLayout.implicitWidth + 16
+        radius: 6
+        z: 10
+        readonly property bool isListMode: typeof projectController !== "undefined" && projectController.compactListView
+        color: isListMode ? "#2F2344" : (viewModeHover.hovered ? "#2A2E34" : "#1E2023")
+        border.color: isListMode ? "#8E2DE2" : (viewModeHover.hovered ? "#5A6270" : "#33363B")
+        border.width: isListMode ? 2 : 1
+
+        HoverHandler {
+            id: viewModeHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            onTapped: {
+                if (typeof projectController !== "undefined") {
+                    projectController.compactListView = !projectController.compactListView;
+                }
+            }
+        }
+
+        ToolTip.visible: viewModeHover.hovered
+        ToolTip.text: isListMode ? qsTr("Switch to Tile Grid View") : qsTr("Switch to Compact List View")
+
+        RowLayout {
+            id: viewModeLayout
+            anchors.centerIn: parent
+            spacing: 5
+            Text {
+                text: viewModeBtn.isListMode ? "▦" : "☰"
+                color: viewModeBtn.isListMode ? "#E0C3FC" : "#AAAAAA"
+                font.pointSize: 10
+            }
+            Text {
+                text: viewModeBtn.isListMode ? qsTr("Grid") : qsTr("List")
+                color: viewModeBtn.isListMode ? "#FFFFFF" : (viewModeHover.hovered ? "#FFFFFF" : "#CCCCCC")
+                font.pointSize: 9
+                font.bold: viewModeBtn.isListMode
+            }
+        }
+    }
+
+    // Pinned Right Search Toggle Pill
     Rectangle {
         id: searchToggleBtn
         anchors.right: parent.right

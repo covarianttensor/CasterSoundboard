@@ -8,23 +8,28 @@ Rectangle {
 
     property var tile: null
     property real scaleFactor: (typeof projectController !== "undefined") ? projectController.tileScale : 1.0
+    property int tabIndex: -1
+    property int tileIndex: -1
+    property var dragOverlayParent: null
 
     signal settingsRequested(var tile)
     signal removeRequested(var tile)
     signal extraFilesDropped(var urls)
+    signal locateFileRequested(var tile)
 
     implicitWidth: 220 * scaleFactor
     implicitHeight: 230 * scaleFactor
     radius: 12
     color: "#202327"
 
-    // Outline accent matches tile custom color, or green when playing, or purple by default
+    // Outline accent matches tile custom color, amber when missing, green when playing, or purple by default
     border.color: {
         if (tile && tile.playbackState === 1) return "#2ECC71"; // playing = vibrant green
+        if (tile && tile.isFileMissing) return "#F59E0B";
         if (tile && tile.color && tile.color.length > 0) return tile.color;
         return mouseArea.containsMouse ? "#8E2DE2" : "#32363D";
     }
-    border.width: (tile && tile.playbackState === 1) ? 2 : (mouseArea.containsMouse ? 2 : 1)
+    border.width: (tile && (tile.playbackState === 1 || tile.isFileMissing)) ? 2 : (mouseArea.containsMouse ? 2 : 1)
 
     function formatTime(ms) {
         if (!ms || ms <= 0) return "00:00";
@@ -235,10 +240,88 @@ Rectangle {
         anchors.margins: 10
         spacing: 4
 
-        // --- Header Row: Tile Color Dot, Floated-Left Hotkey Badge, Settings Cog ---
+        // --- Header Row: Drag Grip, Tile Color Dot, Floated-Left Hotkey Badge, Settings Cog ---
         RowLayout {
             Layout.fillWidth: true
             spacing: 7
+
+            // Drag-to-Tab Grip Handle (hold Ctrl while dragging to copy instead of move)
+            Item {
+                id: tileDragGrip
+                visible: root.tabIndex >= 0 && root.tileIndex >= 0
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 24
+                Layout.alignment: Qt.AlignVCenter
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "⋮⋮"
+                    color: gripHover.hovered || gripMouse.drag.active ? "#E0C3FC" : "#6B7280"
+                    font.bold: true
+                    font.pointSize: 10
+                }
+
+                HoverHandler {
+                    id: gripHover
+                    cursorShape: gripMouse.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                }
+
+                MouseArea {
+                    id: gripMouse
+                    anchors.fill: parent
+                    preventStealing: true
+                    drag.target: tileDragProxy
+                    drag.threshold: 4
+                    onPressed: (mouse) => {
+                        var targetParent = root.dragOverlayParent ? root.dragOverlayParent : root;
+                        var pt = mapToItem(targetParent, mouse.x, mouse.y);
+                        tileDragProxy.copyMode = (mouse.modifiers & Qt.ControlModifier) !== 0;
+                        tileDragProxy.x = pt.x - tileDragProxy.width / 2;
+                        tileDragProxy.y = pt.y - tileDragProxy.height / 2;
+                    }
+                    onReleased: {
+                        tileDragProxy.Drag.drop();
+                    }
+                }
+
+                ToolTip.visible: gripHover.hovered && !gripMouse.drag.active
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Drag onto another tab to move tile (hold Ctrl to copy)")
+
+                Rectangle {
+                    id: tileDragProxy
+                    visible: gripMouse.drag.active
+                    parent: root.dragOverlayParent ? root.dragOverlayParent : root
+                    width: Math.min(220, Math.max(130, proxyText.implicitWidth + 32))
+                    height: 34
+                    radius: 8
+                    z: 999
+                    color: copyMode ? "#064E3B" : "#2D1E42"
+                    border.color: copyMode ? "#10B981" : "#A855F7"
+                    border.width: 2
+                    opacity: 0.94
+
+                    readonly property int sourceTabIndex: root.tabIndex
+                    readonly property int sourceTileIndex: root.tileIndex
+                    property bool copyMode: false
+
+                    Drag.active: gripMouse.drag.active
+                    Drag.keys: ["caster-tile"]
+                    Drag.hotSpot.x: width / 2
+                    Drag.hotSpot.y: height / 2
+
+                    Text {
+                        id: proxyText
+                        anchors.centerIn: parent
+                        text: (tileDragProxy.copyMode ? "Copy: " : "Move: ") + (tile && tile.displayName.length > 0 ? tile.displayName : qsTr("Tile"))
+                        color: "#FFFFFF"
+                        font.bold: true
+                        font.pointSize: 9
+                        elide: Text.ElideRight
+                        width: Math.min(implicitWidth, 188)
+                    }
+                }
+            }
 
             // Tile Color Dot
             Rectangle {
@@ -495,7 +578,7 @@ Rectangle {
                 }
             }
 
-            // Prompt when tile has no file loaded
+            // Prompt when tile has no file loaded or file is missing
             Text {
                 anchors.top: triggerBtn.bottom
                 anchors.topMargin: 4
@@ -504,6 +587,56 @@ Rectangle {
                 text: qsTr("Drop file or click to setup")
                 color: "#7E8590"
                 font.pointSize: 8
+            }
+
+            // Missing file recovery bar
+            RowLayout {
+                anchors.top: triggerBtn.bottom
+                anchors.topMargin: 3
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 6
+                visible: tile && tile.isFileMissing
+
+                Rectangle {
+                    implicitWidth: missingBadgeTxt.implicitWidth + 10
+                    implicitHeight: 20
+                    radius: 4
+                    color: "#451A03"
+                    border.color: "#F59E0B"
+                    border.width: 1
+                    Text {
+                        id: missingBadgeTxt
+                        anchors.centerIn: parent
+                        text: qsTr("⚠ Missing")
+                        color: "#FCD34D"
+                        font.bold: true
+                        font.pointSize: 7.5
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: locateTxt.implicitWidth + 12
+                    implicitHeight: 20
+                    radius: 4
+                    color: locateHover.hovered ? "#8E2DE2" : "#2D2246"
+                    border.color: "#A855F7"
+                    border.width: 1
+                    HoverHandler {
+                        id: locateHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: root.locateFileRequested(tile)
+                    }
+                    Text {
+                        id: locateTxt
+                        anchors.centerIn: parent
+                        text: qsTr("Locate…")
+                        color: "#FFFFFF"
+                        font.bold: true
+                        font.pointSize: 7.5
+                    }
+                }
             }
         }
 

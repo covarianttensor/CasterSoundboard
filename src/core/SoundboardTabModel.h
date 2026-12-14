@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE bool renameTab(int index, const QString &name);
     Q_INVOKABLE bool setTabHotkey(int index, const QString &hotkey);
     Q_INVOKABLE bool moveTab(int fromIndex, int toIndex);
+    Q_INVOKABLE bool transferTileToTab(int sourceTabIndex, int sourceTileIndex, int targetTabIndex, bool copy = false);
     Q_INVOKABLE SoundboardGridModel* gridModelAt(int index) const;
     Q_INVOKABLE QString tabNameAt(int index) const;
     Q_INVOKABLE QString tabIdAt(int index) const;

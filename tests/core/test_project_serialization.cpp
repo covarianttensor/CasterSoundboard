@@ -1,5 +1,6 @@
 #include <QTest>
 #include <QTemporaryDir>
+#include <QStandardPaths>
 #include <QDataStream>
 #include "SoundboardProjectController.h"
 #include "SystemDiagnostics.h"
@@ -463,6 +464,45 @@ private slots:
         QVERIFY(!diag.value("displayServer").toString().isEmpty());
         QVERIFY(!diag.value("qtRuntimeVersion").toString().isEmpty());
         QVERIFY(!diag.value("qtBuildVersion").toString().isEmpty());
+    }
+
+    void testMissingFileRecoveryAndCompactListView()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        QDir dir(tempDir.path());
+        QVERIFY(dir.mkpath("moved_sub"));
+
+        const QString newClipPath = dir.filePath("moved_sub/recovered_clip.wav");
+        QFile f(newClipPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("RIFF0000WAVE");
+        f.close();
+
+        SoundboardProjectController project;
+        QCOMPARE(project.missingFilesCount(), 0);
+
+        auto *grid = project.tabModel()->gridModelAt(0);
+        QVERIFY(grid != nullptr);
+        auto *tile = grid->appendTile();
+        tile->setFilePath("/old/moved/path/recovered_clip.wav");
+        project.refreshMissingFiles();
+        QCOMPARE(project.missingFilesCount(), 1);
+        QVERIFY(tile->isFileMissing());
+
+        const int fixed = project.relocateMissingFilesInFolder(tempDir.path());
+        QCOMPARE(fixed, 1);
+        QCOMPARE(project.missingFilesCount(), 0);
+        QVERIFY(!tile->isFileMissing());
+        QCOMPARE(tile->filePath(), newClipPath);
+
+        // Compact list view setting toggles and persists
+        const bool origCompact = project.compactListView();
+        project.setCompactListView(!origCompact);
+        QCOMPARE(project.compactListView(), !origCompact);
+        project.setCompactListView(origCompact);
     }
 };
 

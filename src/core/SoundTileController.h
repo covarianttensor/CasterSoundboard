@@ -20,6 +20,7 @@ class SoundTileController : public QObject
 
     Q_PROPERTY(QString id READ id CONSTANT)
     Q_PROPERTY(QString filePath READ filePath WRITE setFilePath NOTIFY filePathChanged)
+    Q_PROPERTY(bool isFileMissing READ isFileMissing NOTIFY isFileMissingChanged)
     Q_PROPERTY(QString displayName READ displayName WRITE setDisplayName NOTIFY displayNameChanged)
     Q_PROPERTY(QString hotkey READ hotkey WRITE setHotkey NOTIFY hotkeyChanged)
     Q_PROPERTY(qreal volume READ volume WRITE setVolume NOTIFY volumeChanged)
@@ -60,6 +61,8 @@ public:
     QString id() const { return m_id; }
     QString filePath() const { return m_filePath; }
     void setFilePath(const QString &path);
+    bool isFileMissing() const { return m_isFileMissing; }
+    Q_INVOKABLE void checkFileExists();
 
     QString displayName() const { return m_displayName; }
     void setDisplayName(const QString &name);
@@ -156,6 +159,7 @@ public slots:
 
 signals:
     void filePathChanged();
+    void isFileMissingChanged();
     void displayNameChanged();
     void hotkeyChanged();
     void volumeChanged();
@@ -191,6 +195,7 @@ private:
 
     QString m_id;
     QString m_filePath;
+    bool m_isFileMissing{false};
     QString m_displayName;
     QKeySequence m_hotkey;
     qreal m_volume{1.0};

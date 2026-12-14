@@ -318,6 +318,39 @@ private slots:
         QCOMPARE(grid2->tileAt(4)->displayName(), QString("laser"));
         QCOMPARE(grid2->tileAt(5)->displayName(), QString("SFX / track1"));
     }
+
+    void testTransferTileToTab()
+    {
+        SoundboardTabModel tabs;
+        SoundboardGridModel *g1 = tabs.addTab("Source Tab");
+        SoundboardGridModel *g2 = tabs.addTab("Target Tab");
+
+        SoundTileController *src = g1->appendTile();
+        src->setDisplayName("Airhorn");
+        src->setHotkey("A");
+        src->setVolume(0.75);
+        src->setColor("#E74C3C");
+        src->setFadeInMs(300);
+        const QString originalId = src->id();
+
+        // Copy mode keeps source tile and creates a new tile with a distinct ID
+        QVERIFY(tabs.transferTileToTab(0, 0, 1, true));
+        QCOMPARE(g1->count(), 1);
+        QCOMPARE(g2->count(), 1);
+        QCOMPARE(g2->tileAt(0)->displayName(), QString("Airhorn"));
+        QCOMPARE(g2->tileAt(0)->fadeInMs(), 300);
+        QVERIFY(g2->tileAt(0)->id() != originalId);
+
+        // Move mode moves tile and removes from source
+        QVERIFY(tabs.transferTileToTab(0, 0, 1, false));
+        QCOMPARE(g1->count(), 0);
+        QCOMPARE(g2->count(), 2);
+        QCOMPARE(g2->tileAt(1)->id(), originalId);
+
+        // Invalid transfers return false
+        QVERIFY(!tabs.transferTileToTab(1, 0, 1, false));
+        QVERIFY(!tabs.transferTileToTab(0, 99, 1, false));
+    }
 };
 
 QTEST_MAIN(TestTabModel)

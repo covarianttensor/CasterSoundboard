@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import ".."
 
 Item {
@@ -12,9 +13,32 @@ Item {
     property bool searchVisible: false
     property string searchText: ""
     readonly property bool isFiltering: searchVisible && searchText.trim().length > 0
+    readonly property bool isCompactListView: typeof projectController !== "undefined" && projectController.compactListView
+    property var pendingLocateTile: null
+    property string recoveryToastText: ""
 
     signal configureTabPttRequested(int index)
     signal importDirectoryRequested()
+
+    function formatRowTime(ms) {
+        if (!ms || ms <= 0) return "00:00";
+        var totalSec = Math.floor(ms / 1000);
+        var min = Math.floor(totalSec / 60);
+        var sec = totalSec % 60;
+        return (min < 10 ? "0" + min : min) + ":" + (sec < 10 ? "0" + sec : sec);
+    }
+
+    function openLocateForTile(t) {
+        if (!t) return;
+        pendingLocateTile = t;
+        locateTileFileDialog.open();
+    }
+
+    Timer {
+        id: recoveryToastTimer
+        interval: 3500
+        onTriggered: root.recoveryToastText = ""
+    }
 
     function openSearch() {
         searchVisible = true;
@@ -108,6 +132,11 @@ Item {
             }
             onConfigureTabPttRequested: (index) => {
                 root.configureTabPttRequested(index);
+            }
+            onTileDroppedOnTab: (srcTab, srcTile, dstTab, copyMode) => {
+                if (projectController && projectController.tabModel) {
+                    projectController.tabModel.transferTileToTab(srcTab, srcTile, dstTab, copyMode);
+                }
             }
         }
 
@@ -229,6 +258,90 @@ Item {
 
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("Close Search (Esc)")
+                }
+            }
+        }
+
+        // Missing Files Recovery Banner
+        Rectangle {
+            id: missingBanner
+            visible: typeof projectController !== "undefined" && (projectController.missingFilesCount > 0 || root.recoveryToastText.length > 0)
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? 40 : 0
+            color: (typeof projectController !== "undefined" && projectController.missingFilesCount > 0) ? "#2B1E10" : "#0D2B22"
+            border.color: (typeof projectController !== "undefined" && projectController.missingFilesCount > 0) ? "#D97706" : "#10B981"
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 10
+
+                Text {
+                    text: (typeof projectController !== "undefined" && projectController.missingFilesCount > 0) ? "⚠" : "✓"
+                    color: (typeof projectController !== "undefined" && projectController.missingFilesCount > 0) ? "#FCD34D" : "#6EE7B7"
+                    font.pointSize: 11
+                    font.bold: true
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: (typeof projectController !== "undefined" && projectController.missingFilesCount > 0)
+                          ? qsTr("%1 missing audio file(s) detected across this project.").arg(projectController.missingFilesCount)
+                          : root.recoveryToastText
+                    color: (typeof projectController !== "undefined" && projectController.missingFilesCount > 0) ? "#FDE68A" : "#A7F3D0"
+                    font.pointSize: 9.5
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Button {
+                    visible: typeof projectController !== "undefined" && projectController.missingFilesCount > 0
+                    Layout.preferredHeight: 26
+                    Layout.preferredWidth: relocateBtnTxt.implicitWidth + 18
+                    flat: true
+                    onClicked: relocateFolderDialog.open()
+                    background: Rectangle {
+                        radius: 5
+                        color: parent.hovered ? "#D97706" : "#92400E"
+                        border.color: "#F59E0B"
+                        border.width: 1
+                    }
+                    contentItem: Text {
+                        id: relocateBtnTxt
+                        text: qsTr("Relocate Folder…")
+                        color: "#FFFFFF"
+                        font.pointSize: 8.5
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                Button {
+                    visible: typeof projectController !== "undefined" && projectController.missingFilesCount > 0
+                    Layout.preferredHeight: 26
+                    Layout.preferredWidth: recheckBtnTxt.implicitWidth + 16
+                    flat: true
+                    onClicked: {
+                        if (typeof projectController !== "undefined") projectController.refreshMissingFiles();
+                    }
+                    background: Rectangle {
+                        radius: 5
+                        color: parent.hovered ? "#3A3F47" : "#262A30"
+                        border.color: "#525866"
+                        border.width: 1
+                    }
+                    contentItem: Text {
+                        id: recheckBtnTxt
+                        text: qsTr("Re-check")
+                        color: "#E5E7EB"
+                        font.pointSize: 8.5
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                 }
             }
         }
@@ -415,7 +528,7 @@ Item {
                 objectName: "soundboardFlickable"
                 anchors.fill: parent
                 anchors.margins: 14
-                visible: root.currentGrid && root.currentGrid.count > 0 && (!root.isFiltering || root.filteredIndices.length > 0)
+                visible: !root.isCompactListView && root.currentGrid && root.currentGrid.count > 0 && (!root.isFiltering || root.filteredIndices.length > 0)
                 clip: true
                 flickableDirection: Flickable.HorizontalAndVerticalFlick
 
@@ -546,7 +659,11 @@ Item {
                                 visible: !delegateRoot.isAddTile
                                 anchors.centerIn: parent
                                 tile: (delegateRoot.isAddTile || delegateRoot.realTileIndex < 0) ? null : (root.currentGrid ? root.currentGrid.tileAt(delegateRoot.realTileIndex) : null)
+                                tabIndex: (typeof projectController !== "undefined" && projectController.tabModel) ? projectController.tabModel.currentIndex : -1
+                                tileIndex: delegateRoot.realTileIndex
+                                dragOverlayParent: dragOverlayLayer
                                 scaleFactor: root.tileScale
+                                onLocateFileRequested: (t) => root.openLocateForTile(t)
                                 onSettingsRequested: (t) => {
                                     tileDrawer.tile = t;
                                     tileDrawer.open();
@@ -665,6 +782,314 @@ Item {
                 }
             }
 
+            // Optional Compact List View (Dense Library View for Large Sound Banks)
+            ListView {
+                id: compactListView
+                objectName: "compactListView"
+                anchors.fill: parent
+                anchors.margins: 14
+                spacing: 6
+                clip: true
+                visible: root.isCompactListView && root.currentGrid && root.currentGrid.count > 0 && (!root.isFiltering || root.filteredIndices.length > 0)
+                model: root.filteredIndices
+
+                ScrollBar.vertical: ScrollBar {
+                    width: 12
+                    policy: ScrollBar.AsNeeded
+                }
+
+                delegate: Rectangle {
+                    id: listRow
+                    required property int modelData
+                    readonly property int realTileIndex: modelData
+                    readonly property var rowTile: root.currentGrid ? root.currentGrid.tileAt(realTileIndex) : null
+                    readonly property bool isPlaying: rowTile && rowTile.playbackState === 1
+                    readonly property bool isMissing: rowTile && rowTile.isFileMissing
+                    readonly property color accentCol: (rowTile && rowTile.color && rowTile.color.length > 0 && rowTile.color !== "#3A3D40")
+                                                       ? rowTile.color : "#8E2DE2"
+
+                    width: compactListView.width - 16
+                    height: 48
+                    radius: 7
+                    color: rowHover.hovered ? "#24282E" : "#1E2125"
+                    border.color: isPlaying ? "#2ECC71" : (isMissing ? "#F59E0B" : (rowHover.hovered ? "#4B525E" : "#2D3138"))
+                    border.width: (isPlaying || isMissing) ? 2 : 1
+                    clip: true
+
+                    HoverHandler { id: rowHover }
+
+                    // Playback progress fill behind row
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: (rowTile && rowTile.durationMs > 0 && rowTile.playbackState !== 0)
+                               ? Math.round(parent.width * Math.max(0, Math.min(1, rowTile.positionMs / rowTile.durationMs)))
+                               : 0
+                        color: listRow.isPlaying ? "#2ECC71" : listRow.accentCol
+                        opacity: 0.14
+                        visible: width > 0
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 10
+
+                        // Drag grip for Drag-to-Tab
+                        Item {
+                            Layout.preferredWidth: 16
+                            Layout.preferredHeight: 30
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⋮⋮"
+                                color: rowGripHover.hovered || rowGripMouse.drag.active ? "#E0C3FC" : "#6B7280"
+                                font.bold: true
+                                font.pointSize: 10
+                            }
+                            HoverHandler {
+                                id: rowGripHover
+                                cursorShape: rowGripMouse.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            }
+                            MouseArea {
+                                id: rowGripMouse
+                                anchors.fill: parent
+                                drag.target: rowDragProxy
+                                drag.threshold: 4
+                                onPressed: (mouse) => {
+                                    var pt = mapToItem(dragOverlayLayer, mouse.x, mouse.y);
+                                    rowDragProxy.copyMode = (mouse.modifiers & Qt.ControlModifier) !== 0;
+                                    rowDragProxy.x = pt.x - rowDragProxy.width / 2;
+                                    rowDragProxy.y = pt.y - rowDragProxy.height / 2;
+                                }
+                                onReleased: rowDragProxy.Drag.drop()
+                            }
+                            Rectangle {
+                                id: rowDragProxy
+                                visible: rowGripMouse.drag.active
+                                parent: dragOverlayLayer
+                                width: Math.min(220, Math.max(130, rowProxyTxt.implicitWidth + 32))
+                                height: 34
+                                radius: 8
+                                z: 999
+                                color: copyMode ? "#064E3B" : "#2D1E42"
+                                border.color: copyMode ? "#10B981" : "#A855F7"
+                                border.width: 2
+                                readonly property int sourceTabIndex: (typeof projectController !== "undefined" && projectController.tabModel) ? projectController.tabModel.currentIndex : -1
+                                readonly property int sourceTileIndex: listRow.realTileIndex
+                                property bool copyMode: false
+                                Drag.active: rowGripMouse.drag.active
+                                Drag.keys: ["caster-tile"]
+                                Drag.hotSpot.x: width / 2
+                                Drag.hotSpot.y: height / 2
+                                Text {
+                                    id: rowProxyTxt
+                                    anchors.centerIn: parent
+                                    text: (rowDragProxy.copyMode ? "Copy: " : "Move: ") + (listRow.rowTile ? listRow.rowTile.displayName : "")
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                }
+                            }
+                        }
+
+                        // Color accent bar
+                        Rectangle {
+                            width: 4
+                            height: 28
+                            radius: 2
+                            color: listRow.isPlaying ? "#2ECC71" : (listRow.isMissing ? "#F59E0B" : listRow.accentCol)
+                        }
+
+                        // Play / Stop Button
+                        Rectangle {
+                            width: 30
+                            height: 30
+                            radius: 15
+                            color: listRow.isPlaying ? "#27AE60" : (rowPlayHover.hovered ? "#8E2DE2" : "#2B3038")
+                            border.color: listRow.isPlaying ? "#2ECC71" : "#454B54"
+                            border.width: 1
+                            HoverHandler {
+                                id: rowPlayHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    if (!listRow.rowTile) return;
+                                    if (!listRow.rowTile.filePath || listRow.rowTile.filePath.length === 0) {
+                                        tileDrawer.tile = listRow.rowTile;
+                                        tileDrawer.open();
+                                    } else {
+                                        listRow.rowTile.trigger();
+                                    }
+                                }
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: listRow.isPlaying ? "❚❚" : "▶"
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: listRow.isPlaying ? 9 : 11
+                            }
+                        }
+
+                        // Title + Badges
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                text: listRow.rowTile ? (listRow.rowTile.displayName.length > 0 ? listRow.rowTile.displayName : qsTr("Empty Sound")) : qsTr("Empty")
+                                color: listRow.isMissing ? "#FDE68A" : "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 10
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                visible: listRow.isMissing
+                                implicitWidth: rowMissingTxt.implicitWidth + 10
+                                implicitHeight: 20
+                                radius: 4
+                                color: "#451A03"
+                                border.color: "#F59E0B"
+                                border.width: 1
+                                Text { id: rowMissingTxt; anchors.centerIn: parent; text: qsTr("⚠ Missing"); color: "#FCD34D"; font.bold: true; font.pointSize: 7.5 }
+                            }
+
+                            Rectangle {
+                                visible: listRow.isMissing
+                                implicitWidth: rowLocateTxt.implicitWidth + 12
+                                implicitHeight: 20
+                                radius: 4
+                                color: rowLocHover.hovered ? "#8E2DE2" : "#2D2246"
+                                border.color: "#A855F7"
+                                border.width: 1
+                                HoverHandler { id: rowLocHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: root.openLocateForTile(listRow.rowTile) }
+                                Text { id: rowLocateTxt; anchors.centerIn: parent; text: qsTr("Locate…"); color: "#FFFFFF"; font.bold: true; font.pointSize: 7.5 }
+                            }
+
+                            Rectangle {
+                                visible: listRow.rowTile && listRow.rowTile.isLooped
+                                implicitWidth: 20; implicitHeight: 20; radius: 4
+                                color: "#2D2246"; border.color: "#8E2DE2"; border.width: 1
+                                Text { anchors.centerIn: parent; text: "🔁"; font.pixelSize: 10 }
+                            }
+
+                            Rectangle {
+                                visible: listRow.rowTile && (listRow.rowTile.fadeInMs > 0 || listRow.rowTile.fadeOutMs > 0)
+                                implicitWidth: rowFadeTxt.implicitWidth + 8; implicitHeight: 20; radius: 4
+                                color: "#231B33"; border.color: "#7C3AED"; border.width: 1
+                                Text { id: rowFadeTxt; anchors.centerIn: parent; text: qsTr("Fade"); color: "#E0C3FC"; font.bold: true; font.pointSize: 7 }
+                            }
+                        }
+
+                        // Hotkey Pill
+                        Rectangle {
+                            visible: listRow.rowTile && listRow.rowTile.hotkey && listRow.rowTile.hotkey.length > 0
+                            implicitWidth: Math.max(28, rowHkText.implicitWidth + 12)
+                            implicitHeight: 22
+                            radius: 4
+                            color: "#252930"
+                            border.color: listRow.accentCol
+                            border.width: 1
+                            Text {
+                                id: rowHkText
+                                anchors.centerIn: parent
+                                text: listRow.rowTile ? listRow.rowTile.hotkey : ""
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 8.5
+                            }
+                        }
+
+                        // Duration Readout
+                        Text {
+                            Layout.preferredWidth: 86
+                            horizontalAlignment: Text.AlignRight
+                            text: root.formatRowTime(listRow.rowTile ? listRow.rowTile.positionMs : 0) + " / " + root.formatRowTime(listRow.rowTile ? listRow.rowTile.durationMs : 0)
+                            color: listRow.isPlaying ? "#2ECC71" : "#8E96A0"
+                            font.family: "Monospace"
+                            font.pointSize: 8.5
+                        }
+
+                        // Inline Volume Slider + %
+                        Slider {
+                            Layout.preferredWidth: 90
+                            from: 0.0
+                            to: 1.0
+                            stepSize: 0.02
+                            value: listRow.rowTile ? listRow.rowTile.volume : 1.0
+                            onMoved: {
+                                if (listRow.rowTile) listRow.rowTile.volume = value;
+                            }
+                        }
+                        Text {
+                            Layout.preferredWidth: 36
+                            horizontalAlignment: Text.AlignRight
+                            text: Math.round((listRow.rowTile ? listRow.rowTile.volume : 1.0) * 100) + "%"
+                            color: "#D1D5DB"
+                            font.family: "Monospace"
+                            font.pointSize: 8.5
+                        }
+
+                        // Settings Cog
+                        Button {
+                            Layout.preferredWidth: 28
+                            Layout.preferredHeight: 28
+                            flat: true
+                            onClicked: {
+                                if (listRow.rowTile) {
+                                    tileDrawer.tile = listRow.rowTile;
+                                    tileDrawer.open();
+                                }
+                            }
+                            background: Rectangle {
+                                radius: 5
+                                color: parent.hovered ? "#3E444E" : "transparent"
+                            }
+                            contentItem: Image {
+                                source: "../icons/cog.png"
+                                sourceSize.width: 16
+                                sourceSize.height: 16
+                                anchors.centerIn: parent
+                            }
+                        }
+                    }
+                }
+
+                footer: Item {
+                    visible: !root.isFiltering
+                    width: compactListView.width - 16
+                    height: visible ? 44 : 0
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.topMargin: 6
+                        radius: 7
+                        color: listAddHover.hovered ? "#2A2536" : "#1B1E22"
+                        border.color: listAddHover.hovered ? "#8E2DE2" : "#2D3138"
+                        border.width: 1
+                        HoverHandler { id: listAddHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                if (root.currentGrid) root.currentGrid.appendTile();
+                            }
+                        }
+                        Text {
+                            anchors.centerIn: parent
+                            text: qsTr("+ Add Sound Tile")
+                            color: listAddHover.hovered ? "#FFFFFF" : "#9CA3AF"
+                            font.bold: true
+                            font.pointSize: 9.5
+                        }
+                    }
+                }
+            }
+
             // Background drop area (for dropping onto empty grid space behind tiles)
             DropArea {
                 id: backgroundDropArea
@@ -689,6 +1114,54 @@ Item {
                         }
                         drop.acceptProposedAction();
                     }
+                }
+            }
+        }
+    }
+
+    // Floating overlay layer for cross-tab tile drag proxies
+    Item {
+        id: dragOverlayLayer
+        anchors.fill: parent
+        z: 50
+    }
+
+    // Locate Single Missing Audio File Dialog
+    FileDialog {
+        id: locateTileFileDialog
+        title: qsTr("Locate Moved Audio File")
+        nameFilters: [
+            qsTr("Media files (*.wav *.mp3 *.ogg *.flac *.m4a *.opus *.aac *.mp4 *.mkv *.webm *.avi)"),
+            qsTr("All files (*)")
+        ]
+        onAccepted: {
+            if (root.pendingLocateTile) {
+                var p = selectedFile.toString();
+                if (p.indexOf("file://") === 0) {
+                    p = decodeURIComponent(p.substring(7));
+                }
+                root.pendingLocateTile.filePath = p;
+                if (typeof projectController !== "undefined") {
+                    projectController.refreshMissingFiles();
+                }
+                root.pendingLocateTile = null;
+            }
+        }
+    }
+
+    // Relocate Missing Files Folder Dialog
+    FolderDialog {
+        id: relocateFolderDialog
+        title: qsTr("Select Folder Containing Moved Audio Files")
+        onAccepted: {
+            if (typeof projectController !== "undefined") {
+                var recovered = projectController.relocateMissingFilesInFolder(selectedFolder.toString());
+                if (recovered > 0) {
+                    root.recoveryToastText = qsTr("Relinked %1 missing file(s).").arg(recovered);
+                    recoveryToastTimer.restart();
+                } else {
+                    root.recoveryToastText = qsTr("No matching filenames found in selected folder.");
+                    recoveryToastTimer.restart();
                 }
             }
         }
