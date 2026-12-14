@@ -570,10 +570,10 @@ Rectangle {
                     onTriggered: root.changeStopAllShortcutRequested()
                 }
                 MenuItem {
-                    text: qsTr("Reset to Default (Space)")
+                    text: qsTr("Reset to Default (Ctrl+Space)")
                     onTriggered: {
                         if (typeof projectController !== "undefined") {
-                            projectController.stopAllHotkey = "Space";
+                            projectController.stopAllHotkey = "Ctrl+Space";
                         }
                     }
                 }

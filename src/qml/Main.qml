@@ -302,8 +302,8 @@ ApplicationWindow {
             actionKey = action;
             if (action === "stopAll") {
                 actionTitle = qsTr("Stop All Sounds (Panic Button)");
-                defaultKey = "Space";
-                pendingSequence = (projectController && projectController.stopAllHotkey) ? projectController.stopAllHotkey : "Space";
+                defaultKey = "Ctrl+Space";
+                pendingSequence = (projectController && projectController.stopAllHotkey) ? projectController.stopAllHotkey : "Ctrl+Space";
             } else if (action === "ducking") {
                 actionTitle = qsTr("Toggle Audio Ducking");
                 defaultKey = "Ctrl+D";

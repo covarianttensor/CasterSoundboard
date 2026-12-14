@@ -25,7 +25,7 @@ private slots:
         QCOMPARE(project.isDuckingActive(), false);
         QCOMPARE(project.duckingVolumeRatio(), 0.25);
         QCOMPARE(project.hotkeyScope(), static_cast<int>(SoundboardProjectController::TabScoped));
-        QCOMPARE(project.stopAllHotkey(), QString("Space"));
+        QCOMPARE(project.stopAllHotkey(), QString("Ctrl+Space"));
         QCOMPARE(project.duckingHotkey(), QString("Ctrl+D"));
         QCOMPARE(project.openProjectHotkey(), QString("Ctrl+O"));
         QCOMPARE(project.saveProjectHotkey(), QString("Ctrl+S"));
@@ -159,12 +159,12 @@ private slots:
 
     void testLegacyProjectFallback()
     {
-        // JSON without "shortcuts" object should default to Space and Ctrl+D
+        // JSON without "shortcuts" object should default to Ctrl+Space and Ctrl+D
         QJsonObject root;
         root["formatVersion"] = 2;
         SoundboardProjectController project;
         QVERIFY(project.fromJson(root));
-        QCOMPARE(project.stopAllHotkey(), QString("Space"));
+        QCOMPARE(project.stopAllHotkey(), QString("Ctrl+Space"));
         QCOMPARE(project.duckingHotkey(), QString("Ctrl+D"));
     }
 

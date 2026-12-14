@@ -661,7 +661,7 @@ Item {
                             anchors.margins: 16
                             spacing: 10
 
-                            ShortcutRow { key: "Space"; action: qsTr("Panic Button: Stop all playing sounds across all tabs") }
+                            ShortcutRow { key: "Ctrl+Space"; action: qsTr("Panic Button: Stop all playing sounds across all tabs") }
                             ShortcutRow { key: "Ctrl+D"; action: qsTr("Toggle Audio Ducking (attenuates volume for voice-over)") }
                             ShortcutRow { key: "F11"; action: qsTr("Toggle Fullscreen mode") }
                             ShortcutRow { key: "Ctrl+N"; action: qsTr("Create a new soundboard project") }

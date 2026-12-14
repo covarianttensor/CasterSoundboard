@@ -358,7 +358,7 @@ bool SoundboardProjectController::newProject()
     m_hotkeyScope = TabScoped;
     m_sharedHotkeyMode = FirstMatch;
     m_isMaximized = false;
-    m_stopAllHotkey = "Space";
+    m_stopAllHotkey = "Ctrl+Space";
     m_duckingHotkey = "Ctrl+D";
     m_openProjectHotkey = "Ctrl+O";
     m_saveProjectHotkey = "Ctrl+S";
@@ -814,7 +814,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
 
     if (json.contains("shortcuts") && json["shortcuts"].isObject()) {
         QJsonObject shortcuts = json["shortcuts"].toObject();
-        setStopAllHotkey(shortcuts["stopAll"].toString("Space"));
+        setStopAllHotkey(shortcuts["stopAll"].toString("Ctrl+Space"));
         setDuckingHotkey(shortcuts["ducking"].toString("Ctrl+D"));
         setOpenProjectHotkey(shortcuts.value("openProject").toString("Ctrl+O"));
         setSaveProjectHotkey(shortcuts.value("saveProject").toString("Ctrl+S"));
@@ -825,7 +825,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
         setPttDialogHotkey(shortcuts.value("pttDialog").toString("Ctrl+Shift+P"));
         setMuteHotkeysHotkey(shortcuts.value("muteHotkeys").toString("Ctrl+M"));
     } else {
-        setStopAllHotkey("Space");
+        setStopAllHotkey("Ctrl+Space");
         setDuckingHotkey("Ctrl+D");
         setOpenProjectHotkey("Ctrl+O");
         setSaveProjectHotkey("Ctrl+S");

@@ -189,14 +189,19 @@ private slots:
         QSignalSpy stopAllSpy(&manager, &HotkeyManager::stopAllTriggered);
         QSignalSpy duckingSpy(&manager, &HotkeyManager::duckingTriggered);
 
-        // 1. Defaults: Space = Stop All, Ctrl+D = Toggle Ducking
-        QCOMPARE(project.stopAllHotkey(), QString("Space"));
+        // 1. Defaults: Ctrl+Space = Stop All, Ctrl+D = Toggle Ducking
+        QCOMPARE(project.stopAllHotkey(), QString("Ctrl+Space"));
         QCOMPARE(project.duckingHotkey(), QString("Ctrl+D"));
 
         QCOMPARE(project.isDuckingActive(), false);
 
-        // Press Space -> triggers stop all
-        QKeyEvent spaceKey(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+        // Bare Space should NOT trigger Stop All by default (safe while typing)
+        QKeyEvent bareSpaceKey(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+        QVERIFY(!manager.handleKeyEvent(&bareSpaceKey));
+        QCOMPARE(stopAllSpy.count(), 0);
+
+        // Press Ctrl+Space -> triggers stop all
+        QKeyEvent spaceKey(QEvent::KeyPress, Qt::Key_Space, Qt::ControlModifier);
         QVERIFY(manager.handleKeyEvent(&spaceKey));
         QCOMPARE(stopAllSpy.count(), 1);
 
@@ -298,9 +303,9 @@ private slots:
         QSignalSpy stopAllSpy(&manager, &HotkeyManager::stopAllTriggered);
 
         QKeyEvent keyM(QEvent::KeyPress, Qt::Key_M, Qt::NoModifier);
-        QKeyEvent keySpace(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+        QKeyEvent keySpace(QEvent::KeyPress, Qt::Key_Space, Qt::ControlModifier);
 
-        // 1. Normal state: M triggers tile, Space triggers Stop All
+        // 1. Normal state: M triggers tile, Ctrl+Space triggers Stop All
         QVERIFY(!manager.isMuted());
         QVERIFY(!manager.isCapturingKey());
 
@@ -351,6 +356,7 @@ private slots:
         QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Ctrl+Shift+A"), QString("CTRL+SHIFT+a"));
         QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Ctrl+Alt+1"), QString("CTRL+ALT+1"));
         QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Meta+P"), QString("LOGO+p"));
+        QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Ctrl+Space"), QString("CTRL+space"));
         QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("Space"), QString("space"));
         QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("F13"), QString("F13"));
         QCOMPARE(WaylandGlobalShortcuts::keyStringToXdgTrigger("F24"), QString("F24"));
@@ -398,7 +404,7 @@ private slots:
         }
 
         QVERIFY(ids.contains("stop_all"));
-        QCOMPARE(triggers.value("stop_all"), QString("space"));
+        QCOMPARE(triggers.value("stop_all"), QString("CTRL+space"));
         QVERIFY(ids.contains("toggle_ducking"));
         QCOMPARE(triggers.value("toggle_ducking"), QString("CTRL+d"));
         QVERIFY(ids.contains("toggle_mute_hotkeys"));

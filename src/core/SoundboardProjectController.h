@@ -238,7 +238,7 @@ private:
     QString m_managedRoutingSinkName;
     int m_hotkeyScope{TabScoped};
     int m_sharedHotkeyMode{FirstMatch};
-    QString m_stopAllHotkey{"Space"};
+    QString m_stopAllHotkey{"Ctrl+Space"};
     QString m_duckingHotkey{"Ctrl+D"};
     QString m_openProjectHotkey{"Ctrl+O"};
     QString m_saveProjectHotkey{"Ctrl+S"};
