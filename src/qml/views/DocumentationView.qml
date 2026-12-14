@@ -135,7 +135,7 @@ Item {
                         }
 
                         Text {
-                            text: qsTr("Quick visual guide to CLI flags, shortcuts, 3-channel mixer & LUFS audio, Push-to-Talk, Web Remote, OSC, and MCP AI control.")
+                            text: qsTr("Quick visual guide to CLI flags, shortcuts, 3-channel mixer, voice auto-ducking & fades, Push-to-Talk, Web Remote, OSC, and MCP AI control.")
                             color: "#888888"
                             font.pointSize: 10
                         }
@@ -693,7 +693,7 @@ Item {
 
                             ShortcutRow { key: "Ctrl+Space"; action: qsTr("Panic Button: Stop all playing sounds across all tabs") }
                             ShortcutRow { key: "Ctrl+D"; action: qsTr("Toggle Audio Ducking (attenuates volume for voice-over)") }
-                            ShortcutRow { key: "Ctrl+F"; action: qsTr("Filter tiles on the active sound bank by name or hotkey") }
+                            ShortcutRow { key: "Ctrl+F"; action: qsTr("Filter tiles on the active sound bank by name or hotkey (configurable in Preferences)") }
                             ShortcutRow { key: "Ctrl+Tab / Ctrl+Shift+Tab"; action: qsTr("Switch to next / previous sound bank tab") }
                             ShortcutRow { key: "F11"; action: qsTr("Toggle Fullscreen mode") }
                             ShortcutRow { key: "Ctrl+N"; action: qsTr("Create a new soundboard project") }
@@ -1817,6 +1817,144 @@ Item {
                         }
                     }
 
+                    // 2b. Voice Auto-Ducking, Fades & Library Ergonomics Card
+                    Rectangle {
+                        visible: root.searchQuery === "" ||
+                                 "auto duck voice fade in out missing relocate drag tab compact list view".indexOf(root.searchQuery) !== -1
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: tier2AudioCol.implicitHeight + 28
+                        radius: 8
+                        color: "#222528"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: tier2AudioCol
+                            anchors.fill: parent
+                            anchors.margins: 16
+                            spacing: 12
+
+                            Text {
+                                text: qsTr("VOICE AUTO-DUCKING, FADES & LIBRARY ERGONOMICS")
+                                color: "#F59E0B"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: 10
+                                rowSpacing: 10
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: t2C1.implicitHeight + 22
+                                    implicitHeight: t2C1.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: t2C1
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: t2B1.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#451A03"; border.color: "#F59E0B"; border.width: 1
+                                            Text { id: t2B1; anchors.centerIn: parent; text: qsTr("Voice Auto-Duck"); color: "#FCD34D"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Toggle on/off in Preferences → Audio Ducking; auto-dips SFX when mic crosses threshold (-60 to 0 dB) with configurable release hold and live desktop + Web Remote indicators.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: t2C2.implicitHeight + 22
+                                    implicitHeight: t2C2.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: t2C2
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: t2B2.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#2B1B4A"; border.color: "#8E2DE2"; border.width: 1
+                                            Text { id: t2B2; anchors.centerIn: parent; text: qsTr("Fade-In / Fade-Out"); color: "#E9D5FF"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Non-destructive per-tile fade ramps (0–10s) in Tile Settings → Cue & Waveform, with shaded waveform overlays and Fade tile badges.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: t2C3.implicitHeight + 22
+                                    implicitHeight: t2C3.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: t2C3
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: t2B3.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#172554"; border.color: "#3B82F6"; border.width: 1
+                                            Text { id: t2B3; anchors.centerIn: parent; text: qsTr("Drag-to-Tab & List View"); color: "#93C5FD"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Drag a tile's ⋮⋮ grip onto any tab pill to move (hold Ctrl to copy), or click ☰ List next to Filter for a compact list layout.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: t2C4.implicitHeight + 22
+                                    implicitHeight: t2C4.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: t2C4
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: t2B4.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#064E3B"; border.color: "#10B981"; border.width: 1
+                                            Text { id: t2B4; anchors.centerIn: parent; text: qsTr("Missing File Recovery"); color: "#6EE7B7"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Broken paths show a top recovery banner with batch Relocate Folder… and per-tile Locate… while preserving hotkeys, cues, and fades.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 3. Discord & VoIP Configuration Checklist Card
                     Rectangle {
                         Layout.fillWidth: true
@@ -2518,7 +2656,7 @@ Item {
                                             Text { id: webB1; anchors.centerIn: parent; text: qsTr("Touch Grid & Live SSE"); color: "#6EE7B7"; font.bold: true; font.pointSize: 8 }
                                         }
                                         Text {
-                                            text: qsTr("Authentic tile colors, playing halos, Ducking & Stop All, and instant desktop sync.")
+                                            text: qsTr("Authentic tile colors, playing halos, Ducking & Stop All, live AUTO-DUCK & PTT badges, and instant desktop sync.")
                                             color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
                                         }
                                     }
@@ -2604,7 +2742,7 @@ Item {
                             }
 
                             OscRow { method: "GET /"; desc: qsTr("Serves the single-page responsive touch interface") }
-                            OscRow { method: "GET /api/state"; desc: qsTr("Returns JSON snapshot of tabs, tiles, playback states, and mixer levels") }
+                            OscRow { method: "GET /api/state"; desc: qsTr("Returns JSON snapshot of tabs, tiles, playback states, auto-ducking, and mixer levels") }
                             OscRow { method: "GET /events"; desc: qsTr("Server-Sent Events push stream for instant state synchronization") }
                             OscRow { method: "POST /api/toggle/<tab>/<tile>"; desc: qsTr("Toggles playback on a specific sound tile") }
                             OscRow { method: "POST /api/stopAll"; desc: qsTr("Panic-stops all playing sounds across all tabs") }

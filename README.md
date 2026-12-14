@@ -31,12 +31,17 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ## Screenshots
 
 ### Main Soundboard Grid
-> Fluid multi-tab sound banks with real-time waveform progress, dedicated volume sliders, looping badges, customizable hotkey indicators, instant `Ctrl+F` search bar access, and the live 3-channel bottom mixer bar (**MIC**, **SFX**, **MON**) with LED activity meters.
+> Fluid multi-tab sound banks with `⋮⋮` drag-to-tab reorganization (`Ctrl` to copy), real-time waveform progress, `CUE` and `Fade` badges, dedicated volume sliders, looping controls, customizable hotkey indicators, `☰ List` / `Grid` view switch, instant `Ctrl+F` search bar access, `Ducking AUTO` badge, and the live 3-channel bottom mixer bar (**MIC**, **SFX**, **MON**) with LED activity meters.
 
 ![Main Soundboard Grid](docs/img/screenshot_main.png)
 
+### Compact List View & Missing File Recovery
+> Switch any tab to **Compact List View** (`☰ List`) for dense libraries with inline playback, volume, and drag-to-tab support. Broken file paths are automatically flagged with a project-wide recovery banner (`Relocate Folder…` / `Re-check`) and per-tile `Locate…` buttons that preserve hotkeys, cues, and fades.
+
+![Compact List View and Missing File Recovery](docs/img/screenshot_compact_list.png)
+
 ### Instant Search & Filter (`Ctrl+F`) & Slim Mixer Bar
-> Fast live tile filtering across the active sound bank (`Ctrl+F`) paired with the optional **Slim 1-Row** bottom mixer layout for compact vertical screen space.
+> Fast live tile filtering across the active sound bank (configurable in Preferences, `Ctrl+F` by default) paired with the optional **Slim 1-Row** bottom mixer layout for compact vertical screen space.
 
 ![Instant Search Filter and Slim Mixer Bar](docs/img/screenshot_search_filter.png)
 
@@ -45,8 +50,8 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 
 ![Push-to-Talk and Mic Automation Dialog](docs/img/screenshot_ptt_dialog.png)
 
-### Tile Settings & Waveform Cue Trimming
-> Non-destructive intro/outro cue trimming with interactive drag handles, real-time waveform scrubbing, per-tile LUFS loudness analysis, color theming, and playback trigger modes.
+### Tile Settings, Waveform Cue Trimming & Fades
+> Non-destructive intro/outro cue trimming and per-tile fade-in/fade-out ramps (`0–10s`) with interactive drag handles, shaded waveform fade overlays, live scrubbing, per-tile LUFS loudness analysis, color theming, and playback trigger modes.
 
 ![Tile Settings and Cue Waveform Editor](docs/img/screenshot_tile_drawer.png)
 
@@ -56,19 +61,19 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ![Audio Devices and Virtual Microphone Flow](docs/img/screenshot_audio_routing.png)
 
 ### Touch-Friendly Web Remote Surface
-> Responsive local HTTP/SSE control surface for triggering sounds, filtering clips (`Ctrl+F`), adjusting the collapsible **3-channel mixer drawer** (`MIC` / `SFX` / `MON`), panic-stopping, and ducking audio from any phone, tablet, or browser.
+> Responsive local HTTP/SSE control surface for triggering sounds, filtering clips (`Ctrl+F`), adjusting the collapsible **3-channel mixer drawer** (`MIC` / `SFX` / `MON`), monitoring live **Voice Auto-Ducking** (`AUTO-DUCK`) & **PTT** indicators, panic-stopping, and ducking audio from any phone, tablet, or browser.
 
 <p align="center">
   <img src="docs/img/screenshot_web_remote.png" alt="Local Web Remote Control Surface" width="600">
 </p>
 
 ### Interactive Documentation & CLI Guide
-> Comprehensive in-app guide covering CLI automation flags, global keyboard shortcut scopes, OSC endpoints, and MCP AI integration.
+> Comprehensive in-app guide covering CLI automation flags, global keyboard shortcut scopes, 3-channel mixer & LUFS audio, voice auto-ducking & fades, OSC endpoints, Web Remote, and MCP AI integration.
 
 ![Embedded Documentation and CLI Guide](docs/img/screenshot_docs.png)
 
 ### Preferences & Workspace Settings
-> Ducking attenuation controls, EBU R128 LUFS auto-loudness normalization, Audio Activity Meter & Bottom Mixer layout selector (**Compact 2-Row** vs. **Slim 1-Row**), sound tile hotkey scoping, and Shared Hotkey Modes.
+> Manual & voice-activated **Auto-Ducking** controls (threshold in dB with live mic readout, release hold, and on/off toggle), EBU R128 LUFS auto-loudness normalization, Audio Activity Meter & Bottom Mixer layout selector (**Compact 2-Row** vs. **Slim 1-Row**), sound tile hotkey scoping, configurable search shortcut, and Shared Hotkey Modes.
 
 ![Preferences and Settings](docs/img/screenshot_preferences.png)
 
@@ -86,19 +91,20 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 
 ## Key Features
 
-- **Touch-First Grid Interface**: Resizable tile grid with pinch/slider zoom, horizontal & vertical touch scrolling, and seamless file drag-and-drop.
-- **Instant Search & Filter (`Ctrl+F`)**: Filter tiles in real time by name or hotkey within the active sound bank without losing playback state.
+- **Touch-First Grid & Compact List View**: Resizable tile grid with zoom slider, horizontal & vertical touch scrolling, `⋮⋮` drag-to-tab tile moving (`Ctrl` to copy), optional dense **Compact List View** (`☰ List`), and seamless file drag-and-drop.
+- **Missing File Recovery**: Automatically flags broken audio paths with a top recovery banner, batch **Relocate Folder…** scanning, and per-tile **Locate…** buttons while keeping hotkeys, cues, and fades intact.
+- **Instant Search & Filter (`Ctrl+F`)**: Configurable search shortcut (`Ctrl+F` by default) to filter tiles in real time by name, hotkey, or filename within the active sound bank without interrupting playback.
 - **3-Channel Live Mixer & LED Audio Meters**: Independent `0%–150%` volume sliders, quick mute toggles, and responsive peak LED meters for **MIC**, **SFX**, and **MON** channels—both in the Audio Routing view and a persistent bottom mixer bar (**Compact 2-Row** or **Slim 1-Row** layout).
 - **Virtual Microphone (PipeWire / PulseAudio)**: Merges your hardware microphone with soundboard clips into a first-class virtual audio input recognized by Discord, OBS, Zoom, and WebRTC browsers.
 - **LUFS Auto-Loudness Normalization**: EBU R128 loudness measurement via `ffmpeg` and automatic gain normalization so clips play at consistent perceived volume across your project.
-- **Waveform Sweeper & Cue Editing**: Visual audio waveform rendering with dual interactive drag handles for non-destructive intro/outro cue trimming and loop playback.
+- **Waveform Sweeper, Cue Editing & Fades**: Visual audio waveform rendering with dual interactive drag handles for non-destructive intro/outro cue trimming, loop playback, and per-tile **Fade-In / Fade-Out** ramps (`0–10s`) with shaded waveform overlays.
 - **Sound Banks, Flexible Hotkeys & Shared Hotkey Modes**: Support for multiple tabs with customizable hotkey scopes (**Bank Mode** to reuse keys across tabs, or **All Tabs** mode), plus configurable **Shared Hotkey Behavior** (**First Match**, **Cycle Next**, **Play Random**, or **Play All**) when multiple tiles share one key.
 - **Wayland Global Shortcuts (XDG Portal)**: Native `org.freedesktop.portal.GlobalShortcuts` support for KDE Plasma, GNOME 48+, and Hyprland so you can trigger sounds, Panic Stop, and Ducking from any window or fullscreen game—including optional 12 reusable Active-Tab Bank Slots for `F13`–`F24` macro pads and automatic PTT key-conflict detection.
 - **Native System Tray & Close-to-Tray**: Persistent desktop tray icon via D-Bus (`StatusNotifierItem`) for quick show/hide, status visibility, and optional minimize-to-tray on window close.
 - **Push-to-Talk (PTT) & Mic Automation**: Kernel-level `/dev/uinput` virtual keyboard automation that automatically keys up Discord, OBS, or in-game PTT (or toggles mic mute) during sound playback with customizable pre/post delay buffers.
-- **Audio Ducking**: Automatically attenuates soundboard playback volume with assignable shortcuts (`Ctrl+D`) so host commentary cuts through cleanly.
+- **Manual & Voice-Activated Audio Ducking**: Toggle manual ducking (`Ctrl+D`) or enable **Voice-Activated Auto-Ducking** in Preferences with a tunable microphone threshold (`-60` to `0 dB`), live mic dB readout, configurable release hold, smooth gain ramps, and live status indicators across the desktop app and Web Remote.
 - **Panic Button**: Instant stop-all shortcut (`Ctrl+Space`) to silence all active audio channels immediately and release any active PTT transmissions.
-- **Web Remote Control Surface**: Built-in HTTP/SSE server (`port 5052`) with live tile search (`Ctrl+F`), real-time playback halos, and a collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders) accessible from any smartphone or browser on your local network.
+- **Web Remote Control Surface**: Built-in HTTP/SSE server (`port 5052`) with live tile search (`Ctrl+F`), real-time playback halos, live **Voice Auto-Ducking** (`AUTO-DUCK`) & **PTT** indicators, and a collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders) accessible from any smartphone or browser on your local network.
 - **Model Context Protocol (MCP)**: Native JSON-RPC 2.0 MCP server (`port 5055` / stdio) with 9 tools allowing AI assistants (Claude Desktop, Antigravity, Cursor) to inspect soundboard state, trigger clips, control ducking, adjust the 3-channel mixer (`caster_set_mixer`), and configure EBU R128 LUFS auto-normalization (`caster_set_normalization`).
 - **Open Sound Control (OSC)**: Two-way OSC UDP server (`port 8000`) compatible with TouchOSC (includes bundled layouts in [`TouchOSC-Layouts/`](TouchOSC-Layouts/)).
 - **Headless Mode & Tray Autostart**: Run as a zero-GUI background audio server (`--headless`), or launch tucked silently into your system tray (`--start-minimized`).
@@ -376,8 +382,8 @@ Caster Soundboard provides three distinct integration protocols for touch surfac
 
 ### 1. Web Remote (Touch Surface)
 Open `http://<your-computer-ip>:5052` in any web browser on your smartphone, tablet (iPad/Android), or laptop on your local network.
-- **Real-Time Sync**: Server-Sent Events (SSE) provide live status feedback with glowing halos for playing tiles.
-- **Studio Controls**: Dedicated Panic Stop All button, audio ducking toggle, tab switching, live tile search/filter (`Ctrl+F`), and collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders).
+- **Real-Time Sync**: Server-Sent Events (SSE) provide live status feedback with glowing halos for playing tiles plus active `PTT ACTIVE` and `AUTO-DUCK` badges.
+- **Studio Controls**: Dedicated Panic Stop All button, manual/auto ducking status & toggle, tab switching, live tile search/filter (`Ctrl+F`), and collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders).
 - **Security**: Protected with HTTP Basic authentication (default: `caster` / `caster`).
 
 ### 2. TouchOSC & Open Sound Control (OSC)
