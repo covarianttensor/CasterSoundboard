@@ -1858,6 +1858,159 @@ Item {
                     }
                 }
 
+                // Desktop & System Tray
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: trayCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: (typeof systemTrayController !== "undefined" && systemTrayController.isAvailable && systemTrayController.trayEnabled) ? "#2E4F44" : "#33373B"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: trayCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("Desktop & System Tray")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+
+                            Rectangle {
+                                property bool active: typeof systemTrayController !== "undefined" && systemTrayController.isAvailable && systemTrayController.trayEnabled
+                                implicitHeight: 22
+                                implicitWidth: trayStatusTxt.implicitWidth + 16
+                                radius: 11
+                                color: active ? "#113A2A" : "#282C32"
+                                border.color: active ? "#10B981" : "#454B54"
+                                border.width: 1
+
+                                Text {
+                                    id: trayStatusTxt
+                                    anchors.centerIn: parent
+                                    text: parent.active ? qsTr("Tray Active") : qsTr("Unavailable / Off")
+                                    color: parent.active ? "#A7F3D0" : "#9AA0A6"
+                                    font.pointSize: 8.5
+                                    font.bold: true
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("Expose quick controls (Show/Hide Window, Stop All, Ducking, Mute Hotkeys) in your desktop panel via native StatusNotifierItem D-Bus.")
+                            color: "#AAAAAA"
+                            font.pointSize: 9.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        CheckBox {
+                            id: trayEnabledCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: trayEnabledCb
+                                property: "checked"
+                                value: typeof systemTrayController !== "undefined" ? systemTrayController.trayEnabled : true
+                            }
+                            onToggled: {
+                                if (typeof systemTrayController !== "undefined") {
+                                    systemTrayController.trayEnabled = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: trayEnabledCb.leftPadding
+                                y: trayEnabledCb.height / 2 - height / 2
+                                radius: 4
+                                color: trayEnabledCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: trayEnabledCb.checked ? "#A855F7" : (trayEnabledCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: trayEnabledCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: trayEnabledCb.indicator.width + trayEnabledCb.spacing
+                                text: qsTr("Show system tray icon")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        CheckBox {
+                            id: closeToTrayCb
+                            Layout.fillWidth: true
+                            enabled: typeof systemTrayController !== "undefined" && systemTrayController.trayEnabled
+                            opacity: enabled ? 1.0 : 0.45
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: closeToTrayCb
+                                property: "checked"
+                                value: typeof systemTrayController !== "undefined" ? systemTrayController.closeToTray : false
+                            }
+                            onToggled: {
+                                if (typeof systemTrayController !== "undefined") {
+                                    systemTrayController.closeToTray = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: closeToTrayCb.leftPadding
+                                y: closeToTrayCb.height / 2 - height / 2
+                                radius: 4
+                                color: closeToTrayCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: closeToTrayCb.checked ? "#A855F7" : (closeToTrayCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: closeToTrayCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: closeToTrayCb.indicator.width + closeToTrayCb.spacing
+                                text: qsTr("Minimize to system tray when closing window (keeps audio & hotkeys running)")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+                }
+
                 // About card
                 Rectangle {
                     Layout.fillWidth: true

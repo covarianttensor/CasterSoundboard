@@ -23,6 +23,7 @@
 #include "AudioMeterController.h"
 #include "WebRemoteController.h"
 #include "McpServerController.h"
+#include "SystemTrayController.h"
 #include "CasterVersion.h"
 #include <QSocketNotifier>
 #include <iostream>
@@ -357,6 +358,22 @@ int main(int argc, char *argv[])
         return app.exec();
     }
 
+    SystemTrayController systemTrayController;
+    QObject::connect(&systemTrayController, &SystemTrayController::stopAllRequested,
+                     &projectController, &SoundboardProjectController::stopAllSounds);
+    QObject::connect(&systemTrayController, &SystemTrayController::toggleDuckingRequested,
+                     &projectController, &SoundboardProjectController::toggleAudioDucking);
+    QObject::connect(&systemTrayController, &SystemTrayController::toggleMuteHotkeysRequested,
+                     &hotkeyManager, &HotkeyManager::toggleMute);
+    QObject::connect(&projectController, &SoundboardProjectController::isDuckingActiveChanged,
+                     &systemTrayController, [&systemTrayController, &projectController]() {
+                         systemTrayController.setIsDuckingActive(projectController.isDuckingActive());
+                     });
+    QObject::connect(&hotkeyManager, &HotkeyManager::isMutedChanged,
+                     &systemTrayController, [&systemTrayController, &hotkeyManager]() {
+                         systemTrayController.setIsHotkeysMuted(hotkeyManager.isMuted());
+                     });
+
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("projectController", &projectController);
     engine.rootContext()->setContextProperty("hotkeyManager", &hotkeyManager);
@@ -366,6 +383,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("audioMeterController", &audioMeterController);
     engine.rootContext()->setContextProperty("webRemoteController", &webRemoteController);
     engine.rootContext()->setContextProperty("mcpServerController", &mcpServerController);
+    engine.rootContext()->setContextProperty("systemTrayController", &systemTrayController);
     engine.rootContext()->setContextProperty("openDrawerOnStart", parser.isSet(drawerOption) || parser.isSet(hotkeyPromptOption) || parser.isSet(scrollCueOption));
     engine.rootContext()->setContextProperty("drawerTileIndex", parser.value(drawerIndexOption).toInt());
     engine.rootContext()->setContextProperty("initialViewIndex", parser.value(viewOption).toInt());
@@ -393,6 +411,11 @@ int main(int argc, char *argv[])
     // Initialize XDG Desktop Portal GlobalShortcuts once the event loop starts
     // (lets Qt QPA finish its own portal registration first on Qt 6.12+, skips D-Bus in offscreen mode)
     QTimer::singleShot(0, &waylandGlobalShortcuts, &WaylandGlobalShortcuts::initialize);
+
+    const bool skipTrayDbus = headless || parser.isSet(screenshotOption);
+    QTimer::singleShot(0, &systemTrayController, [&systemTrayController, skipTrayDbus]() {
+        systemTrayController.initialize(skipTrayDbus);
+    });
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
                      &app, []() { QCoreApplication::exit(-1); },

@@ -76,6 +76,8 @@ set(CORE_SOURCES
     src/core/HotkeyManager.cpp
     src/core/WaylandGlobalShortcuts.h
     src/core/WaylandGlobalShortcuts.cpp
+    src/core/SystemTrayController.h
+    src/core/SystemTrayController.cpp
     src/core/SystemDiagnostics.h
     src/core/SystemDiagnostics.cpp
     src/core/OscServerController.h
@@ -244,6 +246,7 @@ if(BUILD_TESTING)
     add_caster_test(test_ptt tests/core/test_ptt.cpp)
     add_caster_test(test_mcp_server tests/core/test_mcp_server.cpp)
     add_caster_test(test_audio_meter tests/core/test_audio_meter.cpp)
+    add_caster_test(test_system_tray tests/core/test_system_tray.cpp)
 endif()
 
 # -------------------------------------------------------------

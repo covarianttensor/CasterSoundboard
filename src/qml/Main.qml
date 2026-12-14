@@ -7,6 +7,7 @@ import "./views" as Views
 ApplicationWindow {
     id: window
     visible: true
+    property bool forceQuitting: false
 
     width: (typeof projectController !== "undefined" && projectController.windowWidth > 0) ? projectController.windowWidth : 1180
     height: (typeof projectController !== "undefined" && projectController.windowHeight > 0) ? projectController.windowHeight : 720
@@ -55,6 +56,36 @@ ApplicationWindow {
                 projectController.isMaximized = false;
                 projectController.isFullScreen = false;
             }
+        }
+    }
+
+    onVisibleChanged: {
+        if (typeof systemTrayController !== "undefined") {
+            systemTrayController.isWindowVisible = window.visible;
+        }
+    }
+
+    onClosing: (close) => {
+        if (!window.forceQuitting && typeof systemTrayController !== "undefined" && systemTrayController.shouldMinimizeToTray()) {
+            close.accepted = false;
+            window.hide();
+        }
+    }
+
+    Connections {
+        target: (typeof systemTrayController !== "undefined") ? systemTrayController : null
+        function onActivateRequested() {
+            if (window.visible && window.visibility !== Window.Minimized) {
+                window.hide();
+            } else {
+                window.show();
+                window.raise();
+                window.requestActivate();
+            }
+        }
+        function onQuitRequested() {
+            window.forceQuitting = true;
+            Qt.quit();
         }
     }
 
