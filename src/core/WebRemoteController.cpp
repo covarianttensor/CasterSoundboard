@@ -61,6 +61,12 @@ void WebRemoteController::setProjectController(SoundboardProjectController *proj
                 this, [this]() { connectTileSignals(); broadcastState(); });
         connect(m_projectController, &SoundboardProjectController::isDuckingActiveChanged,
                 this, &WebRemoteController::broadcastState);
+        connect(m_projectController, &SoundboardProjectController::autoDuckEnabledChanged,
+                this, &WebRemoteController::broadcastState);
+        connect(m_projectController, &SoundboardProjectController::isAutoDuckingActiveChanged,
+                this, &WebRemoteController::broadcastState);
+        connect(m_projectController, &SoundboardProjectController::effectiveDuckingChanged,
+                this, &WebRemoteController::broadcastState);
         connect(m_projectController, &SoundboardProjectController::masterVolumeChanged,
                 this, &WebRemoteController::broadcastState);
         connect(m_projectController, &SoundboardProjectController::isSfxMutedChanged,
@@ -718,6 +724,9 @@ QByteArray WebRemoteController::generateStateJson() const
     }
 
     root["isDuckingActive"] = m_projectController->isDuckingActive();
+    root["autoDuckEnabled"] = m_projectController->autoDuckEnabled();
+    root["isAutoDuckingActive"] = m_projectController->isAutoDuckingActive();
+    root["isEffectiveDuckingActive"] = m_projectController->isEffectiveDuckingActive();
     root["duckingVolumeRatio"] = m_projectController->duckingVolumeRatio();
     root["masterVolume"] = m_projectController->masterVolume();
     root["isSfxMuted"] = m_projectController->isSfxMuted();

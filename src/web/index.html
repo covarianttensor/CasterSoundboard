@@ -44,6 +44,7 @@
       border-bottom: 1px solid var(--border-color);
       padding: 12px 18px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       position: sticky;
@@ -54,6 +55,7 @@
 
     .brand {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
     }
@@ -142,6 +144,42 @@
       }
     }
 
+    .autoduck-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 12px;
+      background-color: #431407;
+      color: #FED7AA;
+      border: 1px solid #F97316;
+      box-shadow: 0 0 10px rgba(249, 115, 22, 0.45);
+      animation: autoDuckGlowPulse 1.1s infinite alternate;
+      letter-spacing: 0.3px;
+      transition: all 0.2s ease;
+    }
+
+    .autoduck-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #F97316;
+      box-shadow: 0 0 8px rgba(249, 115, 22, 0.85);
+    }
+
+    @keyframes autoDuckGlowPulse {
+      0% {
+        box-shadow: 0 0 6px rgba(249, 115, 22, 0.35);
+        border-color: #EA580C;
+      }
+      100% {
+        box-shadow: 0 0 14px rgba(249, 115, 22, 0.85);
+        border-color: #FBBF24;
+      }
+    }
+
     .global-actions {
       display: flex;
       align-items: center;
@@ -171,6 +209,18 @@
       background-color: var(--duck-color);
       color: #FFFFFF;
       box-shadow: 0 0 12px rgba(249, 115, 22, 0.4);
+    }
+
+    .btn-duck.auto-ducking {
+      background-color: #B45309;
+      border-color: #F59E0B;
+      color: #FFFFFF;
+      animation: autoDuckGlowPulse 1.1s infinite alternate;
+    }
+
+    .btn-duck.auto-armed {
+      border-color: #92400E;
+      color: #FCD34D;
     }
 
     .btn-stop-all {
@@ -229,6 +279,22 @@
 
     .mixer-row.muted {
       border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .mixer-row.ducked {
+      border-color: rgba(249, 115, 22, 0.65);
+    }
+
+    .mixer-duck-tag {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: #431407;
+      color: #FED7AA;
+      border: 1px solid #F97316;
+      white-space: nowrap;
     }
 
     .mixer-pill {
@@ -643,6 +709,10 @@
         <span class="ptt-dot"></span>
         <span id="pttText">PTT ACTIVE</span>
       </div>
+      <div id="autoDuckBadge" class="autoduck-badge" style="display: none;" title="Voice-activated auto-ducking is attenuating soundboard audio">
+        <span class="autoduck-dot"></span>
+        <span id="autoDuckText">AUTO-DUCK</span>
+      </div>
     </div>
 
     <div class="global-actions">
@@ -668,6 +738,7 @@
     </div>
     <div id="mixerRowSfx" class="mixer-row">
       <span class="mixer-pill sfx" title="Soundboard Effects Output">SFX</span>
+      <span id="sfxDuckTag" class="mixer-duck-tag" style="display: none;">DUCKED</span>
       <button id="muteSfxBtn" class="mixer-mute-btn" data-channel="sfx" title="Mute/Unmute Soundboard SFX">🔊</button>
       <input id="sliderSfx" class="mixer-slider sfx" data-channel="sfx" type="range" min="0" max="100" value="100">
       <span id="pctSfx" class="mixer-pct">100%</span>
@@ -723,6 +794,9 @@
     const statusText = document.getElementById('statusText');
     const pttBadge = document.getElementById('pttBadge');
     const pttText = document.getElementById('pttText');
+    const autoDuckBadge = document.getElementById('autoDuckBadge');
+    const autoDuckText = document.getElementById('autoDuckText');
+    const sfxDuckTag = document.getElementById('sfxDuckTag');
     const tabBar = document.getElementById('tabBar');
     const tileGrid = document.getElementById('tileGrid');
     const duckBtn = document.getElementById('duckBtn');
@@ -967,11 +1041,39 @@
     function render() {
       if (!appState || !appState.tabs) return;
 
-      // 1. Ducking State
-      const isDucking = !!appState.isDuckingActive;
-      if (duckBtn.classList.contains('active') !== isDucking) {
-        duckBtn.classList.toggle('active', isDucking);
-        duckBtn.textContent = isDucking ? '🦆 Ducked' : '🦆 Ducking';
+      // 1. Ducking State (manual toggle + voice-activated auto-ducking)
+      const isManualDuck = !!appState.isDuckingActive;
+      const isAutoDuckEnabled = !!appState.autoDuckEnabled;
+      const isAutoDucking = !!appState.isAutoDuckingActive;
+
+      duckBtn.classList.toggle('active', isManualDuck);
+      duckBtn.classList.toggle('auto-ducking', !isManualDuck && isAutoDucking);
+      duckBtn.classList.toggle('auto-armed', !isManualDuck && !isAutoDucking && isAutoDuckEnabled);
+
+      if (isManualDuck) {
+        duckBtn.textContent = '🦆 Ducked';
+        duckBtn.title = 'Manual Audio Ducking active (Click or press D to disable)';
+      } else if (isAutoDucking) {
+        duckBtn.textContent = '🎙️ Auto-Ducked';
+        duckBtn.title = 'Voice-Activated Auto-Ducking triggered (Click or press D for manual override)';
+      } else if (isAutoDuckEnabled) {
+        duckBtn.textContent = '🦆 Duck · Auto';
+        duckBtn.title = 'Voice-Activated Auto-Ducking armed (Click or press D to duck manually)';
+      } else {
+        duckBtn.textContent = '🦆 Ducking';
+        duckBtn.title = 'Toggle Audio Ducking (D)';
+      }
+
+      if (autoDuckBadge) {
+        if (isAutoDucking) {
+          autoDuckBadge.style.display = 'inline-flex';
+          const ratioPct = Math.round((appState.duckingVolumeRatio !== undefined ? appState.duckingVolumeRatio : 0.25) * 100);
+          if (autoDuckText) {
+            autoDuckText.textContent = `AUTO-DUCK (${ratioPct}%)`;
+          }
+        } else {
+          autoDuckBadge.style.display = 'none';
+        }
       }
 
       // 1b. PTT Active State
@@ -1140,6 +1242,16 @@
       updateMixerChannelUI('mixerRowMic', 'muteMicBtn', 'sliderMic', 'pctMic', m.mic, false);
       updateMixerChannelUI('mixerRowSfx', 'muteSfxBtn', 'sliderSfx', 'pctSfx', m.sfx, false);
       updateMixerChannelUI('mixerRowMonitor', 'muteMonBtn', 'sliderMon', 'pctMon', m.monitor, false);
+
+      const isEffectiveDuck = !!(appState.isEffectiveDuckingActive || appState.isDuckingActive || appState.isAutoDuckingActive);
+      const mixerRowSfx = document.getElementById('mixerRowSfx');
+      if (mixerRowSfx) {
+        mixerRowSfx.classList.toggle('ducked', isEffectiveDuck);
+      }
+      if (sfxDuckTag) {
+        sfxDuckTag.style.display = isEffectiveDuck ? 'inline-block' : 'none';
+        sfxDuckTag.textContent = (appState.isAutoDuckingActive && !appState.isDuckingActive) ? 'AUTO-DUCK' : 'DUCKED';
+      }
     }
 
     // Helper to update a single tile button element efficiently

@@ -358,6 +358,54 @@ private slots:
 
         web.stopServer();
     }
+
+    void testAutoDuckingStateReflectedInWebRemote()
+    {
+        SoundboardProjectController project;
+        WebRemoteController web;
+        web.setProjectController(&project);
+        QVERIFY(web.startServer());
+
+        QMap<QString, QString> authHeaders;
+        authHeaders["Authorization"] = "Basic " + QByteArray("testuser:testpass").toBase64();
+
+        auto fetchJson = [&]() -> QJsonObject {
+            QByteArray resp = sendHttpRequest(15052, "GET", "/api/state", authHeaders);
+            if (!resp.startsWith("HTTP/1.1 200 OK")) return QJsonObject();
+            int jsonIdx = resp.indexOf("\r\n\r\n") + 4;
+            QJsonDocument doc = QJsonDocument::fromJson(resp.mid(jsonIdx));
+            return doc.object();
+        };
+
+        // 1. Initial state
+        QJsonObject obj1 = fetchJson();
+        QVERIFY(!obj1.isEmpty());
+        QCOMPARE(obj1.value("autoDuckEnabled").toBool(true), false);
+        QCOMPARE(obj1.value("isAutoDuckingActive").toBool(true), false);
+        QCOMPARE(obj1.value("isEffectiveDuckingActive").toBool(true), false);
+
+        // 2. Enable voice auto-ducking (armed, not yet triggered)
+        project.setAutoDuckEnabled(true);
+        QJsonObject obj2 = fetchJson();
+        QCOMPARE(obj2.value("autoDuckEnabled").toBool(false), true);
+        QCOMPARE(obj2.value("isAutoDuckingActive").toBool(true), false);
+        QCOMPARE(obj2.value("isEffectiveDuckingActive").toBool(true), false);
+
+        // 3. Trigger voice auto-ducking with mic level above threshold
+        project.processVoiceLevelDb(-10.0, 33);
+        QJsonObject obj3 = fetchJson();
+        QCOMPARE(obj3.value("isAutoDuckingActive").toBool(false), true);
+        QCOMPARE(obj3.value("isEffectiveDuckingActive").toBool(false), true);
+        QCOMPARE(obj3.value("isDuckingActive").toBool(true), false);
+
+        // 4. Drop voice level below threshold past hold timeout to release
+        project.processVoiceLevelDb(-80.0, 1000);
+        QJsonObject obj4 = fetchJson();
+        QCOMPARE(obj4.value("isAutoDuckingActive").toBool(true), false);
+        QCOMPARE(obj4.value("isEffectiveDuckingActive").toBool(true), false);
+
+        web.stopServer();
+    }
 };
 
 QTEST_MAIN(TestWebRemote)
