@@ -8,22 +8,12 @@ ApplicationWindow {
     id: window
     visible: true
     property bool forceQuitting: false
+    property bool applyingProjectGeometry: false
 
-    width: (typeof projectController !== "undefined" && projectController.windowWidth > 0) ? projectController.windowWidth : 1180
-    height: (typeof projectController !== "undefined" && projectController.windowHeight > 0) ? projectController.windowHeight : 720
+    width: 1180
+    height: 720
     minimumWidth: 640
     minimumHeight: 480
-
-    visibility: {
-        if ((typeof fullscreenOnStart !== "undefined" && fullscreenOnStart) ||
-            (typeof projectController !== "undefined" && projectController.isFullScreen)) {
-            return Window.FullScreen;
-        }
-        if (typeof projectController !== "undefined" && projectController.isMaximized) {
-            return Window.Maximized;
-        }
-        return Window.Windowed;
-    }
 
     title: {
         var base = (typeof projectController !== "undefined" && projectController.filePath.length > 0)
@@ -34,18 +24,33 @@ ApplicationWindow {
 
     color: "#181A1B"
 
+    Timer {
+        id: geometrySaveTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (typeof projectController === "undefined") return;
+            if (window.applyingProjectGeometry || window.visibility !== Window.Windowed) return;
+            projectController.windowWidth = window.width;
+            projectController.windowHeight = window.height;
+        }
+    }
+
     onWidthChanged: {
-        if (typeof projectController !== "undefined" && window.visibility === Window.Windowed) {
-            projectController.windowWidth = width;
+        if (!window.applyingProjectGeometry && window.visibility === Window.Windowed) {
+            geometrySaveTimer.restart();
         }
     }
     onHeightChanged: {
-        if (typeof projectController !== "undefined" && window.visibility === Window.Windowed) {
-            projectController.windowHeight = height;
+        if (!window.applyingProjectGeometry && window.visibility === Window.Windowed) {
+            geometrySaveTimer.restart();
         }
     }
     onVisibilityChanged: {
-        if (typeof projectController !== "undefined") {
+        if (window.visibility !== Window.Windowed) {
+            geometrySaveTimer.stop();
+        }
+        if (typeof projectController !== "undefined" && !window.applyingProjectGeometry) {
             if (window.visibility === Window.Maximized) {
                 projectController.isMaximized = true;
                 projectController.isFullScreen = false;
@@ -826,41 +831,9 @@ ApplicationWindow {
         }
     }
 
-    Connections {
-        target: (typeof projectController !== "undefined") ? projectController : null
-        function onProjectLoaded() {
-            if (!projectController) return;
-            if (typeof fullscreenOnStart !== "undefined" && fullscreenOnStart) {
-                window.showFullScreen();
-                projectController.isFullScreen = true;
-                return;
-            }
-            if (projectController.isFullScreen) {
-                window.showFullScreen();
-            } else if (projectController.isMaximized) {
-                window.showMaximized();
-            } else {
-                window.showNormal();
-                if (projectController.windowWidth >= window.minimumWidth) {
-                    window.width = projectController.windowWidth;
-                }
-                if (projectController.windowHeight >= window.minimumHeight) {
-                    window.height = projectController.windowHeight;
-                }
-            }
-        }
-        function onWindowGeometryChanged() {
-            if (!projectController || window.visibility !== Window.Windowed) return;
-            if (Math.abs(window.width - projectController.windowWidth) > 2) {
-                window.width = projectController.windowWidth;
-            }
-            if (Math.abs(window.height - projectController.windowHeight) > 2) {
-                window.height = projectController.windowHeight;
-            }
-        }
-    }
-
-    Component.onCompleted: {
+    function applyProjectGeometry() {
+        geometrySaveTimer.stop();
+        window.applyingProjectGeometry = true;
         var startFullscreen = (typeof fullscreenOnStart !== "undefined" && fullscreenOnStart) ||
                               (typeof projectController !== "undefined" && projectController.isFullScreen);
         if (startFullscreen) {
@@ -871,6 +844,9 @@ ApplicationWindow {
         } else if (typeof projectController !== "undefined" && projectController.isMaximized) {
             window.showMaximized();
         } else if (typeof projectController !== "undefined") {
+            if (window.visibility !== Window.Windowed) {
+                window.showNormal();
+            }
             if (projectController.windowWidth >= window.minimumWidth) {
                 window.width = projectController.windowWidth;
             }
@@ -878,6 +854,19 @@ ApplicationWindow {
                 window.height = projectController.windowHeight;
             }
         }
+        window.applyingProjectGeometry = false;
+    }
+
+    Connections {
+        target: (typeof projectController !== "undefined") ? projectController : null
+        function onProjectLoaded() {
+            if (!projectController) return;
+            window.applyProjectGeometry();
+        }
+    }
+
+    Component.onCompleted: {
+        window.applyProjectGeometry();
         if (typeof initialViewIndex !== "undefined" && initialViewIndex > 0) {
             sidebar.currentIndex = initialViewIndex;
         }
