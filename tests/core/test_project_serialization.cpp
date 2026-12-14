@@ -322,6 +322,15 @@ private slots:
         QCOMPARE(clonedIdx, 1);
         QCOMPARE(project.isDirty(), true);
         QCOMPARE(project.tabModel()->count(), 2);
+
+        // SharedHotkeyMode round-trip persistence
+        QCOMPARE(project.sharedHotkeyMode(), static_cast<int>(SoundboardProjectController::FirstMatch));
+        project.setSharedHotkeyMode(SoundboardProjectController::CycleNext);
+        QCOMPARE(project.isDirty(), true);
+        QVERIFY(project.saveProject(projectPath));
+        SoundboardProjectController reloadedShared;
+        QVERIFY(reloadedShared.loadProject(projectPath));
+        QCOMPARE(reloadedShared.sharedHotkeyMode(), static_cast<int>(SoundboardProjectController::CycleNext));
     }
 
     void testSystemDiagnosticsParsingAndSanitization()

@@ -1,5 +1,6 @@
 #include <QTest>
 #include <QSignalSpy>
+#include <QSet>
 #include "HotkeyManager.h"
 #include "WaylandGlobalShortcuts.h"
 #include "SoundTileController.h"
@@ -558,6 +559,75 @@ private slots:
         // Once transmission ends, "V" triggers normally again
         QVERIFY(manager.handlePortalShortcut(WaylandGlobalShortcuts::tileShortcutId(tile->id()), "V"));
         QCOMPARE(tileSpy.count(), 1);
+    }
+
+    void testSharedHotkeyModes()
+    {
+        SoundboardProjectController project;
+        project.newProject();
+        SoundboardGridModel *grid = project.tabModel()->gridModelAt(0);
+        QVERIFY(grid != nullptr);
+
+        SoundTileController *t1 = grid->appendTile();
+        SoundTileController *t2 = grid->appendTile();
+        SoundTileController *t3 = grid->appendTile();
+        t1->setDisplayName("One");
+        t2->setDisplayName("Two");
+        t3->setDisplayName("Three");
+        t1->setHotkey("K");
+        t2->setHotkey("K");
+        t3->setHotkey("K");
+
+        HotkeyManager manager;
+        manager.monitorProject(&project);
+        QSignalSpy tileSpy(&manager, &HotkeyManager::hotkeyTriggered);
+        QKeyEvent keyK(QEvent::KeyPress, Qt::Key_K, Qt::NoModifier);
+
+        // 1. FirstMatch (Default)
+        QCOMPARE(project.sharedHotkeyMode(), static_cast<int>(SoundboardProjectController::FirstMatch));
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QCOMPARE(tileSpy.count(), 2);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(0).at(0)), t1);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(1).at(0)), t1);
+        tileSpy.clear();
+
+        // 2. CycleNext (Round-Robin: t1 -> t2 -> t3 -> t1)
+        project.setSharedHotkeyMode(SoundboardProjectController::CycleNext);
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QCOMPARE(tileSpy.count(), 4);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(0).at(0)), t1);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(1).at(0)), t2);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(2).at(0)), t3);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(3).at(0)), t1);
+        tileSpy.clear();
+
+        // 3. PlayRandom (valid candidate on every trigger, never repeats immediately with >1 tile)
+        project.setSharedHotkeyMode(SoundboardProjectController::PlayRandom);
+        SoundTileController *prevTile = nullptr;
+        QSet<SoundTileController*> seen;
+        for (int i = 0; i < 12; ++i) {
+            QVERIFY(manager.handleKeyEvent(&keyK));
+            SoundTileController *cur = qvariant_cast<SoundTileController*>(tileSpy.last().at(0));
+            QVERIFY(cur == t1 || cur == t2 || cur == t3);
+            QVERIFY(cur != prevTile);
+            prevTile = cur;
+            seen.insert(cur);
+        }
+        QCOMPARE(tileSpy.count(), 12);
+        QVERIFY(seen.size() >= 2);
+        tileSpy.clear();
+
+        // 4. PlayAll (triggers all 3 matching tiles simultaneously)
+        project.setSharedHotkeyMode(SoundboardProjectController::PlayAll);
+        QVERIFY(manager.handleKeyEvent(&keyK));
+        QCOMPARE(tileSpy.count(), 3);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(0).at(0)), t1);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(1).at(0)), t2);
+        QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(2).at(0)), t3);
     }
 };
 

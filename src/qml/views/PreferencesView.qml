@@ -253,16 +253,18 @@ Item {
                     }
                 }
 
-                // Hotkey Scope Setting (Mode B Tab-Scoped vs Mode A Global)
+                // Hotkey Scope & Shared Hotkey Behavior
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 165
+                    implicitHeight: hotkeyScopeCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
                     color: "#222528"
                     radius: 8
                     border.color: "#33373B"
                     border.width: 1
 
                     ColumnLayout {
+                        id: hotkeyScopeCol
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 10
@@ -407,6 +409,137 @@ Item {
                                             font.pointSize: 8.5
                                         }
                                     }
+                            }
+                        }
+                    }
+
+                    // Divider before Shared Hotkey Behavior section
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+                        height: 1
+                        color: "#33373B"
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Text {
+                            text: qsTr("Shared Hotkey Behavior")
+                            color: "#FFFFFF"
+                            font.bold: true
+                            font.pointSize: 10.5
+                        }
+
+                        Text {
+                            text: qsTr("Choose what happens when multiple tiles share the exact same in-app hotkey:")
+                            color: "#AAAAAA"
+                            font.pointSize: 9
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: 12
+                        rowSpacing: 12
+
+                        Repeater {
+                            model: [
+                                {
+                                    mode: 0,
+                                    title: qsTr("First Match — Default"),
+                                    desc: qsTr("Triggers only the first matching tile in grid order.")
+                                },
+                                {
+                                    mode: 1,
+                                    title: qsTr("Cycle Next (Round-Robin)"),
+                                    desc: qsTr("Steps sequentially through each tile sharing that hotkey.")
+                                },
+                                {
+                                    mode: 2,
+                                    title: qsTr("Play Random"),
+                                    desc: qsTr("Picks a random matching tile (avoids back-to-back repeats).")
+                                },
+                                {
+                                    mode: 3,
+                                    title: qsTr("Play All (Layered)"),
+                                    desc: qsTr("Simultaneously triggers every tile sharing that hotkey.")
+                                }
+                            ]
+
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property bool isSelected: typeof projectController !== "undefined" && projectController.sharedHotkeyMode === modelData.mode
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 62
+                                radius: 6
+                                color: isSelected ? "#2F2344" : "#1A1C1F"
+                                border.color: isSelected ? "#8E2DE2" : (sharedOptHover.hovered ? "#4D535D" : "#33373B")
+                                border.width: isSelected ? 2 : 1
+
+                                HoverHandler {
+                                    id: sharedOptHover
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+
+                                TapHandler {
+                                    onTapped: {
+                                        if (typeof projectController !== "undefined") {
+                                            projectController.sharedHotkeyMode = modelData.mode;
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 10
+
+                                    Rectangle {
+                                        width: 18
+                                        height: 18
+                                        radius: 9
+                                        color: "transparent"
+                                        border.color: isSelected ? "#8E2DE2" : "#555A62"
+                                        border.width: 2
+
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 10
+                                            height: 10
+                                            radius: 5
+                                            color: "#8E2DE2"
+                                            visible: isSelected
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+
+                                        Text {
+                                            text: modelData.title
+                                            color: isSelected ? "#FFFFFF" : "#CCCCCC"
+                                            font.bold: true
+                                            font.pointSize: 9.5
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+
+                                        Text {
+                                            text: modelData.desc
+                                            color: "#888888"
+                                            font.pointSize: 8.5
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

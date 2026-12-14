@@ -205,6 +205,16 @@ void SoundboardProjectController::setHotkeyScope(int scope)
     emit hotkeyScopeChanged();
 }
 
+void SoundboardProjectController::setSharedHotkeyMode(int mode)
+{
+    mode = qBound(0, mode, 3);
+    if (m_sharedHotkeyMode == mode)
+        return;
+    m_sharedHotkeyMode = mode;
+    setDirty(true);
+    emit sharedHotkeyModeChanged();
+}
+
 void SoundboardProjectController::setStopAllHotkey(const QString &hotkey)
 {
     if (m_stopAllHotkey == hotkey)
@@ -314,6 +324,7 @@ bool SoundboardProjectController::newProject()
     m_isDirty = false;
     m_isDuckingActive = false;
     m_hotkeyScope = TabScoped;
+    m_sharedHotkeyMode = FirstMatch;
     m_isMaximized = false;
     m_stopAllHotkey = "Space";
     m_duckingHotkey = "Ctrl+D";
@@ -330,6 +341,7 @@ bool SoundboardProjectController::newProject()
     emit isDirtyChanged();
     emit isDuckingActiveChanged();
     emit hotkeyScopeChanged();
+    emit sharedHotkeyModeChanged();
     emit isMaximizedChanged();
     emit stopAllHotkeyChanged();
     emit duckingHotkeyChanged();
@@ -618,6 +630,7 @@ QJsonObject SoundboardProjectController::toJson() const
 
     // Hotkey settings
     root["hotkeyScope"] = m_hotkeyScope;
+    root["sharedHotkeyMode"] = m_sharedHotkeyMode;
 
     // Global and top bar action shortcuts
     QJsonObject shortcutsObj;
@@ -671,6 +684,12 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
         setHotkeyScope(json["hotkeyScope"].toInt(TabScoped));
     } else {
         setHotkeyScope(TabScoped);
+    }
+
+    if (json.contains("sharedHotkeyMode")) {
+        setSharedHotkeyMode(json["sharedHotkeyMode"].toInt(FirstMatch));
+    } else {
+        setSharedHotkeyMode(FirstMatch);
     }
 
     if (json.contains("shortcuts") && json["shortcuts"].isObject()) {

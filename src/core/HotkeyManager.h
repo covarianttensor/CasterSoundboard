@@ -16,6 +16,7 @@ class HotkeyManager : public QObject
 
     Q_PROPERTY(bool isMuted READ isMuted WRITE setIsMuted NOTIFY isMutedChanged)
     Q_PROPERTY(bool isCapturingKey READ isCapturingKey WRITE setIsCapturingKey NOTIFY isCapturingKeyChanged)
+    Q_PROPERTY(int sharedHotkeyMode READ sharedHotkeyMode WRITE setSharedHotkeyMode NOTIFY sharedHotkeyModeChanged)
 
 public:
     explicit HotkeyManager(QObject *parent = nullptr);
@@ -26,6 +27,9 @@ public:
 
     bool isCapturingKey() const;
     Q_INVOKABLE void setIsCapturingKey(bool capturing);
+
+    int sharedHotkeyMode() const;
+    void setSharedHotkeyMode(int mode);
 
     Q_INVOKABLE void registerTile(SoundTileController *tile);
     Q_INVOKABLE void unregisterTile(SoundTileController *tile);
@@ -49,6 +53,7 @@ public slots:
 signals:
     void isMutedChanged();
     void isCapturingKeyChanged(bool capturing);
+    void sharedHotkeyModeChanged();
     void hotkeyTriggered(SoundTileController *tile);
     void tabHotkeyTriggered(int tabIndex);
     void stopAllTriggered();
@@ -66,9 +71,12 @@ private:
 
     bool m_isMuted{false};
     bool m_isCapturingKey{false};
+    int m_sharedHotkeyMode{SoundboardProjectController::FirstMatch};
     SoundboardProjectController *m_monitoredProject{nullptr};
     QList<SoundTileController*> m_registeredTiles;
-    QMap<QKeySequence, SoundTileController*> m_keyMap;
+    QMap<QKeySequence, QList<SoundTileController*>> m_keyMap;
+    QMap<QKeySequence, int> m_cycleCursor;
+    QMap<QKeySequence, int> m_lastRandomIndex;
     QMap<QKeySequence, int> m_customTabKeyMap;
     QMap<QKeySequence, int> m_defaultTabKeyMap;
     QKeySequence m_stopAllSeq;

@@ -6,6 +6,7 @@
 #include "SoundboardGridModel.h"
 #include "PttController.h"
 #include <QInputDevice>
+#include <QRandomGenerator>
 
 HotkeyManager::HotkeyManager(QObject *parent)
     : QObject(parent)
@@ -52,6 +53,30 @@ void HotkeyManager::setIsCapturingKey(bool capturing)
     }
 }
 
+int HotkeyManager::sharedHotkeyMode() const
+{
+    if (m_monitoredProject) {
+        return m_monitoredProject->sharedHotkeyMode();
+    }
+    return m_sharedHotkeyMode;
+}
+
+void HotkeyManager::setSharedHotkeyMode(int mode)
+{
+    mode = qBound(0, mode, 3);
+    if (m_monitoredProject) {
+        m_monitoredProject->setSharedHotkeyMode(mode);
+        return;
+    }
+    if (m_sharedHotkeyMode == mode) {
+        return;
+    }
+    m_sharedHotkeyMode = mode;
+    m_cycleCursor.clear();
+    m_lastRandomIndex.clear();
+    emit sharedHotkeyModeChanged();
+}
+
 void HotkeyManager::registerTile(SoundTileController *tile)
 {
     if (!tile || m_registeredTiles.contains(tile))
@@ -86,6 +111,8 @@ void HotkeyManager::clear()
     }
     m_registeredTiles.clear();
     m_keyMap.clear();
+    m_cycleCursor.clear();
+    m_lastRandomIndex.clear();
     m_customTabKeyMap.clear();
     m_defaultTabKeyMap.clear();
     m_stopAllSeq = QKeySequence();
@@ -154,6 +181,11 @@ void HotkeyManager::monitorProject(SoundboardProjectController *project)
 
     connect(m_monitoredProject, &SoundboardProjectController::projectLoaded, this, &HotkeyManager::rescanProject);
     connect(m_monitoredProject, &SoundboardProjectController::hotkeyScopeChanged, this, &HotkeyManager::rescanProject);
+    connect(m_monitoredProject, &SoundboardProjectController::sharedHotkeyModeChanged, this, [this]() {
+        m_cycleCursor.clear();
+        m_lastRandomIndex.clear();
+        emit sharedHotkeyModeChanged();
+    });
     connect(m_monitoredProject, &SoundboardProjectController::stopAllHotkeyChanged, this, &HotkeyManager::rebuildMap);
     connect(m_monitoredProject, &SoundboardProjectController::duckingHotkeyChanged, this, &HotkeyManager::rebuildMap);
 
@@ -194,7 +226,15 @@ void HotkeyManager::rebuildMap()
     m_keyMap.clear();
     for (SoundTileController *tile : m_registeredTiles) {
         if (tile && !tile->keySequence().isEmpty()) {
-            m_keyMap.insert(tile->keySequence(), tile);
+            m_keyMap[tile->keySequence()].append(tile);
+        }
+    }
+
+    const QList<QKeySequence> trackedCycleKeys = m_cycleCursor.keys();
+    for (const QKeySequence &k : trackedCycleKeys) {
+        if (!m_keyMap.contains(k)) {
+            m_cycleCursor.remove(k);
+            m_lastRandomIndex.remove(k);
         }
     }
 
@@ -309,14 +349,51 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
 
     // 3. Sound tile hotkey
     if (m_keyMap.contains(seq)) {
-        SoundTileController *tile = m_keyMap.value(seq);
-        if (tile) {
-            if (wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + tile->id())) {
+        const QList<SoundTileController*> &rawList = m_keyMap.value(seq);
+        QList<SoundTileController*> candidates;
+        candidates.reserve(rawList.size());
+        for (SoundTileController *t : rawList) {
+            if (t) {
+                candidates.append(t);
+            }
+        }
+        if (!candidates.isEmpty()) {
+            const int mode = sharedHotkeyMode();
+            if (mode == SoundboardProjectController::PlayAll) {
+                for (SoundTileController *tile : candidates) {
+                    if (wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + tile->id())) {
+                        continue;
+                    }
+                    tile->trigger();
+                    emit hotkeyTriggered(tile);
+                }
                 event->accept();
                 return true;
             }
-            tile->trigger();
-            emit hotkeyTriggered(tile);
+
+            SoundTileController *chosen = candidates.first();
+            if (candidates.size() > 1) {
+                if (mode == SoundboardProjectController::CycleNext) {
+                    int cursor = m_cycleCursor.value(seq, 0) % candidates.size();
+                    chosen = candidates.at(cursor);
+                    m_cycleCursor.insert(seq, (cursor + 1) % candidates.size());
+                } else if (mode == SoundboardProjectController::PlayRandom) {
+                    int prev = m_lastRandomIndex.value(seq, -1);
+                    int pick = QRandomGenerator::global()->bounded(candidates.size());
+                    if (pick == prev) {
+                        pick = (pick + 1 + QRandomGenerator::global()->bounded(candidates.size() - 1)) % candidates.size();
+                    }
+                    m_lastRandomIndex.insert(seq, pick);
+                    chosen = candidates.at(pick);
+                }
+            }
+
+            if (wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + chosen->id())) {
+                event->accept();
+                return true;
+            }
+            chosen->trigger();
+            emit hotkeyTriggered(chosen);
             event->accept();
             return true;
         }

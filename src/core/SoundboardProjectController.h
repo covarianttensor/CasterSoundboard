@@ -31,6 +31,7 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(QString managedRoutingSinkName READ managedRoutingSinkName NOTIFY managedRoutingSinkNameChanged)
     Q_PROPERTY(QStringList availableAudioOutputs READ availableAudioOutputs NOTIFY availableAudioOutputsChanged)
     Q_PROPERTY(int hotkeyScope READ hotkeyScope WRITE setHotkeyScope NOTIFY hotkeyScopeChanged)
+    Q_PROPERTY(int sharedHotkeyMode READ sharedHotkeyMode WRITE setSharedHotkeyMode NOTIFY sharedHotkeyModeChanged)
     Q_PROPERTY(QString stopAllHotkey READ stopAllHotkey WRITE setStopAllHotkey NOTIFY stopAllHotkeyChanged)
     Q_PROPERTY(QString duckingHotkey READ duckingHotkey WRITE setDuckingHotkey NOTIFY duckingHotkeyChanged)
     Q_PROPERTY(QString openProjectHotkey READ openProjectHotkey WRITE setOpenProjectHotkey NOTIFY openProjectHotkeyChanged)
@@ -51,6 +52,14 @@ public:
         Global = 1     // Mode A: Global across all tabs
     };
     Q_ENUM(HotkeyScope)
+
+    enum SharedHotkeyMode {
+        FirstMatch = 0, // Default: trigger first matching tile
+        CycleNext = 1,  // Round-robin through tiles sharing the hotkey
+        PlayRandom = 2, // Trigger a random tile sharing the hotkey
+        PlayAll = 3     // Layer all tiles sharing the hotkey simultaneously
+    };
+    Q_ENUM(SharedHotkeyMode)
 
     explicit SoundboardProjectController(QObject *parent = nullptr);
     ~SoundboardProjectController() override;
@@ -96,6 +105,9 @@ public:
 
     int hotkeyScope() const { return m_hotkeyScope; }
     void setHotkeyScope(int scope);
+
+    int sharedHotkeyMode() const { return m_sharedHotkeyMode; }
+    void setSharedHotkeyMode(int mode);
 
     QString stopAllHotkey() const { return m_stopAllHotkey; }
     void setStopAllHotkey(const QString &hotkey);
@@ -162,6 +174,7 @@ signals:
     void managedRoutingSinkNameChanged();
     void availableAudioOutputsChanged();
     void hotkeyScopeChanged();
+    void sharedHotkeyModeChanged();
     void stopAllHotkeyChanged();
     void duckingHotkeyChanged();
     void openProjectHotkeyChanged();
@@ -201,6 +214,7 @@ private:
     QString m_outputDeviceName;
     QString m_managedRoutingSinkName;
     int m_hotkeyScope{TabScoped};
+    int m_sharedHotkeyMode{FirstMatch};
     QString m_stopAllHotkey{"Space"};
     QString m_duckingHotkey{"Ctrl+D"};
     QString m_openProjectHotkey{"Ctrl+O"};
