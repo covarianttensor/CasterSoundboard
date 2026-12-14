@@ -70,6 +70,17 @@ ApplicationWindow {
     }
 
     Shortcut {
+        sequence: "Ctrl+F"
+        context: Qt.ApplicationShortcut
+        onActivated: {
+            if (sidebar.currentIndex !== 0) {
+                sidebar.currentIndex = 0;
+            }
+            soundboardsView.openSearch();
+        }
+    }
+
+    Shortcut {
         sequence: "Ctrl+Shift+Tab"
         context: Qt.ApplicationShortcut
         onActivated: {
@@ -850,6 +861,10 @@ ApplicationWindow {
             pttDialog.open();
         } else if (typeof openImportDirPromptOnStart !== "undefined" && openImportDirPromptOnStart) {
             importDirectoryDialog.openDialog(typeof importDirInitialPath !== "undefined" ? importDirInitialPath : "");
+        }
+        if (typeof initialSearchQuery !== "undefined" && initialSearchQuery.length > 0) {
+            sidebar.currentIndex = 0;
+            soundboardsView.setSearchQuery(initialSearchQuery);
         }
     }
 }

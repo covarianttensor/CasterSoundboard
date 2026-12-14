@@ -7,6 +7,7 @@ Rectangle {
 
     property var tabModel: null
     property int currentIndex: tabModel ? tabModel.currentIndex : 0
+    property bool searchActive: false
     signal addTabRequested()
     signal importDirectoryRequested()
     signal cloneTabRequested(int index)
@@ -14,6 +15,7 @@ Rectangle {
     signal renameTabRequested(int index)
     signal setTabHotkeyRequested(int index)
     signal configureTabPttRequested(int index)
+    signal toggleSearchRequested()
 
     height: 48
     implicitHeight: 48
@@ -24,7 +26,7 @@ Rectangle {
         id: flickable
         anchors.fill: parent
         anchors.leftMargin: 8
-        anchors.rightMargin: 8
+        anchors.rightMargin: searchToggleBtn.width + 18
         contentWidth: rowLayout.implicitWidth
         contentHeight: parent.height
         clip: true
@@ -355,6 +357,70 @@ Rectangle {
 
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Add Soundboard Tab (Ctrl+N)")
+            }
+        }
+    }
+
+    // Pinned Right Search Toggle Pill (Ctrl+F)
+    Rectangle {
+        id: searchToggleBtn
+        anchors.right: parent.right
+        anchors.rightMargin: 10
+        anchors.verticalCenter: parent.verticalCenter
+        height: 34
+        width: searchBtnLayout.implicitWidth + 18
+        radius: 6
+        z: 10
+        color: root.searchActive ? "#3D1E4E" : (searchHover.hovered ? "#2A2E34" : "#1E2023")
+        border.color: root.searchActive ? "#8E2DE2" : (searchHover.hovered ? "#5A6270" : "#33363B")
+        border.width: root.searchActive ? 2 : 1
+
+        HoverHandler {
+            id: searchHover
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        TapHandler {
+            onTapped: root.toggleSearchRequested()
+        }
+
+        ToolTip.visible: searchHover.hovered
+        ToolTip.text: qsTr("Search sound tiles (Ctrl+F)")
+
+        RowLayout {
+            id: searchBtnLayout
+            anchors.centerIn: parent
+            spacing: 6
+
+            Text {
+                text: "🔍"
+                font.pointSize: 9.5
+                color: root.searchActive ? "#E0C3FC" : "#AAAAAA"
+            }
+
+            Text {
+                text: qsTr("Filter")
+                color: root.searchActive ? "#FFFFFF" : (searchHover.hovered ? "#FFFFFF" : "#CCCCCC")
+                font.pointSize: 9.5
+                font.bold: root.searchActive
+            }
+
+            Rectangle {
+                implicitWidth: searchShortcutLabel.implicitWidth + 8
+                implicitHeight: 18
+                radius: 4
+                color: root.searchActive ? "#281436" : "#26292E"
+                border.color: root.searchActive ? "#A855F7" : "#3D424B"
+                border.width: 1
+
+                Text {
+                    id: searchShortcutLabel
+                    anchors.centerIn: parent
+                    text: "Ctrl+F"
+                    color: root.searchActive ? "#E0C3FC" : "#8E96A0"
+                    font.pointSize: 7.5
+                    font.bold: true
+                }
             }
         }
     }

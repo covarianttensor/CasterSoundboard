@@ -9,9 +9,65 @@ Item {
     property real tileScale: typeof projectController !== "undefined" ? projectController.tileScale : 1.0
     property var currentGrid: (typeof projectController !== "undefined" && projectController.tabModel)
                               ? projectController.tabModel.currentGridModel : null
+    property bool searchVisible: false
+    property string searchText: ""
+    readonly property bool isFiltering: searchVisible && searchText.trim().length > 0
 
     signal configureTabPttRequested(int index)
     signal importDirectoryRequested()
+
+    function openSearch() {
+        searchVisible = true;
+        searchField.forceActiveFocus();
+        searchField.selectAll();
+    }
+
+    function closeSearch() {
+        searchVisible = false;
+        searchText = "";
+        searchField.text = "";
+    }
+
+    function toggleSearch() {
+        if (searchVisible && searchField.activeFocus) {
+            closeSearch();
+        } else {
+            openSearch();
+        }
+    }
+
+    function setSearchQuery(query) {
+        searchVisible = true;
+        searchField.text = query;
+        searchText = query;
+    }
+
+    function tileMatchesQuery(tile, q) {
+        if (!tile) return false;
+        if (!q || q.length === 0) return true;
+        if (tile.displayName && tile.displayName.toLowerCase().indexOf(q) !== -1) return true;
+        if (tile.hotkey && tile.hotkey.toLowerCase().indexOf(q) !== -1) return true;
+        if (tile.filePath && tile.filePath.length > 0) {
+            var idx = tile.filePath.lastIndexOf('/');
+            var base = idx >= 0 ? tile.filePath.substring(idx + 1) : tile.filePath;
+            if (base.toLowerCase().indexOf(q) !== -1) return true;
+        }
+        return false;
+    }
+
+    readonly property var filteredIndices: {
+        if (!root.currentGrid) return [];
+        var n = root.currentGrid.count;
+        var q = root.searchText.trim().toLowerCase();
+        var out = [];
+        for (var i = 0; i < n; ++i) {
+            var t = root.currentGrid.tileAt(i);
+            if (q.length === 0 || root.tileMatchesQuery(t, q)) {
+                out.push(i);
+            }
+        }
+        return out;
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -22,6 +78,8 @@ Item {
             id: tabBar
             Layout.fillWidth: true
             tabModel: typeof projectController !== "undefined" ? projectController.tabModel : null
+            searchActive: root.searchVisible
+            onToggleSearchRequested: root.toggleSearch()
             onAddTabRequested: {
                 if (projectController && projectController.tabModel) {
                     projectController.tabModel.addTab();
@@ -50,6 +108,128 @@ Item {
             }
             onConfigureTabPttRequested: (index) => {
                 root.configureTabPttRequested(index);
+            }
+        }
+
+        // Instant Search & Filter Bar (Ctrl+F)
+        Rectangle {
+            id: searchBar
+            visible: root.searchVisible
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? 48 : 0
+            color: "#1B1E22"
+            border.color: "#2C3036"
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 10
+
+                Text {
+                    text: "🔍"
+                    color: searchField.activeFocus ? "#A855F7" : "#8E96A0"
+                    font.pointSize: 11
+                }
+
+                TextField {
+                    id: searchField
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    placeholderText: qsTr("Filter tiles by name, hotkey, or filename… (Esc to close)")
+                    placeholderTextColor: "#7E8590"
+                    color: "#FFFFFF"
+                    font.pointSize: 10
+                    selectByMouse: true
+                    leftPadding: 10
+                    rightPadding: 10
+                    onTextChanged: root.searchText = text
+                    Keys.onEscapePressed: root.closeSearch()
+
+                    background: Rectangle {
+                        radius: 6
+                        color: searchField.activeFocus ? "#30353C" : (searchField.hovered ? "#2D3238" : "#282C32")
+                        border.color: searchField.activeFocus ? "#8E2DE2" : "#383D45"
+                        border.width: searchField.activeFocus ? 2 : 1
+                    }
+                }
+
+                // Match Count Pill
+                Rectangle {
+                    visible: root.isFiltering && root.currentGrid
+                    implicitWidth: matchCountText.implicitWidth + 16
+                    implicitHeight: 26
+                    radius: 13
+                    color: root.filteredIndices.length > 0 ? "#241934" : "#341C20"
+                    border.color: root.filteredIndices.length > 0 ? "#8E2DE2" : "#E74C3C"
+                    border.width: 1
+
+                    Text {
+                        id: matchCountText
+                        anchors.centerIn: parent
+                        text: qsTr("%1 of %2").arg(root.filteredIndices.length).arg(root.currentGrid ? root.currentGrid.count : 0)
+                        color: root.filteredIndices.length > 0 ? "#E0C3FC" : "#FCA5A5"
+                        font.pointSize: 8.5
+                        font.bold: true
+                    }
+                }
+
+                // Clear Query Button
+                Button {
+                    visible: searchField.text.length > 0
+                    Layout.preferredHeight: 28
+                    Layout.preferredWidth: clearText.implicitWidth + 20
+                    flat: true
+                    onClicked: {
+                        searchField.text = "";
+                        searchField.forceActiveFocus();
+                    }
+
+                    background: Rectangle {
+                        radius: 6
+                        color: parent.hovered ? "#353A42" : "#262A30"
+                        border.color: "#434954"
+                        border.width: 1
+                    }
+
+                    contentItem: Text {
+                        id: clearText
+                        text: qsTr("Clear")
+                        color: "#E0E0E0"
+                        font.pointSize: 8.5
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                // Close Filter Bar Button
+                Button {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    flat: true
+                    onClicked: root.closeSearch()
+
+                    background: Rectangle {
+                        radius: 6
+                        color: parent.hovered ? "#E74C3C" : "#262A30"
+                        border.color: parent.hovered ? "#E74C3C" : "#434954"
+                        border.width: 1
+                    }
+
+                    contentItem: Text {
+                        text: "×"
+                        color: "#FFFFFF"
+                        font.pointSize: 13
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Close Search (Esc)")
+                }
             }
         }
 
@@ -170,19 +350,80 @@ Item {
                 }
             }
 
+            // Empty Search Results State (when grid has tiles, but filter matches 0)
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 12
+                visible: root.currentGrid && root.currentGrid.count > 0 && root.isFiltering && root.filteredIndices.length === 0
+
+                Text {
+                    text: "🔍"
+                    font.pointSize: 30
+                    color: "#7E8590"
+                    Layout.alignment: Qt.AlignHCenter
+                }
+
+                Text {
+                    text: qsTr("No tiles matching \"%1\"").arg(root.searchText.trim())
+                    color: "#FFFFFF"
+                    font.bold: true
+                    font.pointSize: 14
+                    Layout.alignment: Qt.AlignHCenter
+                }
+
+                Text {
+                    text: qsTr("Try searching by tile title, assigned hotkey, or audio filename.")
+                    color: "#7E8590"
+                    font.pointSize: 10
+                    Layout.alignment: Qt.AlignHCenter
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 160
+                    Layout.preferredHeight: 36
+                    Layout.alignment: Qt.AlignHCenter
+                    radius: 8
+                    color: clearFilterHover.hovered ? "#3A2B50" : "#25282B"
+                    border.color: "#8E2DE2"
+                    border.width: 1
+
+                    HoverHandler {
+                        id: clearFilterHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+
+                    TapHandler {
+                        onTapped: {
+                            searchField.text = "";
+                            searchField.forceActiveFocus();
+                        }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Clear Filter")
+                        color: "#FFFFFF"
+                        font.bold: true
+                        font.pointSize: 10
+                    }
+                }
+            }
+
             // Populated Grid of Sound Tiles with Touch-Friendly Scrollbars
             Flickable {
                 id: soundboardFlickable
                 objectName: "soundboardFlickable"
                 anchors.fill: parent
                 anchors.margins: 14
-                visible: root.currentGrid && root.currentGrid.count > 0
+                visible: root.currentGrid && root.currentGrid.count > 0 && (!root.isFiltering || root.filteredIndices.length > 0)
                 clip: true
                 flickableDirection: Flickable.HorizontalAndVerticalFlick
 
                 property real cellW: Math.max(160, 230 * root.tileScale)
                 property real cellH: Math.max(170, 240 * root.tileScale)
-                property int totalTiles: root.currentGrid ? (root.currentGrid.count + 1) : 0
+                property bool showAddTile: !root.isFiltering
+                property int visibleTileCount: root.filteredIndices.length
+                property int totalTiles: root.currentGrid ? (visibleTileCount + (showAddTile ? 1 : 0)) : 0
                 property int minCols: totalTiles >= 2 ? 2 : 1
                 // Reserve 28px for vertical scrollbar to prevent cyclic layout jitter
                 property int cols: Math.max(minCols, Math.floor((soundboardFlickable.width - 28) / cellW))
@@ -297,13 +538,14 @@ Item {
                             width: soundboardFlickable.cellW
                             height: soundboardFlickable.cellH
 
-                            readonly property bool isAddTile: index === (root.currentGrid ? root.currentGrid.count : 0)
+                            readonly property bool isAddTile: soundboardFlickable.showAddTile && (index === soundboardFlickable.visibleTileCount)
+                            readonly property int realTileIndex: (!isAddTile && index < root.filteredIndices.length) ? root.filteredIndices[index] : -1
 
                             // 1. Existing Sound Tile
                             SoundTile {
                                 visible: !delegateRoot.isAddTile
                                 anchors.centerIn: parent
-                                tile: delegateRoot.isAddTile ? null : (root.currentGrid ? root.currentGrid.tileAt(index) : null)
+                                tile: (delegateRoot.isAddTile || delegateRoot.realTileIndex < 0) ? null : (root.currentGrid ? root.currentGrid.tileAt(delegateRoot.realTileIndex) : null)
                                 scaleFactor: root.tileScale
                                 onSettingsRequested: (t) => {
                                     tileDrawer.tile = t;

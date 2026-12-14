@@ -182,6 +182,7 @@ int main(int argc, char *argv[])
     QCommandLineOption legacyImportPromptOption("open-legacy-import-prompt", "Open legacy import prompt dialog on startup for testing.");
     QCommandLineOption pttPromptOption("open-ptt-prompt", "Open PTT dialog on startup for testing.");
     QCommandLineOption importDirPromptOption("open-import-dir-prompt", "Open directory import dialog on startup for testing.", "path");
+    QCommandLineOption testSearchOption("test-search", "Open search bar with initial query for visual testing.", "query");
     QCommandLineOption autoStartMcpOption("auto-start-mcp", "Automatically start Model Context Protocol (MCP) AI server on startup.");
     QCommandLineOption mcpPortOption("mcp-port", "Inbound TCP port for MCP server (defaults to 5055).", "port", "5055");
     QCommandLineOption mcpStdioOption("mcp-stdio", "Run MCP server in stdio mode (JSON-RPC 2.0 over stdin/stdout) for AI assistants.");
@@ -216,6 +217,7 @@ int main(int argc, char *argv[])
     parser.addOption(legacyImportPromptOption);
     parser.addOption(pttPromptOption);
     parser.addOption(importDirPromptOption);
+    parser.addOption(testSearchOption);
     parser.addPositionalArgument("project", "Project file (.caster) to open on launch.", "[project]");
     parser.process(app);
 
@@ -382,6 +384,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("openPttPromptOnStart", parser.isSet(pttPromptOption));
     engine.rootContext()->setContextProperty("openImportDirPromptOnStart", parser.isSet(importDirPromptOption));
     engine.rootContext()->setContextProperty("importDirInitialPath", parser.value(importDirPromptOption));
+    engine.rootContext()->setContextProperty("initialSearchQuery", parser.value(testSearchOption));
 
     // Install application-wide hotkey event filter
     GlobalHotkeyFilter hotkeyFilter(&hotkeyManager, &app);
