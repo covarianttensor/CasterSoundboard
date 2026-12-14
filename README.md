@@ -400,13 +400,15 @@ Caster Soundboard embeds a native Model Context Protocol (MCP) server on TCP por
 #### Available Native MCP Tools
 | Tool | Description |
 | :--- | :--- |
-| `caster_get_state` | Full JSON state snapshot of tabs, sound tiles, volume levels, ducking state, and active playback. |
+| `caster_get_state` | Full JSON state snapshot of tabs, sound tiles, volume/mute levels, LUFS settings, shared hotkey mode, ducking, and active playback. |
 | `caster_trigger_sound` | Plays or stops a sound tile by tab/tile index or title search query. |
 | `caster_stop_all` | Emergency panic stop: silences all active audio channels across all tabs. |
 | `caster_set_ducking` | Enables or disables audio ducking attenuation for voiceover commentary. |
 | `caster_switch_tab` | Switches the active sound bank tab by index or tab name. |
-| `caster_set_volume` | Sets volume for a specific tile or active master tab (0.0 to 1.0). |
-| `caster_get_audio_routing` | Queries active PipeWire/PulseAudio endpoints and virtual microphone status. |
+| `caster_set_volume` | Sets master soundboard playback volume (0.0 to 1.0). |
+| `caster_get_audio_routing` | Queries active PipeWire/PulseAudio endpoints, virtual mic status, and MIC/SFX/MON mixer levels & mute states. |
+| `caster_set_mixer` | Controls volume (0.0 to 1.5) and mute/unmute state independently for `mic`, `sfx`, or `monitor`. |
+| `caster_set_normalization` | Configures EBU R128 LUFS auto-normalization (`enabled`, `targetLufs` `-24` to `-6`) or triggers tile loudness analysis. |
 
 ---
 

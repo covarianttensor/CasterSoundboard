@@ -396,7 +396,7 @@ QJsonObject McpServerController::handleToolsList(const QJsonObject &id)
         schema["properties"] = QJsonObject();
         tools.append(makeToolDefinition(
             "caster_get_state",
-            "Retrieve current Caster Soundboard runtime state, including sound banks, loaded sound tiles, playback states, audio volume, ducking, and active PTT key.",
+            "Retrieve current Caster Soundboard runtime state, including sound banks, loaded sound tiles, playback states, audio volume/mute state, ducking, LUFS auto-normalization, shared hotkey mode, and active PTT key.",
             schema
         ));
     }
@@ -516,7 +516,77 @@ QJsonObject McpServerController::handleToolsList(const QJsonObject &id)
         schema["properties"] = QJsonObject();
         tools.append(makeToolDefinition(
             "caster_get_audio_routing",
-            "Retrieve PipeWire / PulseAudio virtual routing status, active hardware microphones, monitor endpoints, and virtual mic source name.",
+            "Retrieve PipeWire / PulseAudio virtual routing status, active hardware microphones, monitor endpoints, virtual mic source name, and independent MIC, SFX, and monitor mixer levels/mute states.",
+            schema
+        ));
+    }
+
+    // 8. caster_set_mixer
+    {
+        QJsonObject schema;
+        schema["type"] = "object";
+        QJsonObject props;
+
+        QJsonObject channelProp;
+        channelProp["type"] = "string";
+        channelProp["enum"] = QJsonArray{"mic", "sfx", "monitor"};
+        channelProp["description"] = "Mixer channel to control: 'mic' (physical mic mix into virtual mic), 'sfx' (soundboard SFX channel), or 'monitor' (headphones monitor output).";
+        props["channel"] = channelProp;
+
+        QJsonObject volumeProp;
+        volumeProp["type"] = "number";
+        volumeProp["description"] = "Channel volume level from 0.0 (silent) to 1.5 (150% boost; clamped to 1.0 for SFX when virtual audio routing is inactive).";
+        props["volume"] = volumeProp;
+
+        QJsonObject mutedProp;
+        mutedProp["type"] = "boolean";
+        mutedProp["description"] = "Explicit mute state (true to mute, false to unmute).";
+        props["muted"] = mutedProp;
+
+        QJsonObject toggleMuteProp;
+        toggleMuteProp["type"] = "boolean";
+        toggleMuteProp["description"] = "If true and 'muted' is omitted, toggles the channel mute state.";
+        props["toggleMute"] = toggleMuteProp;
+
+        schema["properties"] = props;
+        schema["required"] = QJsonArray{"channel"};
+        tools.append(makeToolDefinition(
+            "caster_set_mixer",
+            "Control independent audio mixer channels (mic, sfx, monitor): adjust volume level (0.0 to 1.5; 0.0 to 1.0 for direct SFX playback) and mute or unmute channels.",
+            schema
+        ));
+    }
+
+    // 9. caster_set_normalization
+    {
+        QJsonObject schema;
+        schema["type"] = "object";
+        QJsonObject props;
+
+        QJsonObject enabledProp;
+        enabledProp["type"] = "boolean";
+        enabledProp["description"] = "Enable or disable auto-loudness normalization.";
+        props["enabled"] = enabledProp;
+
+        QJsonObject targetLufsProp;
+        targetLufsProp["type"] = "number";
+        targetLufsProp["description"] = "Target integrated loudness in LUFS between -24.0 and -6.0 (default -14.0).";
+        props["targetLufs"] = targetLufsProp;
+
+        QJsonObject analyzeAllProp;
+        analyzeAllProp["type"] = "boolean";
+        analyzeAllProp["description"] = "If true, queues LUFS loudness analysis for loaded sound tiles.";
+        props["analyzeAll"] = analyzeAllProp;
+
+        QJsonObject forceReanalyzeProp;
+        forceReanalyzeProp["type"] = "boolean";
+        forceReanalyzeProp["description"] = "When analyzeAll is true, forces re-analysis of tiles that already have measured LUFS.";
+        props["forceReanalyze"] = forceReanalyzeProp;
+
+        schema["properties"] = props;
+        tools.append(makeToolDefinition(
+            "caster_set_normalization",
+            "Configure EBU R128 LUFS auto-loudness normalization (enable/disable, set target LUFS from -24.0 to -6.0, or trigger loudness analysis across sound tiles).",
             schema
         ));
     }
@@ -551,6 +621,10 @@ QJsonObject McpServerController::handleToolsCall(const QJsonObject &id, const QJ
         toolResult = toolSetVolume(args);
     } else if (toolName == "caster_get_audio_routing") {
         toolResult = toolGetAudioRouting(args);
+    } else if (toolName == "caster_set_mixer") {
+        toolResult = toolSetMixer(args);
+    } else if (toolName == "caster_set_normalization") {
+        toolResult = toolSetNormalization(args);
     } else {
         return makeErrorResponse(id, -32602, QString("Unknown tool: %1").arg(toolName));
     }
@@ -579,8 +653,30 @@ QJsonObject McpServerController::toolGetState(const QJsonObject &/*args*/)
     state["version"] = CASTER_VERSION_STRING;
     state["projectFile"] = m_projectController->filePath();
     state["masterVolume"] = m_projectController->masterVolume();
+    state["isSfxMuted"] = m_projectController->isSfxMuted();
     state["isDuckingActive"] = m_projectController->isDuckingActive();
     state["duckingVolumeRatio"] = m_projectController->duckingVolumeRatio();
+    state["autoNormalizeEnabled"] = m_projectController->autoNormalizeEnabled();
+    state["targetLufs"] = m_projectController->targetLufs();
+    state["loudnessAnalyzingCount"] = m_projectController->loudnessAnalyzingCount();
+
+    QString sharedModeStr = "FirstMatch";
+    switch (m_projectController->sharedHotkeyMode()) {
+    case SoundboardProjectController::CycleNext:
+        sharedModeStr = "CycleNext";
+        break;
+    case SoundboardProjectController::PlayRandom:
+        sharedModeStr = "PlayRandom";
+        break;
+    case SoundboardProjectController::PlayAll:
+        sharedModeStr = "PlayAll";
+        break;
+    case SoundboardProjectController::FirstMatch:
+    default:
+        sharedModeStr = "FirstMatch";
+        break;
+    }
+    state["sharedHotkeyMode"] = sharedModeStr;
 
     // PTT info
     auto *ptt = m_projectController->pttController();
@@ -633,6 +729,10 @@ QJsonObject McpServerController::toolGetState(const QJsonObject &/*args*/)
                     tileObj["durationMs"] = static_cast<double>(tile->durationMs());
                     tileObj["positionMs"] = static_cast<double>(tile->positionMs());
                     tileObj["volume"] = tile->volume();
+                    tileObj["hasMeasuredLufs"] = tile->hasMeasuredLufs();
+                    if (tile->hasMeasuredLufs()) {
+                        tileObj["measuredLufs"] = tile->measuredLufs();
+                    }
 
                     tilesArr.append(tileObj);
                 }
@@ -827,10 +927,132 @@ QJsonObject McpServerController::toolGetAudioRouting(const QJsonObject &/*args*/
     routing["virtualMicName"] = m_audioRoutingController->virtualMicName();
     routing["mixMicrophone"] = m_audioRoutingController->mixMicrophone();
     routing["monitorSoundboard"] = m_audioRoutingController->monitorSoundboard();
+    routing["micMixVolume"] = m_audioRoutingController->micMixVolume();
+    routing["micPassthroughMuted"] = m_audioRoutingController->micPassthroughMuted();
+    routing["sfxToMicVolume"] = m_audioRoutingController->sfxToMicVolume();
+    routing["sfxToMicMuted"] = m_audioRoutingController->sfxToMicMuted();
+    routing["monitorVolume"] = m_audioRoutingController->monitorVolume();
+    routing["monitorMuted"] = m_audioRoutingController->monitorMuted();
     routing["statusMessage"] = m_audioRoutingController->statusMessage();
     routing["diagnosticsLog"] = m_audioRoutingController->diagnosticsLog();
 
     return makeToolResult(QString::fromUtf8(QJsonDocument(routing).toJson(QJsonDocument::Indented)));
+}
+
+QJsonObject McpServerController::toolSetMixer(const QJsonObject &args)
+{
+    const QString channel = args.value("channel").toString().trimmed().toLower();
+    if (channel != "mic" && channel != "sfx" && channel != "monitor") {
+        return makeToolResult("Error: channel must be one of 'mic', 'sfx', or 'monitor'.", true);
+    }
+
+    const bool hasVolume = args.contains("volume");
+    const bool hasMuted = args.contains("muted");
+    const bool doToggle = !hasMuted && args.value("toggleMute").toBool(false);
+
+    if (!hasVolume && !hasMuted && !doToggle) {
+        return makeToolResult("Error: Provide at least one of 'volume', 'muted', or 'toggleMute'.", true);
+    }
+
+    if (channel == "mic") {
+        if (!m_audioRoutingController) {
+            return makeToolResult("Error: Audio routing controller is not available.", true);
+        }
+        if (hasVolume) {
+            const qreal vol = qBound(0.0, args.value("volume").toDouble(1.0), 1.5);
+            m_audioRoutingController->setMicMixVolume(vol);
+        }
+        if (hasMuted) {
+            m_audioRoutingController->setMicPassthroughMuted(args.value("muted").toBool());
+        } else if (doToggle) {
+            m_audioRoutingController->toggleMicPassthroughMuted();
+        }
+        return makeToolResult(QString("Mixer channel MIC updated: volume %1%, %2.")
+            .arg(qRound(m_audioRoutingController->micMixVolume() * 100.0))
+            .arg(m_audioRoutingController->micPassthroughMuted() ? "MUTED" : "LIVE"));
+    }
+
+    if (channel == "monitor") {
+        if (!m_audioRoutingController) {
+            return makeToolResult("Error: Audio routing controller is not available.", true);
+        }
+        if (hasVolume) {
+            const qreal vol = qBound(0.0, args.value("volume").toDouble(1.0), 1.5);
+            m_audioRoutingController->setMonitorVolume(vol);
+        }
+        if (hasMuted) {
+            m_audioRoutingController->setMonitorMuted(args.value("muted").toBool());
+        } else if (doToggle) {
+            m_audioRoutingController->toggleMonitorMuted();
+        }
+        return makeToolResult(QString("Mixer channel MON updated: volume %1%, %2.")
+            .arg(qRound(m_audioRoutingController->monitorVolume() * 100.0))
+            .arg(m_audioRoutingController->monitorMuted() ? "MUTED" : "LIVE"));
+    }
+
+    // channel == "sfx"
+    const bool routingActive = m_audioRoutingController && m_audioRoutingController->isRouting();
+    if (routingActive) {
+        if (hasVolume) {
+            const qreal vol = qBound(0.0, args.value("volume").toDouble(1.0), 1.5);
+            m_audioRoutingController->setSfxToMicVolume(vol);
+        }
+        if (hasMuted) {
+            m_audioRoutingController->setSfxToMicMuted(args.value("muted").toBool());
+        } else if (doToggle) {
+            m_audioRoutingController->toggleSfxToMicMuted();
+        }
+        return makeToolResult(QString("Mixer channel Virtual Mic SFX updated: volume %1%, %2.")
+            .arg(qRound(m_audioRoutingController->sfxToMicVolume() * 100.0))
+            .arg(m_audioRoutingController->sfxToMicMuted() ? "MUTED" : "LIVE"));
+    }
+
+    if (!m_projectController) {
+        return makeToolResult("Error: Soundboard project controller is not available.", true);
+    }
+    if (hasVolume) {
+        const qreal vol = qBound(0.0, args.value("volume").toDouble(1.0), 1.0);
+        m_projectController->setMasterVolume(vol);
+    }
+    if (hasMuted) {
+        m_projectController->setIsSfxMuted(args.value("muted").toBool());
+    } else if (doToggle) {
+        m_projectController->toggleSfxMuted();
+    }
+    return makeToolResult(QString("Mixer channel Direct Playback SFX updated: volume %1%, %2.")
+        .arg(qRound(m_projectController->masterVolume() * 100.0))
+        .arg(m_projectController->isSfxMuted() ? "MUTED" : "LIVE"));
+}
+
+QJsonObject McpServerController::toolSetNormalization(const QJsonObject &args)
+{
+    if (!m_projectController) {
+        return makeToolResult("Error: Soundboard project controller is not available.", true);
+    }
+
+    const bool hasEnabled = args.contains("enabled");
+    const bool hasTarget = args.contains("targetLufs");
+    const bool analyzeAll = args.value("analyzeAll").toBool(false);
+
+    if (!hasEnabled && !hasTarget && !analyzeAll) {
+        return makeToolResult("Error: Provide at least one of 'enabled', 'targetLufs', or 'analyzeAll'.", true);
+    }
+
+    if (hasTarget) {
+        const double target = qBound(-24.0, args.value("targetLufs").toDouble(-14.0), -6.0);
+        m_projectController->setTargetLufs(target);
+    }
+    if (hasEnabled) {
+        m_projectController->setAutoNormalizeEnabled(args.value("enabled").toBool());
+    }
+    if (analyzeAll) {
+        m_projectController->analyzeAllTilesLoudness(args.value("forceReanalyze").toBool(false));
+    }
+
+    return makeToolResult(QString("LUFS auto-normalization is %1 (target: %2 LUFS, analyzing queue: %3).")
+        .arg(m_projectController->autoNormalizeEnabled() ? "ENABLED" : "DISABLED")
+        .arg(QString::number(m_projectController->targetLufs(), 'f', 1))
+        .arg(m_projectController->loudnessAnalyzingCount()));
 }
 
 // JSON-RPC Helpers

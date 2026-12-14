@@ -112,6 +112,8 @@ private:
     QJsonObject toolSwitchTab(const QJsonObject &args);
     QJsonObject toolSetVolume(const QJsonObject &args);
     QJsonObject toolGetAudioRouting(const QJsonObject &args);
+    QJsonObject toolSetMixer(const QJsonObject &args);
+    QJsonObject toolSetNormalization(const QJsonObject &args);
 
     // Helper builders
     static QJsonObject makeToolDefinition(const QString &name, const QString &description, const QJsonObject &schema);

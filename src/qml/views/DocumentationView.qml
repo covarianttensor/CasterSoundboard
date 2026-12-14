@@ -2251,13 +2251,15 @@ Item {
                                 Layout.topMargin: 4
                             }
 
-                            McpToolRow { toolName: "caster_get_state"; desc: qsTr("Returns JSON snapshot of all tabs, tiles, playback states, volume, and ducking") }
+                            McpToolRow { toolName: "caster_get_state"; desc: qsTr("Returns JSON snapshot of all tabs, tiles, playback states, mute/LUFS/hotkey settings, and ducking") }
                             McpToolRow { toolName: "caster_trigger_sound"; desc: qsTr("Toggles or plays a sound tile by tab/tile index or title search query") }
                             McpToolRow { toolName: "caster_stop_all"; desc: qsTr("Emergency panic stop: silences all active audio channels across all tabs") }
                             McpToolRow { toolName: "caster_set_ducking"; desc: qsTr("Enables or disables audio ducking attenuation for voiceover commentary") }
                             McpToolRow { toolName: "caster_switch_tab"; desc: qsTr("Switches the active sound bank tab by index or tab name") }
-                            McpToolRow { toolName: "caster_set_volume"; desc: qsTr("Sets playback volume for a specific tile or active master tab (0.0 to 1.0)") }
-                            McpToolRow { toolName: "caster_get_audio_routing"; desc: qsTr("Inspects PipeWire/PulseAudio endpoints and virtual mic routing status") }
+                            McpToolRow { toolName: "caster_set_volume"; desc: qsTr("Sets master soundboard playback volume level (0.0 to 1.0)") }
+                            McpToolRow { toolName: "caster_get_audio_routing"; desc: qsTr("Inspects PipeWire/PulseAudio endpoints, virtual mic routing status, and MIC/SFX/MON mixer state") }
+                            McpToolRow { toolName: "caster_set_mixer"; desc: qsTr("Adjusts volume (0.0 to 1.5) and mute/unmute state independently for mic, sfx, or monitor") }
+                            McpToolRow { toolName: "caster_set_normalization"; desc: qsTr("Enables/disables EBU R128 LUFS auto-normalization, sets target LUFS (-24 to -6), or analyzes tiles") }
                         }
                     }
                 }

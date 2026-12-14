@@ -98,7 +98,7 @@ private slots:
         QVERIFY(result.contains("tools"));
 
         QJsonArray tools = result["tools"].toArray();
-        QVERIFY(tools.size() >= 7);
+        QVERIFY(tools.size() >= 9);
 
         QStringList expectedTools = {
             "caster_get_state",
@@ -107,7 +107,9 @@ private slots:
             "caster_set_ducking",
             "caster_switch_tab",
             "caster_set_volume",
-            "caster_get_audio_routing"
+            "caster_get_audio_routing",
+            "caster_set_mixer",
+            "caster_set_normalization"
         };
 
         QStringList actualTools;
@@ -142,9 +144,19 @@ private slots:
 
         QJsonDocument parsedState = QJsonDocument::fromJson(text.toUtf8());
         QVERIFY(parsedState.isObject());
-        QCOMPARE(parsedState.object()["appName"].toString(), QString("CasterSoundboard"));
-        QVERIFY(parsedState.object().contains("tabs"));
-        QCOMPARE(parsedState.object()["tabs"].toArray().size(), 2);
+        const QJsonObject stateObj = parsedState.object();
+        QCOMPARE(stateObj["appName"].toString(), QString("CasterSoundboard"));
+        QVERIFY(stateObj.contains("isSfxMuted"));
+        QVERIFY(stateObj.contains("autoNormalizeEnabled"));
+        QVERIFY(stateObj.contains("targetLufs"));
+        QVERIFY(stateObj.contains("loudnessAnalyzingCount"));
+        QVERIFY(stateObj.contains("sharedHotkeyMode"));
+        QVERIFY(stateObj.contains("tabs"));
+        QCOMPARE(stateObj["tabs"].toArray().size(), 2);
+
+        const QJsonArray firstTabTiles = stateObj["tabs"].toArray().first().toObject()["tiles"].toArray();
+        QVERIFY(!firstTabTiles.isEmpty());
+        QVERIFY(firstTabTiles.first().toObject().contains("hasMeasuredLufs"));
     }
 
     void testCallTriggerSound()
@@ -287,7 +299,148 @@ private slots:
         QString text = result["content"].toArray().first().toObject()["text"].toString();
         QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8());
         QVERIFY(doc.isObject());
-        QVERIFY(doc.object().contains("virtualMicName"));
+        const QJsonObject routingObj = doc.object();
+        QVERIFY(routingObj.contains("virtualMicName"));
+        QVERIFY(routingObj.contains("micMixVolume"));
+        QVERIFY(routingObj.contains("micPassthroughMuted"));
+        QVERIFY(routingObj.contains("sfxToMicVolume"));
+        QVERIFY(routingObj.contains("sfxToMicMuted"));
+        QVERIFY(routingObj.contains("monitorVolume"));
+        QVERIFY(routingObj.contains("monitorMuted"));
+    }
+
+    void testCallSetMixer()
+    {
+        auto callMixer = [this](const QJsonObject &args) {
+            QJsonObject req;
+            req["jsonrpc"] = "2.0";
+            req["id"] = 91;
+            req["method"] = "tools/call";
+            QJsonObject params;
+            params["name"] = "caster_set_mixer";
+            params["arguments"] = args;
+            req["params"] = params;
+            return m_mcp->handleJsonRpc(req)["result"].toObject();
+        };
+
+        // 1. Mic volume + mute + toggleMute
+        {
+            QJsonObject args;
+            args["channel"] = "mic";
+            args["volume"] = 1.25;
+            args["muted"] = true;
+            QJsonObject res = callMixer(args);
+            QVERIFY(!res["isError"].toBool());
+            QCOMPARE(m_routing->micMixVolume(), 1.25);
+            QVERIFY(m_routing->micPassthroughMuted());
+
+            QJsonObject toggleArgs;
+            toggleArgs["channel"] = "mic";
+            toggleArgs["toggleMute"] = true;
+            QJsonObject res2 = callMixer(toggleArgs);
+            QVERIFY(!res2["isError"].toBool());
+            QVERIFY(!m_routing->micPassthroughMuted());
+        }
+
+        // 2. Monitor volume + mute
+        {
+            QJsonObject args;
+            args["channel"] = "monitor";
+            args["volume"] = 0.6;
+            args["muted"] = true;
+            QJsonObject res = callMixer(args);
+            QVERIFY(!res["isError"].toBool());
+            QCOMPARE(m_routing->monitorVolume(), 0.6);
+            QVERIFY(m_routing->monitorMuted());
+        }
+
+        // 3. SFX direct mode (routing inactive)
+        {
+            m_routing->setRoutingActiveForTesting(false);
+            QJsonObject args;
+            args["channel"] = "sfx";
+            args["volume"] = 0.8;
+            args["muted"] = true;
+            QJsonObject res = callMixer(args);
+            QVERIFY(!res["isError"].toBool());
+            QCOMPARE(m_project->masterVolume(), 0.8);
+            QVERIFY(m_project->isSfxMuted());
+        }
+
+        // 4. SFX virtual-mic mode (routing active)
+        {
+            m_routing->setRoutingActiveForTesting(true);
+            QJsonObject args;
+            args["channel"] = "sfx";
+            args["volume"] = 1.3;
+            args["muted"] = true;
+            QJsonObject res = callMixer(args);
+            QVERIFY(!res["isError"].toBool());
+            QCOMPARE(m_routing->sfxToMicVolume(), 1.3);
+            QVERIFY(m_routing->sfxToMicMuted());
+            m_routing->setRoutingActiveForTesting(false);
+        }
+
+        // 5. Error cases
+        {
+            QJsonObject badChan;
+            badChan["channel"] = "invalid";
+            badChan["volume"] = 0.5;
+            QVERIFY(callMixer(badChan)["isError"].toBool());
+
+            QJsonObject missingAction;
+            missingAction["channel"] = "mic";
+            QVERIFY(callMixer(missingAction)["isError"].toBool());
+        }
+    }
+
+    void testCallSetNormalization()
+    {
+        auto callNorm = [this](const QJsonObject &args) {
+            QJsonObject req;
+            req["jsonrpc"] = "2.0";
+            req["id"] = 92;
+            req["method"] = "tools/call";
+            QJsonObject params;
+            params["name"] = "caster_set_normalization";
+            params["arguments"] = args;
+            req["params"] = params;
+            return m_mcp->handleJsonRpc(req)["result"].toObject();
+        };
+
+        // Enable + target LUFS
+        {
+            QJsonObject args;
+            args["enabled"] = true;
+            args["targetLufs"] = -16.0;
+            QJsonObject res = callNorm(args);
+            QVERIFY(!res["isError"].toBool());
+            QVERIFY(m_project->autoNormalizeEnabled());
+            QCOMPARE(m_project->targetLufs(), -16.0);
+        }
+
+        // Clamp out-of-range LUFS
+        {
+            QJsonObject args;
+            args["targetLufs"] = -40.0;
+            QJsonObject res = callNorm(args);
+            QVERIFY(!res["isError"].toBool());
+            QCOMPARE(m_project->targetLufs(), -24.0);
+        }
+
+        // Disable
+        {
+            QJsonObject args;
+            args["enabled"] = false;
+            QJsonObject res = callNorm(args);
+            QVERIFY(!res["isError"].toBool());
+            QVERIFY(!m_project->autoNormalizeEnabled());
+        }
+
+        // Empty args -> error
+        {
+            QVERIFY(callNorm(QJsonObject())["isError"].toBool());
+        }
     }
 
     void testErrorHandling()
