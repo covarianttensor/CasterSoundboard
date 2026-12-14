@@ -135,7 +135,7 @@ Item {
                         }
 
                         Text {
-                            text: qsTr("Complete guide to terminal arguments, CLI automation, keyboard shortcuts, OSC network control, Web Remote, and MCP AI server.")
+                            text: qsTr("Quick visual guide to CLI flags, shortcuts, 3-channel mixer & LUFS audio, Push-to-Talk, Web Remote, OSC, and MCP AI control.")
                             color: "#888888"
                             font.pointSize: 10
                         }
@@ -308,7 +308,7 @@ Item {
                             }
 
                             Text {
-                                text: qsTr("Launch Caster Soundboard with optional arguments to preconfigure window geometry, activate remote OSC control, load specific project profiles, run headless automated tests, or jump directly to sub-views.")
+                                text: qsTr("Preload a project, start background servers (Web Remote, OSC, MCP), launch minimized to tray, or run headless on a studio server.")
                                 color: "#AAAAAA"
                                 font.pointSize: 9
                                 wrapMode: Text.WordWrap
@@ -325,7 +325,7 @@ Item {
                         optParams: qsTr("Path to .caster file")
                         optBadge: qsTr("Core Launch")
                         badgeColor: "#8E2DE2"
-                        description: qsTr("Path to a Caster Soundboard project file (.caster). When provided, the project profile is loaded immediately on launch, restoring all audio tiles, cue points, tab configurations, volumes, and custom hotkeys.")
+                        description: qsTr("Loads a .caster project file on launch, restoring tabs, audio tiles, cue points, normalization targets, and hotkeys.")
                         exampleCommand: "./CasterSoundboard ~/podcasts/live_show.caster"
                     }
 
@@ -335,7 +335,7 @@ Item {
                         optParams: qsTr("0 | 1 | 2 | 3 | 4 | 5")
                         optBadge: qsTr("Navigation")
                         badgeColor: "#00B4D8"
-                        description: qsTr("Specifies the initial view to display on launch instead of the default soundboard grid:\n • 0 = Soundboards View (main tile grid)\n • 1 = Audio Devices & Virtual Mic Routing\n • 2 = Open Sound Control (OSC) Server\n • 3 = Preferences & Workspace Settings\n • 4 = Documentation & CLI Guide\n • 5 = About & System Information")
+                        description: qsTr("Start on a specific view: 0=Soundboards, 1=Audio Devices, 2=OSC, 3=Preferences, 4=Documentation, 5=About.")
                         exampleCommand: "./CasterSoundboard --view 5"
                     }
 
@@ -345,7 +345,7 @@ Item {
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("OSC / Network")
                         badgeColor: "#4EBA6F"
-                        description: qsTr("Automatically binds and starts the UDP Open Sound Control server immediately upon launch without requiring manual activation in the UI. Ideal for automated broadcast start scripts or studio controllers (Elgato Stream Deck, Bitfocus Companion, QLab).")
+                        description: qsTr("Starts the UDP Open Sound Control server on launch for Stream Deck, Bitfocus Companion, or TouchOSC.")
                         exampleCommand: "./CasterSoundboard ~/shows/morning.caster --auto-start-osc"
                     }
 
@@ -355,7 +355,7 @@ Item {
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("Server / Headless")
                         badgeColor: "#E74C3C"
-                        description: qsTr("Runs Caster Soundboard in pure headless mode without creating any desktop GUI window, display server requirement (X11/Wayland), or GPU overhead. Automatically runs the audio engine, OSC UDP server, and Web Remote server. Ideal for Raspberry Pi, studio rack mounts, Docker, and background system services.")
+                        description: qsTr("Runs without a GUI window or display server (X11/Wayland) while running Web Remote, OSC, MCP, and audio routing.")
                         exampleCommand: "./CasterSoundboard ~/shows/live.caster --headless"
                     }
 
@@ -365,7 +365,7 @@ Item {
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("System Tray")
                         badgeColor: "#10B981"
-                        description: qsTr("Launches Caster Soundboard silently hidden in the desktop system tray (or minimized to the taskbar if no system tray is available). Ideal for autostart login entries.")
+                        description: qsTr("Starts hidden in the desktop system tray (or minimized to taskbar if unavailable). Ideal for autostart login scripts.")
                         exampleCommand: "./CasterSoundboard ~/shows/live.caster --start-minimized"
                     }
 
@@ -375,7 +375,7 @@ Item {
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("Web Remote")
                         badgeColor: "#00D2FF"
-                        description: qsTr("Automatically starts the embedded HTTP and Server-Sent Events (SSE) Web Remote server upon launch, allowing wireless control from any phone, tablet, or browser on your local network.")
+                        description: qsTr("Starts the HTTP + SSE Web Remote server on launch for wireless browser control on your local network.")
                         exampleCommand: "./CasterSoundboard ~/shows/morning.caster --auto-start-web"
                     }
 
@@ -395,7 +395,7 @@ Item {
                         optParams: qsTr("Strings (defaults to 'caster' / 'caster')")
                         optBadge: qsTr("Web Remote")
                         badgeColor: "#00D2FF"
-                        description: qsTr("Configures the HTTP Basic authentication username and password for browser access. Disallows colons in username for security.")
+                        description: qsTr("Sets the HTTP Basic Auth credentials for Web Remote access (username cannot contain ':').")
                         exampleCommand: "./CasterSoundboard --auto-start-web --web-user studio --web-pass secret123"
                     }
 
@@ -405,7 +405,7 @@ Item {
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("MCP / AI")
                         badgeColor: "#8E2DE2"
-                        description: qsTr("Automatically binds and starts the Model Context Protocol (MCP) HTTP and Server-Sent Events server upon launch (default port 5055). Allows AI assistants (Claude Desktop, Antigravity, Cursor) to control Caster Soundboard.")
+                        description: qsTr("Starts the Model Context Protocol (MCP) HTTP/SSE server on launch (default port 5055) for AI assistants.")
                         exampleCommand: "./CasterSoundboard ~/shows/morning.caster --auto-start-mcp"
                     }
 
@@ -425,128 +425,38 @@ Item {
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("MCP / AI")
                         badgeColor: "#8E2DE2"
-                        description: qsTr("Runs the Model Context Protocol (MCP) JSON-RPC loop directly over standard input/output (stdio) in headless mode. Ideal for direct process spawning by AI desktop applications.")
+                        description: qsTr("Runs the MCP JSON-RPC loop directly over stdin/stdout in headless mode for AI desktop clients.")
                         exampleCommand: "./CasterSoundboard ~/shows/morning.caster --mcp-stdio"
                     }
 
-                    // 4. -s, --screenshot <path>
+                    // 11. -s, --screenshot <path>
                     CliCard {
                         optFlag: "-s, --screenshot <path>"
                         optParams: qsTr("Output image file path (.png)")
                         optBadge: qsTr("Automation & CI")
                         badgeColor: "#E056FD"
-                        description: qsTr("Captures a complete high-resolution screenshot of the application window to the specified file path and then exits immediately with status code 0. Perfect for headless automated testing, CI pipelines, and visual regression verification.")
+                        description: qsTr("Captures a PNG screenshot of the application window to the specified path and exits.")
                         exampleCommand: "./CasterSoundboard -s /tmp/soundboard_snapshot.png"
                     }
 
-                    // 5. --window-width <pixels> & --window-height <pixels>
+                    // 12. --window-width <pixels> & --window-height <pixels>
                     CliCard {
                         optFlag: "--window-width <px>  /  --window-height <px>"
                         optParams: qsTr("Width and height in integer pixels")
                         optBadge: qsTr("Window Geometry")
                         badgeColor: "#F39C12"
-                        description: qsTr("Forces the application window to initialize with exact pixel dimensions, overriding previously saved project geometry. Minimum dimensions are 640x480.")
+                        description: qsTr("Sets initial window width/height in pixels (minimum 640x480), overriding saved project geometry.")
                         exampleCommand: "./CasterSoundboard --window-width 1920 --window-height 1080"
                     }
 
-                    // 5b. -f, --fullscreen
+                    // 13. -f, --fullscreen
                     CliCard {
                         optFlag: "-f, --fullscreen"
                         optParams: qsTr("Flag (no arguments)")
                         optBadge: qsTr("Window Geometry")
                         badgeColor: "#F39C12"
-                        description: qsTr("Launches Caster Soundboard directly in fullscreen mode. Fullscreen can also be toggled dynamically at any time using the F11 keyboard shortcut.")
+                        description: qsTr("Launches directly in fullscreen mode (toggle anytime with F11).")
                         exampleCommand: "./CasterSoundboard -f"
-                    }
-
-                    // 6. --open-drawer
-                    CliCard {
-                        optFlag: "--open-drawer"
-                        optParams: qsTr("Flag (no arguments)")
-                        optBadge: qsTr("Drawer & Editing")
-                        badgeColor: "#3498DB"
-                        description: qsTr("Opens the sound tile settings drawer immediately upon launch. Useful for quick inspection, cue editing, volume configuration, and color selection.")
-                        exampleCommand: "./CasterSoundboard --open-drawer"
-                    }
-
-                    // 7. --drawer-index <index>
-                    CliCard {
-                        optFlag: "--drawer-index <index>"
-                        optParams: qsTr("Integer (0 to 11)")
-                        optBadge: qsTr("Drawer & Editing")
-                        badgeColor: "#3498DB"
-                        description: qsTr("Used in combination with --open-drawer to select which sound tile on the active tab is opened for editing.")
-                        exampleCommand: "./CasterSoundboard --open-drawer --drawer-index 2"
-                    }
-
-                    // 8. --scroll-cue
-                    CliCard {
-                        optFlag: "--scroll-cue"
-                        optParams: qsTr("Flag (no arguments)")
-                        optBadge: qsTr("Drawer & Editing")
-                        badgeColor: "#3498DB"
-                        description: qsTr("Opens the settings drawer and automatically scrolls down to the interactive Cue In / Cue Out & Waveform editor on startup.")
-                        exampleCommand: "./CasterSoundboard --open-drawer --drawer-index 0 --scroll-cue"
-                    }
-
-                    // 9. --test-seek-ms <ms>
-                    CliCard {
-                        optFlag: "--test-seek-ms <ms>"
-                        optParams: qsTr("Playback position in milliseconds")
-                        optBadge: qsTr("Audio Testing")
-                        badgeColor: "#E67E22"
-                        description: qsTr("Immediately seeks playback on Tile 0 to the specified millisecond offset. Used for visual progress confirmation, waveform playback verification, and automated tests.")
-                        exampleCommand: "./CasterSoundboard --test-seek-ms 4500"
-                    }
-
-                    // 10. --open-hotkey-prompt
-                    CliCard {
-                        optFlag: "--open-hotkey-prompt"
-                        optParams: qsTr("Flag (no arguments)")
-                        optBadge: qsTr("Dialogs")
-                        badgeColor: "#9B59B6"
-                        description: qsTr("Pops up the modal Tile Hotkey Assignment dialog on launch, allowing immediate key assignment or automated dialog verification.")
-                        exampleCommand: "./CasterSoundboard --open-hotkey-prompt"
-                    }
-
-                    // 11. --open-tab-hotkey-prompt
-                    CliCard {
-                        optFlag: "--open-tab-hotkey-prompt"
-                        optParams: qsTr("Flag (no arguments)")
-                        optBadge: qsTr("Dialogs")
-                        badgeColor: "#9B59B6"
-                        description: qsTr("Pops up the modal Tab Hotkey Assignment dialog on launch for configuring the keyboard shortcut of the active soundboard tab.")
-                        exampleCommand: "./CasterSoundboard --open-tab-hotkey-prompt"
-                    }
-
-                    // 12. --open-action-hotkey-prompt <action>
-                    CliCard {
-                        optFlag: "--open-action-hotkey-prompt <action>"
-                        optParams: qsTr("'stopAll' | 'ducking'")
-                        optBadge: qsTr("Emergency Hotkeys")
-                        badgeColor: "#9B59B6"
-                        description: qsTr("Opens the global emergency shortcut assignment dialog for either the Stop All Sounds panic button or the Audio Ducking toggle (separate from Push-to-Talk automation).")
-                        exampleCommand: "./CasterSoundboard --open-action-hotkey-prompt stopAll"
-                    }
-
-                    // 13. --open-ptt-prompt
-                    CliCard {
-                        optFlag: "--open-ptt-prompt"
-                        optParams: qsTr("Flag (no arguments)")
-                        optBadge: qsTr("Push-to-Talk")
-                        badgeColor: "#3B82F6"
-                        description: qsTr("Opens the Push-to-Talk (PTT) & Mic Automation configuration dialog on launch. Configure Discord PTT keys, lead-in/tail buffers, and tab assignments.")
-                        exampleCommand: "./CasterSoundboard --open-ptt-prompt"
-                    }
-
-                    // 14. --open-delete-tab-prompt
-                    CliCard {
-                        optFlag: "--open-delete-tab-prompt"
-                        optParams: qsTr("Flag (no arguments)")
-                        optBadge: qsTr("Dialogs")
-                        badgeColor: "#E74C3C"
-                        description: qsTr("Opens the Delete Tab confirmation dialog on launch. Demonstrates the safety guard preventing accidental loss of tab tiles.")
-                        exampleCommand: "./CasterSoundboard --open-delete-tab-prompt"
                     }
 
                     // 14. -h, --help & -v, --version
@@ -555,7 +465,7 @@ Item {
                         optParams: qsTr("Standard help flags")
                         optBadge: qsTr("Standard Info")
                         badgeColor: "#7F8C8D"
-                        description: qsTr("Prints command line usage syntax, full Qt options (--help-all), or current software version to standard output and exits.")
+                        description: qsTr("Prints CLI usage syntax, full Qt options (--help-all), or version info and exits.")
                         exampleCommand: "./CasterSoundboard --help"
                     }
 
@@ -586,13 +496,13 @@ Item {
                             ColumnLayout {
                                 spacing: 4
                                 Text {
-                                    text: qsTr("1. Automated Studio Launch (Project + Remote OSC Server Active):")
+                                    text: qsTr("1. Autostart Hidden in System Tray + Web Remote:")
                                     color: "#DDDDDD"
                                     font.bold: true
                                     font.pointSize: 9
                                 }
                                 TerminalBox {
-                                    commandText: "./CasterSoundboard ~/Shows/MorningShow.caster --auto-start-osc"
+                                    commandText: "./CasterSoundboard ~/Shows/Live.caster --start-minimized --auto-start-web"
                                 }
                             }
 
@@ -600,7 +510,21 @@ Item {
                             ColumnLayout {
                                 spacing: 4
                                 Text {
-                                    text: qsTr("2. Launch Directly into Audio Routing View at Full HD 1080p:")
+                                    text: qsTr("2. Headless Studio Server (Web Remote + OSC + MCP):")
+                                    color: "#DDDDDD"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                }
+                                TerminalBox {
+                                    commandText: "./CasterSoundboard ~/Shows/Live.caster --headless --auto-start-osc --auto-start-mcp"
+                                }
+                            }
+
+                            // Recipe 3
+                            ColumnLayout {
+                                spacing: 4
+                                Text {
+                                    text: qsTr("3. Launch Directly into Audio Routing View at 1080p:")
                                     color: "#DDDDDD"
                                     font.bold: true
                                     font.pointSize: 9
@@ -609,18 +533,114 @@ Item {
                                     commandText: "./CasterSoundboard --view 1 --window-width 1920 --window-height 1080"
                                 }
                             }
+                        }
+                    }
 
-                            // Recipe 3
-                            ColumnLayout {
-                                spacing: 4
-                                Text {
-                                    text: qsTr("3. Headless Automated UI Verification / Image Snapshot:")
-                                    color: "#DDDDDD"
-                                    font.bold: true
-                                    font.pointSize: 9
+                    // Desktop System Tray & Autostart Visual Card
+                    Rectangle {
+                        visible: root.searchQuery === "" ||
+                                 "tray minimized close autostart dbus statusnotifieritem".indexOf(root.searchQuery) !== -1
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: trayInfoCol.implicitHeight + 28
+                        radius: 8
+                        color: "#222528"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: trayInfoCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("DESKTOP SYSTEM TRAY & AUTOSTART")
+                                color: "#10B981"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: trayC1.implicitHeight + 22
+                                    implicitHeight: trayC1.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: trayC1
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: trayB1.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#064E3B"; border.color: "#10B981"; border.width: 1
+                                            Text { id: trayB1; anchors.centerIn: parent; text: qsTr("Tray Icon"); color: "#6EE7B7"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Native D-Bus (StatusNotifierItem) tray menu for 1-click Show/Hide, Stop All, Ducking, and Hotkey Mute.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
                                 }
-                                TerminalBox {
-                                    commandText: "./CasterSoundboard ~/Shows/Live.caster --view 0 -s /tmp/soundboard_ui.png"
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: trayC2.implicitHeight + 22
+                                    implicitHeight: trayC2.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: trayC2
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: trayB2.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#2B1B4A"; border.color: "#8E2DE2"; border.width: 1
+                                            Text { id: trayB2; anchors.centerIn: parent; text: qsTr("Close-to-Tray"); color: "#D8B4FE"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Enable in Preferences → Desktop & System Tray to keep Caster running when closing the window.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: trayC3.implicitHeight + 22
+                                    implicitHeight: trayC3.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: trayC3
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: trayB3.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#172554"; border.color: "#3B82F6"; border.width: 1
+                                            Text { id: trayB3; anchors.centerIn: parent; text: qsTr("Silent Autostart"); color: "#93C5FD"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Pass --start-minimized in your desktop autostart entry to launch tucked cleanly into the tray.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -673,6 +693,8 @@ Item {
 
                             ShortcutRow { key: "Ctrl+Space"; action: qsTr("Panic Button: Stop all playing sounds across all tabs") }
                             ShortcutRow { key: "Ctrl+D"; action: qsTr("Toggle Audio Ducking (attenuates volume for voice-over)") }
+                            ShortcutRow { key: "Ctrl+F"; action: qsTr("Filter tiles on the active sound bank by name or hotkey") }
+                            ShortcutRow { key: "Ctrl+Tab / Ctrl+Shift+Tab"; action: qsTr("Switch to next / previous sound bank tab") }
                             ShortcutRow { key: "F11"; action: qsTr("Toggle Fullscreen mode") }
                             ShortcutRow { key: "Ctrl+N"; action: qsTr("Create a new soundboard project") }
                             ShortcutRow { key: "Ctrl+O"; action: qsTr("Open an existing .caster project file") }
@@ -682,6 +704,153 @@ Item {
                             ShortcutRow { key: "Ctrl+W"; action: qsTr("Delete / close the current soundboard tab") }
                             ShortcutRow { key: "1 - 9"; action: qsTr("Quick-switch to Tab 1–9 (Mode B) or trigger all-tab sound tile hotkeys (Mode A)") }
                             ShortcutRow { key: "🎙️ PTT (Top Bar)"; action: qsTr("Open Push-to-Talk & Mic Automation dialog (or right-click any sound tab)") }
+                        }
+                    }
+
+                    // Shared Hotkey Behavior Visual Card
+                    Rectangle {
+                        visible: root.searchQuery === "" ||
+                                 "shared hotkey behavior cycle next play random play all first match".indexOf(root.searchQuery) !== -1
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: sharedHotkeyCol.implicitHeight + 28
+                        radius: 8
+                        color: "#222528"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: sharedHotkeyCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 10
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Text {
+                                    text: qsTr("SHARED HOTKEY BEHAVIOR")
+                                    color: "#8E2DE2"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                    font.letterSpacing: 1.0
+                                }
+                                Text {
+                                    text: qsTr("When multiple tiles share one key (Preferences → Shared Hotkey Behavior):")
+                                    color: "#9AA0A6"
+                                    font.pointSize: 8.5
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: shmC1.implicitHeight + 22
+                                    implicitHeight: shmC1.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: shmC1
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: shmB1.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#2B1B4A"; border.color: "#8E2DE2"; border.width: 1
+                                            Text { id: shmB1; anchors.centerIn: parent; text: qsTr("First Match"); color: "#D8B4FE"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Triggers the first matching tile.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: shmC2.implicitHeight + 22
+                                    implicitHeight: shmC2.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: shmC2
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: shmB2.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#172554"; border.color: "#3B82F6"; border.width: 1
+                                            Text { id: shmB2; anchors.centerIn: parent; text: qsTr("Cycle Next"); color: "#93C5FD"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Round-robins to the next clip each press.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: shmC3.implicitHeight + 22
+                                    implicitHeight: shmC3.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: shmC3
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: shmB3.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#451A03"; border.color: "#F59E0B"; border.width: 1
+                                            Text { id: shmB3; anchors.centerIn: parent; text: qsTr("Play Random"); color: "#FCD34D"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Picks a random clip from the group.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: shmC4.implicitHeight + 22
+                                    implicitHeight: shmC4.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: shmC4
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: shmB4.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#064E3B"; border.color: "#10B981"; border.width: 1
+                                            Text { id: shmB4; anchors.centerIn: parent; text: qsTr("Play All"); color: "#6EE7B7"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Layers all matching clips simultaneously.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1487,6 +1656,167 @@ Item {
                         }
                     }
 
+                    // 2b. 3-Channel Live Mixer & LUFS Loudness Normalization
+                    Rectangle {
+                        visible: root.searchQuery === "" ||
+                                 "mixer meter mic sfx mon monitor lufs normalize loudness slim compact volume mute".indexOf(root.searchQuery) !== -1
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: mixerLufsCol.implicitHeight + 28
+                        radius: 8
+                        color: "#222528"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: mixerLufsCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("3-CHANNEL LIVE MIXER & LUFS LOUDNESS")
+                                color: "#A855F7"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: mxC1.implicitHeight + 22
+                                    implicitHeight: mxC1.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: mxC1
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: mxB1.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#172554"; border.color: "#3B82F6"; border.width: 1
+                                            Text { id: mxB1; anchors.centerIn: parent; text: qsTr("MIC • 0–150%"); color: "#93C5FD"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Hardware mic mix gain + instant mute into Virtual Mic.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: mxC2.implicitHeight + 22
+                                    implicitHeight: mxC2.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: mxC2
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: mxB2.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#2B1B4A"; border.color: "#A855F7"; border.width: 1
+                                            Text { id: mxB2; anchors.centerIn: parent; text: qsTr("SFX • 0–150%"); color: "#E9D5FF"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Soundboard clip level into Virtual Mic (0–100% direct playback).")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: mxC3.implicitHeight + 22
+                                    implicitHeight: mxC3.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: mxC3
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: mxB3.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#451A03"; border.color: "#F59E0B"; border.width: 1
+                                            Text { id: mxB3; anchors.centerIn: parent; text: qsTr("MON • 0–150%"); color: "#FCD34D"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Headphones monitor volume + mute (your own voice excluded).")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: mxFoot1.implicitHeight + 16
+                                    implicitHeight: mxFoot1.implicitHeight + 16
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#2C3036"
+                                    border.width: 1
+                                    RowLayout {
+                                        id: mxFoot1
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; anchors.margins: 10
+                                        spacing: 8
+                                        Text { text: "🎚️"; font.pixelSize: 13 }
+                                        Text {
+                                            text: qsTr("<b>Bottom Bar Layouts:</b> Switch between <b>Compact 2-Row</b> (default) and <b>Slim 1-Row</b> in Preferences.")
+                                            textFormat: Text.RichText
+                                            color: "#CCCCCC"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: mxFoot2.implicitHeight + 16
+                                    implicitHeight: mxFoot2.implicitHeight + 16
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#2C3036"
+                                    border.width: 1
+                                    RowLayout {
+                                        id: mxFoot2
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; anchors.margins: 10
+                                        spacing: 8
+                                        Text { text: "⚖️"; font.pixelSize: 13 }
+                                        Text {
+                                            text: qsTr("<b>LUFS Auto-Normalization:</b> EBU R128 loudness matching (-24 to -6 LUFS, default -14 LUFS) via ffmpeg.")
+                                            textFormat: Text.RichText
+                                            color: "#CCCCCC"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 3. Discord & VoIP Configuration Checklist Card
                     Rectangle {
                         Layout.fillWidth: true
@@ -2151,7 +2481,7 @@ Item {
                             spacing: 12
 
                             Text {
-                                text: qsTr("Caster Soundboard features an embedded HTTP and Server-Sent Events (SSE) server. Any smartphone, tablet (iPad/Android), or secondary laptop on your local Wi-Fi / Ethernet can act as a wireless touch-pad control surface:")
+                                text: qsTr("Control Caster Soundboard wirelessly from any phone, tablet, or browser on your LAN via HTTP + Server-Sent Events:")
                                 color: "#AAAAAA"
                                 font.pointSize: 9
                                 wrapMode: Text.WordWrap
@@ -2162,23 +2492,126 @@ Item {
                                 commandText: "http://<computer-ip>:5052  (Default credentials: caster / caster)"
                             }
 
-                            Text {
-                                text: qsTr("• <b>Touch Surface Grid:</b> Displays all active soundboard tabs with their authentic colors, labels, and hotkey badges. Tapping any tile triggers or stops playback on your host computer.\n• <b>Live Status Synchronization:</b> Powered by Server-Sent Events (SSE), all connected browsers receive instant state updates with green glowing halos for playing sounds and amber for paused audio.\n• <b>Panic & Ducking Controls:</b> Dedicated 'Stop All' panic button and 'Ducking' toggle are fixed at the top of the browser view.\n• <b>Browser Keyboard Hotkeys:</b> Whenever the browser tab has focus on a device with a physical keyboard, pressing <kbd>Space</kbd> executes Stop All, <kbd>D</kbd> toggles Ducking, and tile hotkey letters trigger sound tiles.\n• <b>Security Hardened:</b> HTTP Basic Authentication protects all endpoints. State-changing requests enforce the custom <code>X-Caster-Remote: 1</code> header to prevent cross-origin abuse.")
-                                color: "#CCCCCC"
-                                font.pointSize: 9
-                                textFormat: Text.RichText
-                                wrapMode: Text.WordWrap
+                            GridLayout {
                                 Layout.fillWidth: true
-                                lineHeight: 1.2
+                                columns: 2
+                                columnSpacing: 10
+                                rowSpacing: 10
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: webC1.implicitHeight + 22
+                                    implicitHeight: webC1.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: webC1
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: webB1.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#064E3B"; border.color: "#10B981"; border.width: 1
+                                            Text { id: webB1; anchors.centerIn: parent; text: qsTr("Touch Grid & Live SSE"); color: "#6EE7B7"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Authentic tile colors, playing halos, Ducking & Stop All, and instant desktop sync.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: webC2.implicitHeight + 22
+                                    implicitHeight: webC2.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: webC2
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: webB2.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#2B1B4A"; border.color: "#A855F7"; border.width: 1
+                                            Text { id: webB2; anchors.centerIn: parent; text: qsTr("3-Channel Mixer Drawer"); color: "#E9D5FF"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Tap Mixer in the header for live MIC, SFX, and MON mute toggles & volume sliders.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: webC3.implicitHeight + 22
+                                    implicitHeight: webC3.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: webC3
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: webB3.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#172554"; border.color: "#3B82F6"; border.width: 1
+                                            Text { id: webB3; anchors.centerIn: parent; text: qsTr("Instant Tile Filter"); color: "#93C5FD"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("Press Ctrl+F or / (or tap the search bar) to filter sound tiles by name or hotkey.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: webC4.implicitHeight + 22
+                                    implicitHeight: webC4.implicitHeight + 22
+                                    radius: 6
+                                    color: "#181A1D"
+                                    border.color: "#33383E"
+                                    border.width: 1
+                                    ColumnLayout {
+                                        id: webC4
+                                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+                                        spacing: 6
+                                        Rectangle {
+                                            implicitWidth: webB4.implicitWidth + 12; height: 20; radius: 10
+                                            color: "#451A03"; border.color: "#F59E0B"; border.width: 1
+                                            Text { id: webB4; anchors.centerIn: parent; text: qsTr("Protected Endpoints"); color: "#FCD34D"; font.bold: true; font.pointSize: 8 }
+                                        }
+                                        Text {
+                                            text: qsTr("HTTP Basic Auth + X-Caster-Remote: 1 CSRF protection on all POST actions.")
+                                            color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
+                                        }
+                                    }
+                                }
                             }
 
                             OscRow { method: "GET /"; desc: qsTr("Serves the single-page responsive touch interface") }
-                            OscRow { method: "GET /api/state"; desc: qsTr("Returns JSON snapshot of all tabs, tiles, and playback states") }
+                            OscRow { method: "GET /api/state"; desc: qsTr("Returns JSON snapshot of tabs, tiles, playback states, and mixer levels") }
                             OscRow { method: "GET /events"; desc: qsTr("Server-Sent Events push stream for instant state synchronization") }
                             OscRow { method: "POST /api/toggle/<tab>/<tile>"; desc: qsTr("Toggles playback on a specific sound tile") }
                             OscRow { method: "POST /api/stopAll"; desc: qsTr("Panic-stops all playing sounds across all tabs") }
                             OscRow { method: "POST /api/duck"; desc: qsTr("Toggles audio ducking attenuation") }
                             OscRow { method: "POST /api/tab/<tab>"; desc: qsTr("Switches the active soundboard tab") }
+                            OscRow { method: "POST /api/mixer/<channel>/mute"; desc: qsTr("Toggles mute on mic, sfx, or monitor") }
+                            OscRow { method: "POST /api/mixer/<channel>/volume/<0-150>"; desc: qsTr("Sets channel volume percentage (0–100 for direct SFX)") }
                         }
                     }
                 }
@@ -2228,7 +2661,7 @@ Item {
                             spacing: 12
 
                             Text {
-                                text: qsTr("Caster Soundboard features a native <b>Model Context Protocol (MCP)</b> server implementing the official JSON-RPC 2.0 specification over HTTP/Server-Sent Events (SSE) and stdio. AI assistants such as <b>Claude Desktop</b>, <b>Antigravity</b>, and <b>Cursor</b> can directly inspect soundboard state, trigger sound effects, duck audio during live speech, adjust volumes, and query virtual audio routing:")
+                                text: qsTr("Native JSON-RPC 2.0 <b>Model Context Protocol (MCP)</b> server over HTTP/SSE and stdio for <b>Claude Desktop</b>, <b>Antigravity</b>, and <b>Cursor</b>—supporting state snapshots, tile playback, 3-channel mixer control, ducking, and LUFS loudness normalization:")
                                 color: "#AAAAAA"
                                 font.pointSize: 9
                                 textFormat: Text.RichText

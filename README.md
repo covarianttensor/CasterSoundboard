@@ -56,7 +56,7 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ![Audio Devices and Virtual Microphone Flow](docs/img/screenshot_audio_routing.png)
 
 ### Touch-Friendly Web Remote Surface
-> Responsive local HTTP/SSE control surface for triggering sounds, panic-stopping, and ducking audio from any phone, tablet, or browser on your local network.
+> Responsive local HTTP/SSE control surface for triggering sounds, filtering clips (`Ctrl+F`), adjusting the collapsible **3-channel mixer drawer** (`MIC` / `SFX` / `MON`), panic-stopping, and ducking audio from any phone, tablet, or browser.
 
 <p align="center">
   <img src="docs/img/screenshot_web_remote.png" alt="Local Web Remote Control Surface" width="600">
@@ -98,10 +98,10 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 - **Push-to-Talk (PTT) & Mic Automation**: Kernel-level `/dev/uinput` virtual keyboard automation that automatically keys up Discord, OBS, or in-game PTT (or toggles mic mute) during sound playback with customizable pre/post delay buffers.
 - **Audio Ducking**: Automatically attenuates soundboard playback volume with assignable shortcuts (`Ctrl+D`) so host commentary cuts through cleanly.
 - **Panic Button**: Instant stop-all shortcut (`Ctrl+Space`) to silence all active audio channels immediately and release any active PTT transmissions.
-- **Web Remote Control Surface**: Built-in HTTP server (`port 5052`) providing a touch-friendly web remote accessible from any smartphone, tablet, or secondary display on your local network.
-- **Model Context Protocol (MCP)**: Native JSON-RPC 2.0 MCP server (`port 5055` / stdio) allowing AI assistants (Claude Desktop, Antigravity, Cursor) to inspect soundboard state, trigger clips, manage live audio ducking, and adjust volumes.
+- **Web Remote Control Surface**: Built-in HTTP/SSE server (`port 5052`) with live tile search (`Ctrl+F`), real-time playback halos, and a collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders) accessible from any smartphone or browser on your local network.
+- **Model Context Protocol (MCP)**: Native JSON-RPC 2.0 MCP server (`port 5055` / stdio) with 9 tools allowing AI assistants (Claude Desktop, Antigravity, Cursor) to inspect soundboard state, trigger clips, control ducking, adjust the 3-channel mixer (`caster_set_mixer`), and configure EBU R128 LUFS auto-normalization (`caster_set_normalization`).
 - **Open Sound Control (OSC)**: Two-way OSC UDP server (`port 8000`) compatible with TouchOSC (includes bundled layouts in [`TouchOSC-Layouts/`](TouchOSC-Layouts/)).
-- **Headless Mode**: Run as a low-overhead background audio server on dedicated studio machines using `--headless`.
+- **Headless Mode & Tray Autostart**: Run as a zero-GUI background audio server (`--headless`), or launch tucked silently into your system tray (`--start-minimized`).
 
 ---
 

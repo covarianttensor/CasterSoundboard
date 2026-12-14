@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QTcpSocket>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -58,6 +59,7 @@ private:
 private slots:
     void initTestCase()
     {
+        QStandardPaths::setTestModeEnabled(true);
         QSettings s("JupiterBroadcasting", "CasterSoundboard");
         s.setValue("web/port", 15052);
         s.setValue("web/bindAddress", "127.0.0.1");
@@ -329,6 +331,9 @@ private slots:
         QCOMPARE(project.masterVolume(), 0.65);
 
         // 3. MIC and MON channels
+        routing.setMicPassthroughMuted(false);
+        routing.setMonitorMuted(false);
+        routing.setSfxToMicMuted(false);
         QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/mic/mute", postHeaders).startsWith("HTTP/1.1 204 No Content"));
         QVERIFY(routing.micPassthroughMuted());
         QVERIFY(sendHttpRequest(15052, "POST", "/api/mixer/mic/volume/125", postHeaders).startsWith("HTTP/1.1 204 No Content"));
