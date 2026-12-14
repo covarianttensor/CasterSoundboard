@@ -7,6 +7,7 @@ Rectangle {
     id: root
 
     property var tile: null
+    property QtObject boundVideoTile: null
     property real scaleFactor: (typeof projectController !== "undefined") ? projectController.tileScale : 1.0
     property int tabIndex: -1
     property int tileIndex: -1
@@ -48,9 +49,31 @@ Rectangle {
         return Math.max(0.0, Math.min(1.0, tile.positionMs / tile.durationMs));
     }
 
+    function syncVideoOutput() {
+        if (boundVideoTile && boundVideoTile !== tile) {
+            if (boundVideoTile.videoOutput === videoOutput) {
+                boundVideoTile.setVideoOutput(null);
+            }
+            boundVideoTile = null;
+        }
+        if (tile && typeof videoOutput !== "undefined" && videoOutput) {
+            tile.setVideoOutput(videoOutput);
+            boundVideoTile = tile;
+        }
+    }
+
     onTileChanged: {
+        syncVideoOutput();
         if (waveformCanvas) waveformCanvas.requestPaint();
         if (playedWaveformCanvas) playedWaveformCanvas.requestPaint();
+        if (volumeSlider) volumeSlider.value = tile ? tile.volume : 1.0;
+    }
+
+    Component.onDestruction: {
+        if (boundVideoTile && boundVideoTile.videoOutput === videoOutput) {
+            boundVideoTile.setVideoOutput(null);
+        }
+        boundVideoTile = null;
     }
 
     // Background Layer Container
@@ -77,9 +100,7 @@ Rectangle {
             clip: true
 
             Component.onCompleted: {
-                if (tile) {
-                    tile.setVideoOutput(videoOutput);
-                }
+                root.syncVideoOutput();
             }
         }
 

@@ -126,9 +126,29 @@ private slots:
         QCOMPARE(tile.hasVideo(), false);
         QCOMPARE(tile.videoOutput(), nullptr);
 
-        QObject dummyOutput;
-        tile.setVideoOutput(&dummyOutput);
-        QCOMPARE(tile.videoOutput(), &dummyOutput);
+        QSignalSpy outputSpy(&tile, &SoundTileController::videoOutputChanged);
+        QObject dummyOutput1;
+        QObject dummyOutput2;
+
+        // Attach first VideoOutput
+        tile.setVideoOutput(&dummyOutput1);
+        QCOMPARE(tile.videoOutput(), &dummyOutput1);
+        QCOMPARE(outputSpy.count(), 1);
+
+        // Re-attaching the same output must be idempotent
+        tile.setVideoOutput(&dummyOutput1);
+        QCOMPARE(tile.videoOutput(), &dummyOutput1);
+        QCOMPARE(outputSpy.count(), 1);
+
+        // Re-binding to a second VideoOutput updates and emits
+        tile.setVideoOutput(&dummyOutput2);
+        QCOMPARE(tile.videoOutput(), &dummyOutput2);
+        QCOMPARE(outputSpy.count(), 2);
+
+        // Detaching clears videoOutput
+        tile.setVideoOutput(nullptr);
+        QCOMPARE(tile.videoOutput(), nullptr);
+        QCOMPARE(outputSpy.count(), 3);
     }
 
     void testScrubbingAndSeeking()

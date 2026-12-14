@@ -985,10 +985,11 @@ bool SoundTileController::fromJson(const QJsonObject &json)
 
 void SoundTileController::setVideoOutput(QObject *output)
 {
-    if (m_player) {
-        m_player->setVideoOutput(output);
-        emit videoOutputChanged();
-    }
+    if (!m_player || m_player->videoOutput() == output)
+        return;
+
+    m_player->setVideoOutput(output);
+    emit videoOutputChanged();
 }
 
 QObject* SoundTileController::videoOutput() const
