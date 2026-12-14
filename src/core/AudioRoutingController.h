@@ -6,6 +6,7 @@
 #include <QStringList>
 #include <QVector>
 #include <QMap>
+#include <QTimer>
 
 #include "AudioDeviceController.h"
 
@@ -31,6 +32,9 @@ class AudioRoutingController : public QObject
 
     Q_PROPERTY(bool mixMicrophone READ mixMicrophone WRITE setMixMicrophone NOTIFY configurationChanged)
     Q_PROPERTY(bool monitorSoundboard READ monitorSoundboard WRITE setMonitorSoundboard NOTIFY configurationChanged)
+    Q_PROPERTY(qreal monitorVolume READ monitorVolume WRITE setMonitorVolume NOTIFY mixerChanged)
+    Q_PROPERTY(bool monitorMuted READ monitorMuted WRITE setMonitorMuted NOTIFY mixerChanged)
+    Q_PROPERTY(bool micPassthroughMuted READ micPassthroughMuted WRITE setMicPassthroughMuted NOTIFY mixerChanged)
     Q_PROPERTY(bool useAsDefaultInput READ useAsDefaultInput WRITE setUseAsDefaultInput NOTIFY configurationChanged)
     Q_PROPERTY(QString virtualMicName READ virtualMicName WRITE setVirtualMicName NOTIFY configurationChanged)
 
@@ -72,6 +76,17 @@ public:
     bool monitorSoundboard() const { return m_monitorSoundboard; }
     void setMonitorSoundboard(bool mon);
 
+    qreal monitorVolume() const { return m_monitorVolume; }
+    void setMonitorVolume(qreal vol);
+
+    bool monitorMuted() const { return m_monitorMuted; }
+    void setMonitorMuted(bool muted);
+    Q_INVOKABLE void toggleMonitorMuted();
+
+    bool micPassthroughMuted() const { return m_micPassthroughMuted; }
+    void setMicPassthroughMuted(bool muted);
+    Q_INVOKABLE void toggleMicPassthroughMuted();
+
     bool useAsDefaultInput() const { return m_useAsDefaultInput; }
     void setUseAsDefaultInput(bool def);
 
@@ -96,6 +111,7 @@ signals:
     void diagnosticsLogChanged();
     void devicesChanged();
     void configurationChanged();
+    void mixerChanged();
     void selectedRecoveryDeviceChanged();
     void errorChanged();
 
@@ -111,6 +127,8 @@ private:
     void updateEndpointLists(const QVector<Audio::Endpoint> &endpoints,
                              const QString &defaultOutputId = QString(),
                              const QString &defaultInputId = QString());
+    Audio::Configuration buildConfiguration() const;
+    void dispatchMixerUpdate();
     QString endpointIdForLabel(const QString &label, bool isInput) const;
     QString labelForEndpointId(const QString &id, bool isInput) const;
 
@@ -140,9 +158,13 @@ private:
 
     bool m_mixMicrophone{true};
     bool m_monitorSoundboard{true};
+    qreal m_monitorVolume{1.0};
+    bool m_monitorMuted{false};
+    bool m_micPassthroughMuted{false};
     bool m_useAsDefaultInput{false};
     bool m_testingRoutingActive{false};
     QString m_virtualMicName{"Caster Soundboard Mic"};
+    QTimer m_mixerDebounceTimer;
 };
 
 #endif // AUDIOROUTINGCONTROLLER_H

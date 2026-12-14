@@ -21,6 +21,7 @@ public:
     Result stopManagedRouting() override;
     Result status() override;
     Result routePlayback(qint64 processId) override;
+    Result updateMixer(const Configuration &) override;
     Plan validateRecovery(const QString &endpointId) override;
     Result recoverDevice(const Plan &) override;
     Plan validateServiceRestart() override;

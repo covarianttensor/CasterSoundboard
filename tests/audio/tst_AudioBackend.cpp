@@ -84,6 +84,7 @@ struct FakeServer {
             defaultSource=a[1]; return {true, {}, {}};
         }
         if(a[0]=="move-sink-input") return {true,{}, {}};
+        if(a[0]=="set-sink-input-volume" || a[0]=="set-sink-input-mute") return {true,{}, {}};
         return {false,{},"Unimplemented fake command: "+a.join(' ')};
     }
     Configuration config() {
@@ -652,6 +653,53 @@ private slots:
         // Genuine server errors must still fail loudly
         failReason = "Connection failure: Connection refused";
         QVERIFY(!b.routePlayback(1234).ok);
+
+        QVERIFY(b.stopManagedRouting().ok);
+    }
+    void mixerRoleTagsAndLiveUpdate() {
+        FakeServer f;
+        PulseCompatBackend b([&](const QStringList &a) { return f.run(a); });
+        auto cfg = f.config();
+        QVERIFY(b.apply(b.validateConfiguration(cfg)).ok);
+
+        // Verify loopback module arguments tag distinct caster.role properties
+        QStringList loopArgs;
+        for (const auto &v : f.lists["modules"]) {
+            const auto m = v.toObject();
+            if (m["name"].toString() == "module-loopback") {
+                loopArgs << m["argument"].toString();
+            }
+        }
+        QCOMPARE(loopArgs.size(), 3);
+        QVERIFY(loopArgs.join('\n').contains("caster.role=sfx_to_mic"));
+        QVERIFY(loopArgs.join('\n').contains("caster.role=mic_passthrough"));
+        QVERIFY(loopArgs.join('\n').contains("caster.role=sfx_monitor"));
+
+        // Extract the generated caster.owner token from one module's arguments
+        QRegularExpression tokenRe("caster\\.owner=([^\\s\\\"]+)");
+        auto match = tokenRe.match(loopArgs.first());
+        QVERIFY(match.hasMatch());
+        const QString ownerToken = match.captured(1);
+
+        // Populate fake sink-inputs for sfx_monitor (idx 101), mic_passthrough (idx 102), and foreign (idx 103)
+        f.lists["sink-inputs"] = QJsonArray{
+            QJsonObject{{"index", 101}, {"properties", QJsonObject{{"caster.owner", ownerToken}, {"caster.role", "sfx_monitor"}}}},
+            QJsonObject{{"index", 102}, {"properties", QJsonObject{{"caster.owner", ownerToken}, {"caster.role", "mic_passthrough"}}}},
+            QJsonObject{{"index", 103}, {"properties", QJsonObject{{"caster.owner", "other-app"}, {"caster.role", "sfx_monitor"}}}}
+        };
+
+        f.mutations.clear();
+        cfg.monitorVolume = 0.75;
+        cfg.monitorMuted = true;
+        cfg.micPassthroughMuted = true;
+        QVERIFY(b.updateMixer(cfg).ok);
+
+        QVERIFY(f.mutations.contains("set-sink-input-volume 101 75%"));
+        QVERIFY(f.mutations.contains("set-sink-input-mute 101 1"));
+        QVERIFY(f.mutations.contains("set-sink-input-mute 102 1"));
+        for (const QString &cmd : f.mutations) {
+            QVERIFY(!cmd.contains(" 103 "));
+        }
 
         QVERIFY(b.stopManagedRouting().ok);
     }

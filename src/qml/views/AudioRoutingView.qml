@@ -549,6 +549,49 @@ Item {
                                                 Behavior on color { ColorAnimation { duration: 180 } }
                                             }
                                             Rectangle {
+                                                id: micMutePill
+                                                readonly property bool isMuted: typeof audioRoutingController !== "undefined" && audioRoutingController.micPassthroughMuted
+                                                Layout.alignment: Qt.AlignVCenter
+                                                Layout.preferredWidth: micMuteTxt.implicitWidth + 14
+                                                Layout.preferredHeight: 20
+                                                implicitWidth: Layout.preferredWidth
+                                                implicitHeight: 20
+                                                radius: 4
+                                                color: isMuted
+                                                       ? (micMuteHover.hovered ? "#5C1E24" : "#3F171B")
+                                                       : (micMuteHover.hovered ? "#253147" : "#182132")
+                                                border.color: isMuted ? "#E74C3C" : (micMuteHover.hovered ? "#3B82F6" : "#2B3D5B")
+                                                border.width: 1
+                                                Behavior on color { ColorAnimation { duration: 150 } }
+                                                Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                                                HoverHandler {
+                                                    id: micMuteHover
+                                                    cursorShape: Qt.PointingHandCursor
+                                                }
+                                                TapHandler {
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onTapped: {
+                                                        if (typeof audioRoutingController !== "undefined") {
+                                                            audioRoutingController.toggleMicPassthroughMuted();
+                                                        }
+                                                    }
+                                                }
+                                                ToolTip.visible: micMuteHover.hovered
+                                                ToolTip.text: isMuted
+                                                    ? qsTr("Microphone passthrough to Virtual Mic is muted (Click to unmute)")
+                                                    : qsTr("Quick-mute physical microphone in the Virtual Mic mix")
+
+                                                Text {
+                                                    id: micMuteTxt
+                                                    anchors.centerIn: parent
+                                                    text: micMutePill.isMuted ? qsTr("🔇 Mic Muted") : qsTr("🎙 Mute Mic")
+                                                    color: micMutePill.isMuted ? "#FCA5A5" : "#93C5FD"
+                                                    font.pointSize: 8
+                                                    font.bold: true
+                                                }
+                                            }
+                                            Rectangle {
                                                 Layout.alignment: Qt.AlignVCenter
                                                 Layout.preferredWidth: micBadgeTxt.implicitWidth + 12
                                                 Layout.preferredHeight: 18
@@ -1158,6 +1201,108 @@ Item {
                                                 if (typeof audioRoutingController !== "undefined") {
                                                     audioRoutingController.selectedMonitorOutput = monOutCombo.textAt(index);
                                                 }
+                                            }
+                                        }
+
+                                        // Independent Monitor Volume & Mute Row
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.topMargin: 2
+                                            spacing: 8
+                                            enabled: cardMon.monitorEnabled
+                                            opacity: cardMon.monitorEnabled ? 1.0 : 0.45
+
+                                            readonly property bool monMuted: typeof audioRoutingController !== "undefined" && audioRoutingController.monitorMuted
+
+                                            Rectangle {
+                                                id: monMuteBtn
+                                                Layout.preferredWidth: 28
+                                                Layout.preferredHeight: 26
+                                                radius: 5
+                                                color: parent.monMuted
+                                                       ? (monMuteHover.hovered ? "#5C1E24" : "#3F171B")
+                                                       : (monMuteHover.hovered ? "#4A2E14" : "#2D2113")
+                                                border.color: parent.monMuted ? "#E74C3C" : "#B45309"
+                                                border.width: 1
+
+                                                HoverHandler {
+                                                    id: monMuteHover
+                                                    cursorShape: Qt.PointingHandCursor
+                                                }
+                                                TapHandler {
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onTapped: {
+                                                        if (typeof audioRoutingController !== "undefined") {
+                                                            audioRoutingController.toggleMonitorMuted();
+                                                        }
+                                                    }
+                                                }
+                                                ToolTip.visible: monMuteHover.hovered
+                                                ToolTip.text: parent.monMuted
+                                                    ? qsTr("Unmute Headphones Monitor (keeps Virtual Mic audio live)")
+                                                    : qsTr("Quick-mute Headphones Monitor without interrupting Virtual Mic")
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: parent.parent.monMuted ? "🔇" : "🔊"
+                                                    font.pointSize: 9.5
+                                                    color: parent.parent.monMuted ? "#FCA5A5" : "#FCD34D"
+                                                }
+                                            }
+
+                                            Slider {
+                                                id: monVolSlider
+                                                Layout.fillWidth: true
+                                                from: 0.0
+                                                to: 1.5
+                                                stepSize: 0.05
+                                                value: typeof audioRoutingController !== "undefined" ? audioRoutingController.monitorVolume : 1.0
+                                                onMoved: {
+                                                    if (typeof audioRoutingController !== "undefined") {
+                                                        audioRoutingController.monitorVolume = value;
+                                                    }
+                                                }
+
+                                                background: Rectangle {
+                                                    x: monVolSlider.leftPadding
+                                                    y: monVolSlider.topPadding + monVolSlider.availableHeight / 2 - height / 2
+                                                    width: monVolSlider.availableWidth
+                                                    height: 5
+                                                    radius: 2.5
+                                                    color: "#16181B"
+                                                    border.color: "#362C1E"
+                                                    border.width: 1
+
+                                                    Rectangle {
+                                                        width: monVolSlider.visualPosition * parent.width
+                                                        height: parent.height
+                                                        radius: 2.5
+                                                        color: (typeof audioRoutingController !== "undefined" && audioRoutingController.monitorMuted) ? "#6B7280" : "#F59E0B"
+                                                    }
+                                                }
+
+                                                handle: Rectangle {
+                                                    x: monVolSlider.leftPadding + monVolSlider.visualPosition * (monVolSlider.availableWidth - width)
+                                                    y: monVolSlider.topPadding + monVolSlider.availableHeight / 2 - height / 2
+                                                    width: 14
+                                                    height: 14
+                                                    radius: 7
+                                                    color: monVolSlider.pressed ? "#FDE68A" : "#F59E0B"
+                                                    border.color: "#181A1B"
+                                                    border.width: 1.5
+                                                }
+                                            }
+
+                                            Text {
+                                                Layout.preferredWidth: 42
+                                                horizontalAlignment: Text.AlignRight
+                                                text: parent.monMuted
+                                                      ? qsTr("MUTE")
+                                                      : Math.round((typeof audioRoutingController !== "undefined" ? audioRoutingController.monitorVolume : 1.0) * 100) + "%"
+                                                color: parent.monMuted ? "#FCA5A5" : "#FCD34D"
+                                                font.family: "Monospace"
+                                                font.pointSize: 8.5
+                                                font.bold: true
                                             }
                                         }
                                     }

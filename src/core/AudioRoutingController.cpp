@@ -25,10 +25,17 @@ AudioRoutingController::AudioRoutingController(QObject *parent)
     Audio::Configuration prefs = m_audioController->saved();
     m_mixMicrophone = prefs.mix;
     m_monitorSoundboard = prefs.monitor;
+    m_monitorVolume = qBound(0.0, prefs.monitorVolume, 1.5);
+    m_monitorMuted = prefs.monitorMuted;
+    m_micPassthroughMuted = prefs.micPassthroughMuted;
     m_useAsDefaultInput = prefs.defaultInput;
     if (!prefs.virtualMicName.isEmpty()) {
         m_virtualMicName = QString(prefs.virtualMicName).replace('_', ' ');
     }
+
+    m_mixerDebounceTimer.setSingleShot(true);
+    m_mixerDebounceTimer.setInterval(60);
+    connect(&m_mixerDebounceTimer, &QTimer::timeout, this, &AudioRoutingController::dispatchMixerUpdate);
 
     m_diagnosticsLog = tr("[%1] Audio Devices controller initialized.\n")
                            .arg(QDateTime::currentDateTime().toString("hh:mm:ss"));
@@ -101,6 +108,46 @@ void AudioRoutingController::setMonitorSoundboard(bool mon)
     emit configurationChanged();
 }
 
+void AudioRoutingController::setMonitorVolume(qreal vol)
+{
+    vol = qBound(0.0, vol, 1.5);
+    if (qFuzzyCompare(m_monitorVolume, vol))
+        return;
+    m_monitorVolume = vol;
+    emit mixerChanged();
+    m_mixerDebounceTimer.start();
+}
+
+void AudioRoutingController::setMonitorMuted(bool muted)
+{
+    if (m_monitorMuted == muted)
+        return;
+    m_monitorMuted = muted;
+    emit mixerChanged();
+    m_mixerDebounceTimer.stop();
+    dispatchMixerUpdate();
+}
+
+void AudioRoutingController::toggleMonitorMuted()
+{
+    setMonitorMuted(!m_monitorMuted);
+}
+
+void AudioRoutingController::setMicPassthroughMuted(bool muted)
+{
+    if (m_micPassthroughMuted == muted)
+        return;
+    m_micPassthroughMuted = muted;
+    emit mixerChanged();
+    m_mixerDebounceTimer.stop();
+    dispatchMixerUpdate();
+}
+
+void AudioRoutingController::toggleMicPassthroughMuted()
+{
+    setMicPassthroughMuted(!m_micPassthroughMuted);
+}
+
 void AudioRoutingController::setUseAsDefaultInput(bool def)
 {
     if (m_useAsDefaultInput == def)
@@ -134,14 +181,8 @@ void AudioRoutingController::refresh()
     m_audioController->request(Audio::AudioDeviceController::Refresh);
 }
 
-void AudioRoutingController::apply()
+Audio::Configuration AudioRoutingController::buildConfiguration() const
 {
-    if (!m_audioController)
-        return;
-
-    m_lastErrorMessage.clear();
-    emit errorChanged();
-
     Audio::Configuration config;
     config.microphone = endpointIdForLabel(m_selectedMicrophone, true);
     // Do not overwrite the desktop's global default output sink when enabling/updating
@@ -163,6 +204,9 @@ void AudioRoutingController::apply()
     }
     config.monitor = m_monitorSoundboard;
     config.defaultInput = m_useAsDefaultInput;
+    config.monitorVolume = m_monitorVolume;
+    config.monitorMuted = m_monitorMuted;
+    config.micPassthroughMuted = m_micPassthroughMuted;
 
     QString sanitized = m_virtualMicName.trimmed();
     sanitized.replace(QRegularExpression("[^A-Za-z0-9_ -]"), "");
@@ -171,6 +215,25 @@ void AudioRoutingController::apply()
         sanitized = "Virtual_Microphone";
     }
     config.virtualMicName = sanitized;
+    return config;
+}
+
+void AudioRoutingController::dispatchMixerUpdate()
+{
+    if (!m_audioController)
+        return;
+    m_audioController->request(Audio::AudioDeviceController::UpdateMixer, buildConfiguration());
+}
+
+void AudioRoutingController::apply()
+{
+    if (!m_audioController)
+        return;
+
+    m_lastErrorMessage.clear();
+    emit errorChanged();
+
+    const Audio::Configuration config = buildConfiguration();
 
     m_statusMessage = tr("Validating routing plan...");
     emit statusMessageChanged();

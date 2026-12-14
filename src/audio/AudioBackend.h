@@ -4,6 +4,7 @@
 #include <QStringList>
 #include <QVector>
 #include <QVariantMap>
+#include <cmath>
 #include <memory>
 
 namespace Audio {
@@ -18,10 +19,16 @@ struct Configuration {
     QString microphone, systemOutput, monitorOutput;
     QString virtualMicName;
     bool mix = true, monitor = true, defaultInput = false;
+    double monitorVolume = 1.0;
+    bool monitorMuted = false;
+    bool micPassthroughMuted = false;
     bool operator==(const Configuration &o) const {
         return microphone == o.microphone && systemOutput == o.systemOutput &&
             monitorOutput == o.monitorOutput && virtualMicName == o.virtualMicName &&
-            mix == o.mix && monitor == o.monitor && defaultInput == o.defaultInput;
+            mix == o.mix && monitor == o.monitor && defaultInput == o.defaultInput &&
+            std::abs(monitorVolume - o.monitorVolume) < 1e-4 &&
+            monitorMuted == o.monitorMuted &&
+            micPassthroughMuted == o.micPassthroughMuted;
     }
 };
 struct Capabilities {
@@ -60,6 +67,7 @@ public:
     virtual Result stopManagedRouting() = 0;
     virtual Result status() = 0;
     virtual Result routePlayback(qint64 processId) = 0;
+    virtual Result updateMixer(const Configuration &) { return {true, "Mixer updated."}; }
     virtual Plan validateRecovery(const QString &) {
         Plan p; p.error = "Device recovery is not supported by this backend."; return p;
     }

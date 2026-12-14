@@ -116,6 +116,34 @@ private slots:
         QVERIFY(project.managedRoutingSinkName().isEmpty());
         QCOMPARE(project.outputDeviceName(), QStringLiteral("Custom USB Headphones"));
     }
+
+    void testMonitorMixerAndQuickMutes()
+    {
+        AudioRoutingController audio;
+        QSignalSpy mixerSpy(&audio, &AudioRoutingController::mixerChanged);
+
+        // Monitor volume clamps smoothly to [0.0, 1.5]
+        audio.setMonitorVolume(0.75);
+        QCOMPARE(audio.monitorVolume(), 0.75);
+        audio.setMonitorVolume(2.4);
+        QCOMPARE(audio.monitorVolume(), 1.5);
+        audio.setMonitorVolume(-0.3);
+        QCOMPARE(audio.monitorVolume(), 0.0);
+
+        const bool initMonMute = audio.monitorMuted();
+        audio.toggleMonitorMuted();
+        QCOMPARE(audio.monitorMuted(), !initMonMute);
+        audio.toggleMonitorMuted();
+        QCOMPARE(audio.monitorMuted(), initMonMute);
+
+        const bool initMicMute = audio.micPassthroughMuted();
+        audio.toggleMicPassthroughMuted();
+        QCOMPARE(audio.micPassthroughMuted(), !initMicMute);
+        audio.toggleMicPassthroughMuted();
+        QCOMPARE(audio.micPassthroughMuted(), initMicMute);
+
+        QVERIFY(mixerSpy.count() >= 7);
+    }
 };
 
 QTEST_MAIN(TestAudioRouting)

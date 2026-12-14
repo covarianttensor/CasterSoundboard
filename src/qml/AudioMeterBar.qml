@@ -112,6 +112,52 @@ Rectangle {
                 }
             }
 
+            // Quick Mic Passthrough Mute Pill (visible when virtual routing is active)
+            Rectangle {
+                id: meterMicMutePill
+                visible: root.routingActive
+                readonly property bool isMuted: typeof audioRoutingController !== "undefined" && audioRoutingController.micPassthroughMuted
+                Layout.preferredWidth: meterMicMuteText.implicitWidth + 12
+                Layout.preferredHeight: 24
+                implicitWidth: Layout.preferredWidth
+                implicitHeight: 24
+                radius: 5
+                color: isMuted
+                    ? (meterMicMuteHover.hovered ? "#5C1E24" : "#3F171B")
+                    : (meterMicMuteHover.hovered ? "#253147" : "#22262C")
+                border.color: isMuted ? "#E74C3C" : (meterMicMuteHover.hovered ? "#3B82F6" : "#3E434D")
+                border.width: 1
+
+                HoverHandler {
+                    id: meterMicMuteHover
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                TapHandler {
+                    cursorShape: Qt.PointingHandCursor
+                    onTapped: {
+                        if (typeof audioRoutingController !== "undefined") {
+                            audioRoutingController.toggleMicPassthroughMuted();
+                        }
+                    }
+                }
+
+                ToolTip.visible: meterMicMuteHover.hovered
+                ToolTip.delay: 350
+                ToolTip.text: isMuted
+                    ? qsTr("Microphone passthrough to Virtual Mic is muted (Click to unmute)")
+                    : qsTr("Quick-mute physical microphone in the Virtual Mic mix")
+
+                Text {
+                    id: meterMicMuteText
+                    anchors.centerIn: parent
+                    text: meterMicMutePill.isMuted ? qsTr("🔇 MUTED") : qsTr("🎙")
+                    color: meterMicMutePill.isMuted ? "#FCA5A5" : "#93C5FD"
+                    font.pointSize: 8
+                    font.bold: true
+                }
+            }
+
             LedAudioMeter {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter

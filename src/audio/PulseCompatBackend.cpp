@@ -690,17 +690,18 @@ Result PulseCompatBackend::apply(const Plan &supplied) {
             }
         }
         QMap<QString, QString> wanted;
-        auto connect = [&](const QString &source, const QString &sink) {
+        auto connect = [&](const QString &source, const QString &sink, const QString &role) {
             const QRegularExpression safeName("^[A-Za-z0-9_.:-]+$");
             if (!safeName.match(source).hasMatch() || !safeName.match(sink).hasMatch())
                 fail("Unsupported audio endpoint name; refusing to interpolate module arguments.");
             QString key = source + "|" + sink;
             wanted[key] = loops.contains(key) ? loops[key] : load("module-loopback", {"source=" + source, "sink=" + sink,
                 "latency_msec=30", "source_dont_move=true", "sink_dont_move=true",
-                "sink_input_properties=\"caster.owner=" + token + "\"", "source_output_properties=\"caster.owner=" + token + "\""});
+                "sink_input_properties=\"caster.owner=" + token + " caster.role=" + role + "\"",
+                "source_output_properties=\"caster.owner=" + token + " caster.role=" + role + "\""});
         };
-        if (desired.mix) { connect(boardSink + ".monitor", micSink); connect(input, micSink); }
-        if (desired.monitor) connect(boardSink + ".monitor", monitor);
+        if (desired.mix) { connect(boardSink + ".monitor", micSink, "sfx_to_mic"); connect(input, micSink, "mic_passthrough"); }
+        if (desired.monitor) connect(boardSink + ".monitor", monitor, "sfx_monitor");
         if (desired.mix && desired.defaultInput) {
             newDefaultSource = micSource;
             if (appliedSource.isEmpty()) previousSource = before.value("default_source_name").toString();
@@ -741,6 +742,7 @@ Result PulseCompatBackend::apply(const Plan &supplied) {
             healthError = "Routing changed, but old connections could not be removed. Stop routing and retry.\n" + cleanup.join('\n');
             return {false, healthError, boardSink, desired.mix ? micSource : QString()};
         }
+        updateMixer(desired);
         return {true, "Routing active.", boardSink, desired.mix ? micSource : QString()};
     } catch (const std::exception &e) {
         QStringList recovery;
@@ -841,6 +843,39 @@ Result PulseCompatBackend::routePlayback(qint64 processId) {
         }
         return {true, {}, boardSink, {}};
     } catch (const std::exception &e) { return {false, QString::fromUtf8(e.what()), {}, {}}; }
+}
+Result PulseCompatBackend::updateMixer(const Configuration &desired) {
+    effective.monitorVolume = qBound(0.0, desired.monitorVolume, 1.5);
+    effective.monitorMuted = desired.monitorMuted;
+    effective.micPassthroughMuted = desired.micPassthroughMuted;
+    if (!running || token.isEmpty()) {
+        return {true, {}, boardSink, running && effective.mix ? micSource : QString()};
+    }
+    try {
+        const auto streams = list("sink-inputs");
+        const int volPct = qRound(effective.monitorVolume * 100.0);
+        for (const auto &v : streams) {
+            const auto s = v.toObject();
+            const auto props = s.value("properties").toObject();
+            if (props.value("caster.owner").toString() != token) {
+                continue;
+            }
+            const QString role = props.value("caster.role").toString();
+            const QString idx = str(s.value("index"));
+            if (idx.isEmpty()) {
+                continue;
+            }
+            if (role == QStringLiteral("sfx_monitor")) {
+                command({QStringLiteral("set-sink-input-volume"), idx, QString::number(volPct) + QStringLiteral("%")});
+                command({QStringLiteral("set-sink-input-mute"), idx, effective.monitorMuted ? QStringLiteral("1") : QStringLiteral("0")});
+            } else if (role == QStringLiteral("mic_passthrough")) {
+                command({QStringLiteral("set-sink-input-mute"), idx, effective.micPassthroughMuted ? QStringLiteral("1") : QStringLiteral("0")});
+            }
+        }
+        return {true, {}, boardSink, effective.mix ? micSource : QString()};
+    } catch (const std::exception &e) {
+        return {false, QString::fromUtf8(e.what()), boardSink, running && effective.mix ? micSource : QString()};
+    }
 }
 std::unique_ptr<Backend> createBackend() { return std::unique_ptr<Backend>(new PulseCompatBackend); }
 }

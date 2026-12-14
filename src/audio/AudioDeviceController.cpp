@@ -16,6 +16,7 @@ void AudioWorker::execute(int operation, Configuration config, Plan plan) {
     case AudioDeviceController::Stop: r = backend->stopManagedRouting(); break;
     case AudioDeviceController::Route: r = backend->routePlayback(QCoreApplication::applicationPid()); break;
     case AudioDeviceController::Status: r = backend->status(); break;
+    case AudioDeviceController::UpdateMixer: plan.desired = config; r = backend->updateMixer(config); break;
     case AudioDeviceController::RecoveryPreview: plan = backend->validateRecovery(plan.metadata.value("recoveryEndpoint").toString()); break;
     case AudioDeviceController::Recover: r = backend->recoverDevice(plan); d = backend->enumerateDevices(); break;
     case AudioDeviceController::RestartPreview: plan = backend->validateServiceRestart(); break;
@@ -35,12 +36,15 @@ AudioDeviceController::AudioDeviceController(QObject *parent) : QObject(parent),
         preferences.monitorOutput = s.value("monitorOutput").toString(); preferences.mix = s.value("mix", true).toBool();
         preferences.monitor = s.value("monitor", true).toBool(); preferences.defaultInput = s.value("defaultInput", false).toBool();
         preferences.virtualMicName = s.value("virtualMicName", "Virtual_Microphone").toString();
+        preferences.monitorVolume = qBound(0.0, s.value("monitorVolume", 1.0).toDouble(), 1.5);
+        preferences.monitorMuted = s.value("monitorMuted", false).toBool();
+        preferences.micPassthroughMuted = s.value("micPassthroughMuted", false).toBool();
     }
     worker->moveToThread(&thread);
     connect(&thread, &QThread::finished, worker, &QObject::deleteLater);
     connect(this, &AudioDeviceController::execute, worker, &AudioWorker::execute);
     connect(worker, &AudioWorker::completed, this, [this](int op, Discovery d, Plan p, Result r) {
-        busy = false; if (op != Route && op != Status) emit busyChanged(false);
+        busy = false; if (op != Route && op != Status && op != UpdateMixer) emit busyChanged(false);
         if (op == Refresh) { latest = d; emit devicesChanged(d); }
         else if (op == Preview) emit previewReady(p);
         else if (op == RecoveryPreview) emit recoveryPreviewReady(p);
@@ -56,6 +60,15 @@ AudioDeviceController::AudioDeviceController(QObject *parent) : QObject(parent),
         } else if (op == Stop) {
             if (r.ok) { currentSinkName.clear(); setRouting(false); }
             emit resultReady(r);
+        } else if (op == UpdateMixer) {
+            if (r.ok) {
+                preferences.monitorVolume = p.desired.monitorVolume;
+                preferences.monitorMuted = p.desired.monitorMuted;
+                preferences.micPassthroughMuted = p.desired.micPassthroughMuted;
+                save();
+            } else {
+                emit resultReady(r);
+            }
         }
         else if (op == Status || !r.ok) { emit resultReady(r); }
         if (pending >= 0) {
@@ -71,11 +84,15 @@ AudioDeviceController::~AudioDeviceController() { shutdown(); }
 void AudioDeviceController::request(int operation, const Configuration &config, const Plan &plan) {
     if (closed) return;
     if (busy) {
-        if (operation != Route && operation != Status) { pending = operation; pendingConfig = config; pendingPlan = plan; emit busyChanged(true); }
+        if (operation == UpdateMixer) {
+            if (pending < 0 || pending == UpdateMixer) { pending = operation; pendingConfig = config; }
+        } else if (operation != Route && operation != Status) {
+            pending = operation; pendingConfig = config; pendingPlan = plan; emit busyChanged(true);
+        }
         return;
     }
     busy = true;
-    if (operation != Route && operation != Status) emit busyChanged(true);
+    if (operation != Route && operation != Status && operation != UpdateMixer) emit busyChanged(true);
     emit execute(operation, config, plan);
 }
 void AudioDeviceController::shutdown() {
@@ -99,7 +116,11 @@ QString AudioDeviceController::save() {
     s.setValue("microphone", preferences.microphone); s.setValue("systemOutput", preferences.systemOutput);
     s.setValue("monitorOutput", preferences.monitorOutput); s.setValue("mix", preferences.mix);
     s.setValue("monitor", preferences.monitor); s.setValue("defaultInput", preferences.defaultInput);
-    s.setValue("virtualMicName", preferences.virtualMicName); s.sync();
+    s.setValue("virtualMicName", preferences.virtualMicName);
+    s.setValue("monitorVolume", preferences.monitorVolume);
+    s.setValue("monitorMuted", preferences.monitorMuted);
+    s.setValue("micPassthroughMuted", preferences.micPassthroughMuted);
+    s.sync();
     if (s.status() != QSettings::NoError) return "Routing applied, but audio preferences could not be saved.";
     return {};
 }

@@ -21,7 +21,7 @@ private:
 class AudioDeviceController : public QObject {
     Q_OBJECT
 public:
-    enum Operation { Refresh, Preview, Apply, Stop, Route, Status, RecoveryPreview, Recover, RestartPreview, Restart };
+    enum Operation { Refresh, Preview, Apply, Stop, Route, Status, UpdateMixer, RecoveryPreview, Recover, RestartPreview, Restart };
     explicit AudioDeviceController(QObject *parent = nullptr);
     ~AudioDeviceController();
     Configuration saved() const { return preferences; }
