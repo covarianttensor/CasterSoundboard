@@ -120,6 +120,14 @@ Dialog {
     }
 
     onTileChanged: {
+        if (nameField) {
+            nameField.focus = false;
+            nameField.text = tile ? tile.displayName : "";
+        }
+        if (hotkeyField) {
+            hotkeyField.focus = false;
+            hotkeyField.text = tile ? tile.hotkey : "";
+        }
         if (cueInField) cueInField.text = tile ? root.formatPreciseTime(tile.cueBeginMs) : "00:00.00";
         if (cueOutField) cueOutField.text = tile ? root.formatPreciseTime(tile.cueEndMs > 0 ? tile.cueEndMs : tile.durationMs) : "00:00.00";
         if (tile && tile.color) {
@@ -141,6 +149,14 @@ Dialog {
     }
 
     onOpened: {
+        if (nameField) {
+            nameField.focus = false;
+            nameField.text = tile ? tile.displayName : "";
+        }
+        if (hotkeyField) {
+            hotkeyField.focus = false;
+            hotkeyField.text = tile ? tile.hotkey : "";
+        }
         if (cueInField && tile) cueInField.text = root.formatPreciseTime(tile.cueBeginMs);
         if (cueOutField && tile) cueOutField.text = root.formatPreciseTime(tile.cueEndMs > 0 ? tile.cueEndMs : tile.durationMs);
         if (tile && tile.color) {
@@ -262,7 +278,6 @@ Dialog {
                     var dotIdx = filename.lastIndexOf('.');
                     if (dotIdx > 0) filename = filename.substring(0, dotIdx);
                     tile.displayName = filename;
-                    nameField.text = filename;
                 }
             }
         }
@@ -470,7 +485,7 @@ Dialog {
                     onClicked: {
                         hotkeyPromptDialog.pendingSequence = "";
                         hotkeyPromptDialog.pendingModifiers = "";
-                        hotkeyField.text = "";
+                        hotkeyField.focus = false;
                         if (tile) tile.hotkey = "";
                         hotkeyPromptDialog.close();
                     }
@@ -513,7 +528,7 @@ Dialog {
 
         function applySequence() {
             if (pendingSequence.length > 0) {
-                hotkeyField.text = pendingSequence;
+                hotkeyField.focus = false;
                 if (tile) tile.hotkey = pendingSequence;
             }
             close();
@@ -546,10 +561,15 @@ Dialog {
                     id: nameField
                     Layout.fillWidth: true
                     Layout.preferredHeight: 38
-                    text: tile ? tile.displayName : ""
                     placeholderText: qsTr("e.g. Applause, Intro Theme, Rimshot")
                     onTextChanged: {
                         if (tile && activeFocus) tile.displayName = text;
+                    }
+                    Binding {
+                        target: nameField
+                        property: "text"
+                        value: tile ? tile.displayName : ""
+                        when: !nameField.activeFocus
                     }
                 }
             }
@@ -650,10 +670,15 @@ Dialog {
                         Layout.preferredWidth: 100
                         Layout.minimumWidth: 50
                         Layout.preferredHeight: 38
-                        text: tile ? tile.hotkey : ""
                         placeholderText: qsTr("e.g. Ctrl+Alt+1, Space, F5, or letter key")
                         onTextChanged: {
                             if (tile && activeFocus) tile.hotkey = text;
+                        }
+                        Binding {
+                            target: hotkeyField
+                            property: "text"
+                            value: tile ? tile.hotkey : ""
+                            when: !hotkeyField.activeFocus
                         }
                     }
 
@@ -672,8 +697,10 @@ Dialog {
                         Layout.preferredHeight: 38
                         enabled: (tile && tile.hotkey && tile.hotkey.length > 0) || (hotkeyField.text.length > 0)
                         onClicked: {
+                            hotkeyField.focus = false;
                             if (tile) {
                                 tile.hotkey = "";
+                            } else {
                                 hotkeyField.text = "";
                             }
                         }
