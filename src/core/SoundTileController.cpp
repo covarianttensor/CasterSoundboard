@@ -58,6 +58,9 @@ SoundTileController::SoundTileController(const QString &id, QObject *parent)
     connect(m_player, &QMediaPlayer::playbackStateChanged, this, &SoundTileController::onPlaybackStateChanged);
     connect(m_player, &QMediaPlayer::mediaStatusChanged, this, &SoundTileController::onMediaStatusChanged);
     connect(m_player, &QMediaPlayer::tracksChanged, this, &SoundTileController::onTracksChanged);
+
+    m_fadeTimer.setInterval(25);
+    connect(&m_fadeTimer, &QTimer::timeout, this, &SoundTileController::updateFadeFactor);
 }
 
 SoundTileController::~SoundTileController()
@@ -344,9 +347,40 @@ void SoundTileController::setMasterGain(qreal factor)
 void SoundTileController::updateEffectiveVolume()
 {
     if (m_audioOutput) {
-        const qreal effective = qBound<qreal>(0.0, m_volume * m_duckingFactor * m_masterFactor * loudnessGain(), 1.0);
+        const qreal effective = qBound<qreal>(0.0, m_volume * m_duckingFactor * m_masterFactor * loudnessGain() * m_fadeFactor, 1.0);
         m_audioOutput->setVolume(static_cast<float>(effective));
     }
+}
+
+void SoundTileController::updateFadeFactor()
+{
+    qreal next = 1.0;
+    if (m_playbackState == QMediaPlayer::PlayingState && (m_fadeInMs > 0 || m_fadeOutMs > 0)) {
+        const qint64 startMs = m_hasCueRegion ? m_cueBeginMs : 0;
+        const qint64 endMs = (m_hasCueRegion && m_cueEndMs > startMs) ? m_cueEndMs : m_durationMs;
+        const qint64 posMs = m_player ? m_player->position() : m_positionMs;
+        next = computeFadeGain(posMs, startMs, endMs, m_fadeInMs, m_fadeOutMs);
+    }
+
+    if (!qFuzzyCompare(m_fadeFactor + 1.0, next + 1.0)) {
+        m_fadeFactor = next;
+    } else {
+        m_fadeFactor = next;
+    }
+    updateEffectiveVolume();
+}
+
+qreal SoundTileController::computeFadeGain(qint64 positionMs, qint64 startMs, qint64 endMs, int fadeInMs, int fadeOutMs)
+{
+    qreal inGain = 1.0;
+    if (fadeInMs > 0) {
+        inGain = qBound<qreal>(0.0, static_cast<double>(positionMs - startMs) / static_cast<double>(fadeInMs), 1.0);
+    }
+    qreal outGain = 1.0;
+    if (fadeOutMs > 0 && endMs > startMs) {
+        outGain = qBound<qreal>(0.0, static_cast<double>(endMs - positionMs) / static_cast<double>(fadeOutMs), 1.0);
+    }
+    return qMin(inGain, outGain);
 }
 
 bool SoundTileController::hasMeasuredLufs() const
@@ -572,6 +606,38 @@ void SoundTileController::setCueEndMs(qint64 ms)
     emit cueEndMsChanged();
 }
 
+void SoundTileController::setFadeInMs(int ms)
+{
+    ms = qBound(0, ms, 10000);
+    if (m_fadeInMs == ms)
+        return;
+
+    m_fadeInMs = ms;
+    updateFadeFactor();
+    if (m_playbackState == QMediaPlayer::PlayingState && (m_fadeInMs > 0 || m_fadeOutMs > 0)) {
+        if (!m_fadeTimer.isActive()) m_fadeTimer.start();
+    } else {
+        m_fadeTimer.stop();
+    }
+    emit fadeInMsChanged();
+}
+
+void SoundTileController::setFadeOutMs(int ms)
+{
+    ms = qBound(0, ms, 10000);
+    if (m_fadeOutMs == ms)
+        return;
+
+    m_fadeOutMs = ms;
+    updateFadeFactor();
+    if (m_playbackState == QMediaPlayer::PlayingState && (m_fadeInMs > 0 || m_fadeOutMs > 0)) {
+        if (!m_fadeTimer.isActive()) m_fadeTimer.start();
+    } else {
+        m_fadeTimer.stop();
+    }
+    emit fadeOutMsChanged();
+}
+
 void SoundTileController::setColor(const QString &c)
 {
     if (m_color == c)
@@ -604,7 +670,7 @@ qreal SoundTileController::currentOutputAmplitude() const
         amp = a0 + (a1 - a0) * frac;
     }
 
-    return qBound(0.0, amp * m_volume * m_duckingFactor * m_masterFactor * loudnessGain(), 1.0);
+    return qBound(0.0, amp * m_volume * m_duckingFactor * m_masterFactor * loudnessGain() * m_fadeFactor, 1.0);
 }
 
 void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)
@@ -690,11 +756,22 @@ void SoundTileController::playDirect()
         }
     }
 
+    if (m_fadeInMs > 0 || m_fadeOutMs > 0) {
+        const qint64 startMs = m_hasCueRegion ? m_cueBeginMs : 0;
+        const qint64 endMs = (m_hasCueRegion && m_cueEndMs > startMs) ? m_cueEndMs : m_durationMs;
+        m_fadeFactor = computeFadeGain(m_player->position(), startMs, endMs, m_fadeInMs, m_fadeOutMs);
+        updateEffectiveVolume();
+        if (!m_fadeTimer.isActive()) {
+            m_fadeTimer.start();
+        }
+    }
+
     m_player->play();
 }
 
 void SoundTileController::pause()
 {
+    m_fadeTimer.stop();
     m_player->pause();
     if (m_stopCoordinator) {
         m_stopCoordinator(this);
@@ -703,7 +780,10 @@ void SoundTileController::pause()
 
 void SoundTileController::stop()
 {
+    m_fadeTimer.stop();
     m_player->stop();
+    m_fadeFactor = 1.0;
+    updateEffectiveVolume();
     if (m_hasCueRegion) {
         m_player->setPosition(m_cueBeginMs);
     } else {
@@ -723,12 +803,16 @@ void SoundTileController::seek(qint64 ms)
     }
     m_player->setPosition(ms);
     m_positionMs = ms;
+    updateFadeFactor();
     emit positionMsChanged();
 }
 
 void SoundTileController::onPositionChanged(qint64 pos)
 {
     m_positionMs = pos;
+    if (m_fadeInMs > 0 || m_fadeOutMs > 0) {
+        updateFadeFactor();
+    }
     emit positionMsChanged();
 
     // Check cue boundary
@@ -759,6 +843,16 @@ void SoundTileController::onPlaybackStateChanged(QMediaPlayer::PlaybackState sta
 
     auto oldState = m_playbackState;
     m_playbackState = state;
+    if (state == QMediaPlayer::PlayingState && (m_fadeInMs > 0 || m_fadeOutMs > 0)) {
+        updateFadeFactor();
+        if (!m_fadeTimer.isActive()) {
+            m_fadeTimer.start();
+        }
+    } else {
+        m_fadeTimer.stop();
+        m_fadeFactor = 1.0;
+        updateEffectiveVolume();
+    }
     emit playbackStateChanged();
 
     if (oldState == QMediaPlayer::PlayingState && state != QMediaPlayer::PlayingState) {
@@ -805,6 +899,8 @@ QJsonObject SoundTileController::toJson() const
     json["isLooped"] = m_isLooped;
     json["triggerStyle"] = static_cast<int>(m_triggerStyle);
     json["color"] = m_color;
+    json["fadeInMs"] = m_fadeInMs;
+    json["fadeOutMs"] = m_fadeOutMs;
     if (hasMeasuredLufs()) {
         json["measuredLufs"] = m_measuredLufs;
     }
@@ -844,6 +940,8 @@ bool SoundTileController::fromJson(const QJsonObject &json)
     if (json.contains("color")) {
         setColor(json["color"].toString("#3A3D40"));
     }
+    setFadeInMs(json.value("fadeInMs").toInt(0));
+    setFadeOutMs(json.value("fadeOutMs").toInt(0));
     if (json.contains("cue") && json["cue"].isObject()) {
         QJsonObject cueObj = json["cue"].toObject();
         setHasCueRegion(cueObj["enabled"].toBool(false));

@@ -1546,6 +1546,68 @@ Dialog {
                                             onHeightChanged: requestPaint()
                                             Component.onCompleted: requestPaint()
                                         }
+
+                                        // Non-Destructive Fade-In & Fade-Out Visual Ramps
+                                        Canvas {
+                                            id: fadeRampCanvas
+                                            anchors.fill: parent
+                                            visible: tile && (tile.fadeInMs > 0 || tile.fadeOutMs > 0) && cueWaveformBox.duration > 0
+
+                                            onPaint: {
+                                                var ctx = getContext("2d");
+                                                ctx.reset();
+                                                if (!tile || cueWaveformBox.duration <= 0) return;
+
+                                                var w = width;
+                                                var h = height;
+                                                var beginMs = tile.hasCueRegion ? tile.cueBeginMs : 0;
+                                                var endMs = (tile.hasCueRegion && tile.cueEndMs > beginMs) ? tile.cueEndMs : cueWaveformBox.duration;
+                                                var regionMs = Math.max(1, endMs - beginMs);
+
+                                                if (tile.fadeInMs > 0) {
+                                                    var inFrac = Math.min(1.0, tile.fadeInMs / regionMs);
+                                                    var inW = Math.max(4, w * inFrac);
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(0, h);
+                                                    ctx.lineTo(0, 0);
+                                                    ctx.lineTo(inW, 0);
+                                                    ctx.closePath();
+                                                    ctx.fillStyle = "rgba(0, 210, 255, 0.24)";
+                                                    ctx.fill();
+
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(0, h);
+                                                    ctx.lineTo(inW, 0);
+                                                    ctx.strokeStyle = "#00D2FF";
+                                                    ctx.lineWidth = 2;
+                                                    ctx.stroke();
+                                                }
+
+                                                if (tile.fadeOutMs > 0) {
+                                                    var outFrac = Math.min(1.0, tile.fadeOutMs / regionMs);
+                                                    var outW = Math.max(4, w * outFrac);
+                                                    var outX = Math.max(0, w - outW);
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(outX, 0);
+                                                    ctx.lineTo(w, 0);
+                                                    ctx.lineTo(w, h);
+                                                    ctx.closePath();
+                                                    ctx.fillStyle = "rgba(245, 158, 11, 0.26)";
+                                                    ctx.fill();
+
+                                                    ctx.beginPath();
+                                                    ctx.moveTo(outX, 0);
+                                                    ctx.lineTo(w, h);
+                                                    ctx.strokeStyle = "#F59E0B";
+                                                    ctx.lineWidth = 2;
+                                                    ctx.stroke();
+                                                }
+                                            }
+
+                                            onWidthChanged: requestPaint()
+                                            onHeightChanged: requestPaint()
+                                            Component.onCompleted: requestPaint()
+                                        }
                                     }
 
                                     // 3. Playback Needle / Audition Cursor
@@ -1931,6 +1993,124 @@ Dialog {
                         }
                         root.loadColorHsv(tile.color);
                         if (cueWaveformActive) cueWaveformActive.requestPaint();
+                    }
+                }
+                function onFadeInMsChanged() {
+                    if (fadeRampCanvas) fadeRampCanvas.requestPaint();
+                }
+                function onFadeOutMsChanged() {
+                    if (fadeRampCanvas) fadeRampCanvas.requestPaint();
+                }
+            }
+
+            // --- 7b. Non-Destructive Fade-In / Fade-Out ---
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: fadeCardCol.implicitHeight + 24
+                radius: 8
+                color: "#1D1F23"
+                border.color: (tile && (tile.fadeInMs > 0 || tile.fadeOutMs > 0)) ? "#4B2B6E" : "#343940"
+                border.width: 1
+
+                ColumnLayout {
+                    id: fadeCardCol
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 10
+
+                    Text {
+                        text: qsTr("Non-Destructive Fade-In / Fade-Out:")
+                        color: "#AAAAAA"
+                        font.pointSize: 10
+                        font.bold: true
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Text {
+                            text: qsTr("Fade In:")
+                            color: "#CCCCCC"
+                            font.pointSize: 9.5
+                            Layout.preferredWidth: 68
+                        }
+
+                        Slider {
+                            id: fadeInSlider
+                            Layout.fillWidth: true
+                            from: 0
+                            to: 5000
+                            stepSize: 100
+                            value: tile ? Math.min(5000, tile.fadeInMs) : 0
+                            onMoved: {
+                                if (tile) tile.fadeInMs = Math.round(value);
+                            }
+                        }
+
+                        Text {
+                            text: ((tile ? tile.fadeInMs : 0) / 1000.0).toFixed(1) + " s"
+                            color: "#00D2FF"
+                            font.family: "Monospace"
+                            font.bold: true
+                            font.pointSize: 9.5
+                            Layout.preferredWidth: 46
+                            horizontalAlignment: Text.AlignRight
+                        }
+
+                        DarkButton {
+                            text: qsTr("0s")
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 28
+                            enabled: tile && tile.fadeInMs > 0
+                            onClicked: {
+                                if (tile) tile.fadeInMs = 0;
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Text {
+                            text: qsTr("Fade Out:")
+                            color: "#CCCCCC"
+                            font.pointSize: 9.5
+                            Layout.preferredWidth: 68
+                        }
+
+                        Slider {
+                            id: fadeOutSlider
+                            Layout.fillWidth: true
+                            from: 0
+                            to: 5000
+                            stepSize: 100
+                            value: tile ? Math.min(5000, tile.fadeOutMs) : 0
+                            onMoved: {
+                                if (tile) tile.fadeOutMs = Math.round(value);
+                            }
+                        }
+
+                        Text {
+                            text: ((tile ? tile.fadeOutMs : 0) / 1000.0).toFixed(1) + " s"
+                            color: "#F59E0B"
+                            font.family: "Monospace"
+                            font.bold: true
+                            font.pointSize: 9.5
+                            Layout.preferredWidth: 46
+                            horizontalAlignment: Text.AlignRight
+                        }
+
+                        DarkButton {
+                            text: qsTr("0s")
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 28
+                            enabled: tile && tile.fadeOutMs > 0
+                            onClicked: {
+                                if (tile) tile.fadeOutMs = 0;
+                            }
+                        }
                     }
                 }
             }

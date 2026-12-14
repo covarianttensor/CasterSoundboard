@@ -724,6 +724,28 @@ Rectangle {
                 }
             }
 
+            // Fade-In / Fade-Out Indicator Badge
+            Rectangle {
+                visible: tile && (tile.fadeInMs > 0 || tile.fadeOutMs > 0)
+                Layout.preferredHeight: 18
+                Layout.preferredWidth: fadeBadgeText.implicitWidth + 8
+                radius: 3
+                color: "#2B1B4A"
+                border.color: "#8E2DE2"
+                border.width: 1
+                Text {
+                    id: fadeBadgeText
+                    anchors.centerIn: parent
+                    text: qsTr("Fade")
+                    color: "#E0C3FC"
+                    font.bold: true
+                    font.pointSize: 7
+                }
+                HoverHandler { id: fadeBadgeHover }
+                ToolTip.visible: fadeBadgeHover.hovered
+                ToolTip.text: tile ? qsTr("Fade In: %1s · Fade Out: %2s").arg((tile.fadeInMs / 1000.0).toFixed(1)).arg((tile.fadeOutMs / 1000.0).toFixed(1)) : ""
+            }
+
             // Stop Button
             Button {
                 Layout.preferredWidth: 28

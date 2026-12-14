@@ -10,6 +10,7 @@
 #include <QAudioOutput>
 #include <QAudioDevice>
 #include <QProcess>
+#include <QTimer>
 #include <functional>
 #include <limits>
 
@@ -27,6 +28,8 @@ class SoundTileController : public QObject
     Q_PROPERTY(bool hasCueRegion READ hasCueRegion WRITE setHasCueRegion NOTIFY hasCueRegionChanged)
     Q_PROPERTY(qint64 cueBeginMs READ cueBeginMs WRITE setCueBeginMs NOTIFY cueBeginMsChanged)
     Q_PROPERTY(qint64 cueEndMs READ cueEndMs WRITE setCueEndMs NOTIFY cueEndMsChanged)
+    Q_PROPERTY(int fadeInMs READ fadeInMs WRITE setFadeInMs NOTIFY fadeInMsChanged)
+    Q_PROPERTY(int fadeOutMs READ fadeOutMs WRITE setFadeOutMs NOTIFY fadeOutMsChanged)
     Q_PROPERTY(QString color READ color WRITE setColor NOTIFY colorChanged)
     Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY hasVideoChanged)
     Q_PROPERTY(QMediaPlayer::PlaybackState playbackState READ playbackState NOTIFY playbackStateChanged)
@@ -83,6 +86,14 @@ public:
 
     qint64 cueEndMs() const { return m_cueEndMs; }
     void setCueEndMs(qint64 ms);
+
+    int fadeInMs() const { return m_fadeInMs; }
+    void setFadeInMs(int ms);
+
+    int fadeOutMs() const { return m_fadeOutMs; }
+    void setFadeOutMs(int ms);
+
+    static qreal computeFadeGain(qint64 positionMs, qint64 startMs, qint64 endMs, int fadeInMs, int fadeOutMs);
 
     QString color() const { return m_color; }
     void setColor(const QString &c);
@@ -153,6 +164,8 @@ signals:
     void hasCueRegionChanged();
     void cueBeginMsChanged();
     void cueEndMsChanged();
+    void fadeInMsChanged();
+    void fadeOutMsChanged();
     void colorChanged();
     void hasVideoChanged();
     void playbackStateChanged();
@@ -172,6 +185,7 @@ private slots:
 
 private:
     void updateEffectiveVolume();
+    void updateFadeFactor();
     void autoDetectDisplayName(const QString &path);
     void updateWaveform();
 
@@ -186,6 +200,10 @@ private:
     bool m_hasCueRegion{false};
     qint64 m_cueBeginMs{0};
     qint64 m_cueEndMs{0};
+    int m_fadeInMs{0};
+    int m_fadeOutMs{0};
+    qreal m_fadeFactor{1.0};
+    QTimer m_fadeTimer;
     QString m_color{"#3A3D40"};
     bool m_hasVideo{false};
     QMediaPlayer::PlaybackState m_playbackState{QMediaPlayer::StoppedState};

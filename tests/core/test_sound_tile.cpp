@@ -219,6 +219,45 @@ private slots:
         QCOMPARE(SoundTileController::computeLoudnessGain(-40.0, -14.0, true), 2.0);
     }
 
+    void testFadeInAndFadeOut()
+    {
+        // Zero fades always return unity gain
+        QCOMPARE(SoundTileController::computeFadeGain(0, 0, 10000, 0, 0), 1.0);
+        QCOMPARE(SoundTileController::computeFadeGain(5000, 0, 10000, 0, 0), 1.0);
+
+        // Fade-in: 0..2000ms on a 10000ms track
+        QCOMPARE(SoundTileController::computeFadeGain(0, 0, 10000, 2000, 0), 0.0);
+        QCOMPARE(SoundTileController::computeFadeGain(1000, 0, 10000, 2000, 0), 0.5);
+        QCOMPARE(SoundTileController::computeFadeGain(2000, 0, 10000, 2000, 0), 1.0);
+        QCOMPARE(SoundTileController::computeFadeGain(5000, 0, 10000, 2000, 0), 1.0);
+
+        // Fade-out: last 2000ms of a cue region [1000..7000]
+        QCOMPARE(SoundTileController::computeFadeGain(4000, 1000, 7000, 0, 2000), 1.0);
+        QCOMPARE(SoundTileController::computeFadeGain(6000, 1000, 7000, 0, 2000), 0.5);
+        QCOMPARE(SoundTileController::computeFadeGain(7000, 1000, 7000, 0, 2000), 0.0);
+
+        // Overlapping fade-in & fade-out picks min
+        QCOMPARE(SoundTileController::computeFadeGain(1500, 1000, 2000, 1000, 1000), 0.5);
+
+        // Clamping + JSON serialization round-trip
+        SoundTileController t1("fade-tile-1");
+        t1.setFadeInMs(-100);
+        QCOMPARE(t1.fadeInMs(), 0);
+        t1.setFadeInMs(1500);
+        t1.setFadeOutMs(25000);
+        QCOMPARE(t1.fadeOutMs(), 10000);
+        t1.setFadeOutMs(2400);
+
+        const QJsonObject json = t1.toJson();
+        QCOMPARE(json["fadeInMs"].toInt(), 1500);
+        QCOMPARE(json["fadeOutMs"].toInt(), 2400);
+
+        SoundTileController t2;
+        QVERIFY(t2.fromJson(json));
+        QCOMPARE(t2.fadeInMs(), 1500);
+        QCOMPARE(t2.fadeOutMs(), 2400);
+    }
+
     void testLufsSerializationAndAnalysis()
     {
         SoundTileController tile("lufs-tile-1");

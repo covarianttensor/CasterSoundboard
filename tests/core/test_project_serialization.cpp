@@ -91,6 +91,8 @@ private slots:
         t1->setHasCueRegion(true);
         t1->setCueBeginMs(500);
         t1->setCueEndMs(8000);
+        t1->setFadeInMs(1200);
+        t1->setFadeOutMs(2000);
 
         // Tab 2: SFX
         SoundboardGridModel *g2 = p1.tabModel()->addTab("SFX");
@@ -159,6 +161,8 @@ private slots:
         QCOMPARE(p2_t1->hasCueRegion(), true);
         QCOMPARE(p2_t1->cueBeginMs(), 500);
         QCOMPARE(p2_t1->cueEndMs(), 8000);
+        QCOMPARE(p2_t1->fadeInMs(), 1200);
+        QCOMPARE(p2_t1->fadeOutMs(), 2000);
 
         // Verify Tab 2 tiles
         SoundboardGridModel *p2_g2 = p2.tabModel()->gridModelAt(1);
