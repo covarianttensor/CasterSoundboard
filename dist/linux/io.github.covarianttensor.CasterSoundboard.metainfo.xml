@@ -58,6 +58,11 @@
   <url type="help">https://github.com/covarianttensor/CasterSoundboard/tree/main/docs</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.3.0" date="2026-12-13">
+      <description>
+        <p>Added a 3-channel independent live audio mixer (MIC/SFX/MON) with segmented LED activity meters and dual bottom bar layouts, voice-activated auto-ducking with live desktop and Web Remote indicators, non-destructive per-tile fade-in/fade-out ramps, EBU R128 LUFS loudness auto-normalization, missing file recovery (Locate and batch Relocate Folder), drag-to-tab tile organization, compact list view, instant search/filter (configurable Ctrl+F), shared hotkey modes, native D-Bus system tray and --start-minimized support, expanded Web Remote and MCP tools, verified NixOS flake packaging, and fixes for direct audio routing (#29), window maximize, default Ctrl+Space panic shortcut, and video tile previews across tabs.</p>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-01">
       <description>
         <p>Added native Wayland Global Shortcuts via the XDG Desktop Portal (with optional F13-F24 Active-Tab Bank Slots and PTT key-conflict detection), rich System Diagnostics and an in-app documentation guide, GPG-signed self-hosted Flatpak repository publishing for Discover and GNOME Software, Ubuntu 26.04 LTS (resolute) .deb and Launchpad PPA support, and native packages for Fedora/RPM, Snap, Arch Linux, and Void Linux (XBPS).</p>

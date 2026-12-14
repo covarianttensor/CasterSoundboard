@@ -1,5 +1,5 @@
 Name:           castersoundboard
-Version:        2.2.0
+Version:        2.3.0
 Release:        1%{?dist}
 Summary:        Touch-first live soundboard and audio routing tool for Linux
 
@@ -68,6 +68,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/icons/hicolor/scalable/apps/io.github.covarianttensor.CasterSoundboard.svg
 
 %changelog
+* Sun Dec 13 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.3.0-1
+- Release v2.3.0: 3-channel live mixer & LED meters, voice-activated auto-ducking, per-tile fades, LUFS auto-normalization, library ergonomics, system tray, and Web Remote/MCP upgrades
+
 * Tue Dec 01 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.2.0-1
 - Release v2.2.0: Wayland Global Shortcuts (XDG Portal), rich System Diagnostics, multi-distro packaging, and Ubuntu 26.04 support
 
