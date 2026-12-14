@@ -31,9 +31,14 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ## Screenshots
 
 ### Main Soundboard Grid
-> Fluid multi-tab sound banks with real-time waveform progress, dedicated volume sliders, looping badges, and customizable hotkey indicators.
+> Fluid multi-tab sound banks with real-time waveform progress, dedicated volume sliders, looping badges, customizable hotkey indicators, instant `Ctrl+F` search bar access, and the live 3-channel bottom mixer bar (**MIC**, **SFX**, **MON**) with LED activity meters.
 
 ![Main Soundboard Grid](docs/img/screenshot_main.png)
+
+### Instant Search & Filter (`Ctrl+F`) & Slim Mixer Bar
+> Fast live tile filtering across the active sound bank (`Ctrl+F`) paired with the optional **Slim 1-Row** bottom mixer layout for compact vertical screen space.
+
+![Instant Search Filter and Slim Mixer Bar](docs/img/screenshot_search_filter.png)
 
 ### Push-to-Talk (PTT) & Mic Automation
 > Kernel-level `/dev/uinput` virtual keyboard automation that automatically keys up Discord, OBS, or games during sound playback with configurable pre/post delay buffers.
@@ -41,12 +46,12 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ![Push-to-Talk and Mic Automation Dialog](docs/img/screenshot_ptt_dialog.png)
 
 ### Tile Settings & Waveform Cue Trimming
-> Non-destructive intro/outro cue trimming with interactive drag handles, real-time waveform scrubbing, color theming, and playback trigger modes.
+> Non-destructive intro/outro cue trimming with interactive drag handles, real-time waveform scrubbing, per-tile LUFS loudness analysis, color theming, and playback trigger modes.
 
 ![Tile Settings and Cue Waveform Editor](docs/img/screenshot_tile_drawer.png)
 
 ### Virtual Audio Routing & Signal Flow
-> Interactive orthogonal circuit diagram visualizing your physical mic, soundboard audio mix node, virtual microphone endpoints, and monitor output.
+> Interactive orthogonal circuit diagram visualizing your physical mic, soundboard audio mix node, virtual microphone endpoints, and monitor output—complete with independent channel mute toggles, `0%–150%` level sliders, and live LED voice/SFX/monitor activity meters.
 
 ![Audio Devices and Virtual Microphone Flow](docs/img/screenshot_audio_routing.png)
 
@@ -63,9 +68,14 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ![Embedded Documentation and CLI Guide](docs/img/screenshot_docs.png)
 
 ### Preferences & Workspace Settings
-> Ducking attenuation controls, sound tile hotkey scoping (Bank Mode vs. Global Mode), emergency shortcuts, and background server settings.
+> Ducking attenuation controls, EBU R128 LUFS auto-loudness normalization, Audio Activity Meter & Bottom Mixer layout selector (**Compact 2-Row** vs. **Slim 1-Row**), sound tile hotkey scoping, and Shared Hotkey Modes.
 
 ![Preferences and Settings](docs/img/screenshot_preferences.png)
+
+### Desktop System Tray & Background Servers
+> Native D-Bus (`StatusNotifierItem`) system tray integration with minimize/close-to-tray behavior alongside configurable Web Remote and MCP server controls.
+
+![Desktop System Tray and Background Servers](docs/img/screenshot_preferences_tray.png)
 
 ### About & System Diagnostics
 > Real-time project persistence tracking, audio subsystem health, system diagnostics, and community issue reporting.
@@ -77,13 +87,17 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ## Key Features
 
 - **Touch-First Grid Interface**: Resizable tile grid with pinch/slider zoom, horizontal & vertical touch scrolling, and seamless file drag-and-drop.
+- **Instant Search & Filter (`Ctrl+F`)**: Filter tiles in real time by name or hotkey within the active sound bank without losing playback state.
+- **3-Channel Live Mixer & LED Audio Meters**: Independent `0%–150%` volume sliders, quick mute toggles, and responsive peak LED meters for **MIC**, **SFX**, and **MON** channels—both in the Audio Routing view and a persistent bottom mixer bar (**Compact 2-Row** or **Slim 1-Row** layout).
 - **Virtual Microphone (PipeWire / PulseAudio)**: Merges your hardware microphone with soundboard clips into a first-class virtual audio input recognized by Discord, OBS, Zoom, and WebRTC browsers.
+- **LUFS Auto-Loudness Normalization**: EBU R128 loudness measurement via `ffmpeg` and automatic gain normalization so clips play at consistent perceived volume across your project.
 - **Waveform Sweeper & Cue Editing**: Visual audio waveform rendering with dual interactive drag handles for non-destructive intro/outro cue trimming and loop playback.
-- **Sound Banks & Flexible Hotkeys**: Support for multiple tabs with customizable hotkey scopes (**Bank Mode** to reuse keys across tabs, or **All Tabs** mode to trigger sounds across the project).
+- **Sound Banks, Flexible Hotkeys & Shared Hotkey Modes**: Support for multiple tabs with customizable hotkey scopes (**Bank Mode** to reuse keys across tabs, or **All Tabs** mode), plus configurable **Shared Hotkey Behavior** (**First Match**, **Cycle Next**, **Play Random**, or **Play All**) when multiple tiles share one key.
 - **Wayland Global Shortcuts (XDG Portal)**: Native `org.freedesktop.portal.GlobalShortcuts` support for KDE Plasma, GNOME 48+, and Hyprland so you can trigger sounds, Panic Stop, and Ducking from any window or fullscreen game—including optional 12 reusable Active-Tab Bank Slots for `F13`–`F24` macro pads and automatic PTT key-conflict detection.
+- **Native System Tray & Close-to-Tray**: Persistent desktop tray icon via D-Bus (`StatusNotifierItem`) for quick show/hide, status visibility, and optional minimize-to-tray on window close.
 - **Push-to-Talk (PTT) & Mic Automation**: Kernel-level `/dev/uinput` virtual keyboard automation that automatically keys up Discord, OBS, or in-game PTT (or toggles mic mute) during sound playback with customizable pre/post delay buffers.
 - **Audio Ducking**: Automatically attenuates soundboard playback volume with assignable shortcuts (`Ctrl+D`) so host commentary cuts through cleanly.
-- **Panic Button**: Instant stop-all shortcut (`Space`) to silence all active audio channels immediately and release any active PTT transmissions.
+- **Panic Button**: Instant stop-all shortcut (`Ctrl+Space`) to silence all active audio channels immediately and release any active PTT transmissions.
 - **Web Remote Control Surface**: Built-in HTTP server (`port 5052`) providing a touch-friendly web remote accessible from any smartphone, tablet, or secondary display on your local network.
 - **Model Context Protocol (MCP)**: Native JSON-RPC 2.0 MCP server (`port 5055` / stdio) allowing AI assistants (Claude Desktop, Antigravity, Cursor) to inspect soundboard state, trigger clips, manage live audio ducking, and adjust volumes.
 - **Open Sound Control (OSC)**: Two-way OSC UDP server (`port 8000`) compatible with TouchOSC (includes bundled layouts in [`TouchOSC-Layouts/`](TouchOSC-Layouts/)).
