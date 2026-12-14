@@ -9,7 +9,9 @@
 #include <QMediaPlayer>
 #include <QAudioOutput>
 #include <QAudioDevice>
+#include <QProcess>
 #include <functional>
+#include <limits>
 
 class SoundTileController : public QObject
 {
@@ -33,6 +35,11 @@ class SoundTileController : public QObject
     Q_PROPERTY(QObject* player READ playerObject CONSTANT)
     Q_PROPERTY(QObject* videoOutput READ videoOutput WRITE setVideoOutput NOTIFY videoOutputChanged)
     Q_PROPERTY(QVariantList waveform READ waveform NOTIFY waveformChanged)
+    Q_PROPERTY(double measuredLufs READ measuredLufs NOTIFY measuredLufsChanged)
+    Q_PROPERTY(bool hasMeasuredLufs READ hasMeasuredLufs NOTIFY measuredLufsChanged)
+    Q_PROPERTY(bool isAnalyzingLoudness READ isAnalyzingLoudness NOTIFY isAnalyzingLoudnessChanged)
+    Q_PROPERTY(qreal loudnessGain READ loudnessGain NOTIFY loudnessGainChanged)
+    Q_PROPERTY(qreal loudnessAdjustmentDb READ loudnessAdjustmentDb NOTIFY loudnessGainChanged)
 
 public:
     enum TriggerStyle {
@@ -109,6 +116,19 @@ public:
     QAudioDevice audioOutputDevice() const;
     qreal currentOutputAmplitude() const;
 
+    // Loudness normalization (LUFS)
+    double measuredLufs() const { return m_measuredLufs; }
+    bool hasMeasuredLufs() const;
+    bool isAnalyzingLoudness() const { return m_isAnalyzingLoudness; }
+    qreal loudnessGain() const;
+    qreal loudnessAdjustmentDb() const;
+    void setMeasuredLufs(double lufs);
+    void setNormalizationConfig(bool enabled, double targetLufs);
+    Q_INVOKABLE void analyzeLoudness();
+
+    static double parseEbur128IntegratedLufs(const QString &ffmpegStderr);
+    static qreal computeLoudnessGain(double measuredLufs, double targetLufs, bool enabled);
+
 public slots:
     void trigger();
     void play();
@@ -140,6 +160,9 @@ signals:
     void videoOutputChanged();
     void waveformChanged();
     void playbackFinished();
+    void measuredLufsChanged();
+    void isAnalyzingLoudnessChanged();
+    void loudnessGainChanged();
 
 private slots:
     void onPlaybackStateChanged(QMediaPlayer::PlaybackState state);
@@ -172,6 +195,11 @@ private:
 
     QMediaPlayer *m_player{nullptr};
     QAudioOutput *m_audioOutput{nullptr};
+    QProcess *m_lufsProcess{nullptr};
+    double m_measuredLufs{std::numeric_limits<double>::quiet_NaN()};
+    bool m_isAnalyzingLoudness{false};
+    bool m_normEnabled{false};
+    double m_normTargetLufs{-14.0};
     std::function<void(SoundTileController*, std::function<void()>)> m_playbackCoordinator;
     std::function<void(SoundTileController*)> m_stopCoordinator;
     std::function<QAudioDevice()> m_outputDeviceResolver;

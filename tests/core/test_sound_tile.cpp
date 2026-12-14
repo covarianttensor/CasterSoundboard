@@ -1,6 +1,8 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QJsonObject>
+#include <QStandardPaths>
+#include <cmath>
 #include "SoundTileController.h"
 
 class TestSoundTile : public QObject
@@ -171,6 +173,80 @@ private slots:
         // Clearing file path should clear waveform
         tile.setFilePath("");
         QCOMPARE(tile.waveform().isEmpty(), true);
+    }
+
+    void testLufsParsingAndGainComputation()
+    {
+        // Realistic ffmpeg ebur128 stderr output
+        const QString ffmpegSample = QStringLiteral(
+            "[Parsed_ebur128_0 @ 0x55a1] Summary:\n\n"
+            "  Integrated loudness:\n"
+            "    I:         -11.4 LUFS\n"
+            "    Threshold: -21.8 LUFS\n\n"
+            "  Loudness range:\n"
+            "    LRA:         6.2 LU\n");
+        QCOMPARE(SoundTileController::parseEbur128IntegratedLufs(ffmpegSample), -11.4);
+
+        // Digital silence / invalid outputs return NaN
+        QVERIFY(!std::isfinite(SoundTileController::parseEbur128IntegratedLufs("Summary:\n  I: -70.0 LUFS\n")));
+        QVERIFY(!std::isfinite(SoundTileController::parseEbur128IntegratedLufs("Summary:\n  I: -inf LUFS\n")));
+        QVERIFY(!std::isfinite(SoundTileController::parseEbur128IntegratedLufs("")));
+
+        // Gain math: disabled or NaN -> unity (1.0)
+        QCOMPARE(SoundTileController::computeLoudnessGain(-8.0, -14.0, false), 1.0);
+        QCOMPARE(SoundTileController::computeLoudnessGain(std::numeric_limits<double>::quiet_NaN(), -14.0, true), 1.0);
+
+        // Loud clip (-8 LUFS -> -14 target => -6 dB => ~0.501)
+        const qreal quietGain = SoundTileController::computeLoudnessGain(-8.0, -14.0, true);
+        QVERIFY(qAbs(quietGain - 0.501187) < 0.002);
+
+        // Quiet clip (-20 LUFS -> -14 target => +6 dB => ~1.995)
+        const qreal boostGain = SoundTileController::computeLoudnessGain(-20.0, -14.0, true);
+        QVERIFY(qAbs(boostGain - 1.99526) < 0.005);
+
+        // Clamping extremes [-20 dB .. +6 dB] -> [0.1 .. 2.0]
+        QCOMPARE(SoundTileController::computeLoudnessGain(0.0, -24.0, true), 0.1);
+        QCOMPARE(SoundTileController::computeLoudnessGain(-40.0, -14.0, true), 2.0);
+    }
+
+    void testLufsSerializationAndAnalysis()
+    {
+        SoundTileController tile("lufs-tile-1");
+        QCOMPARE(tile.hasMeasuredLufs(), false);
+        QCOMPARE(tile.loudnessGain(), 1.0);
+
+        tile.setMeasuredLufs(-18.5);
+        QVERIFY(tile.hasMeasuredLufs());
+        QCOMPARE(tile.measuredLufs(), -18.5);
+
+        tile.setNormalizationConfig(true, -14.0);
+        QVERIFY(tile.loudnessGain() > 1.5);
+        QVERIFY(tile.loudnessAdjustmentDb() > 4.0);
+
+        const QJsonObject json = tile.toJson();
+        QVERIFY(json.contains("measuredLufs"));
+        QCOMPARE(json["measuredLufs"].toDouble(), -18.5);
+
+        SoundTileController restored;
+        QVERIFY(restored.fromJson(json));
+        QVERIFY(restored.hasMeasuredLufs());
+        QCOMPARE(restored.measuredLufs(), -18.5);
+
+        // Changing file path clears cached measurement
+        restored.setFilePath("/some/other/clip.wav");
+        QCOMPARE(restored.hasMeasuredLufs(), false);
+
+        // Optional live ffmpeg integration test if ffmpeg binary exists in PATH
+        if (!QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+            const QString chimePath = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("../cues/test_loop_chime.wav");
+            QVERIFY(QFile::exists(chimePath));
+            SoundTileController liveTile;
+            liveTile.setFilePath(chimePath);
+            liveTile.analyzeLoudness();
+            QTRY_VERIFY_WITH_TIMEOUT(liveTile.hasMeasuredLufs(), 5000);
+            QCOMPARE(liveTile.isAnalyzingLoudness(), false);
+            QVERIFY(liveTile.measuredLufs() > -60.0 && liveTile.measuredLufs() < 0.0);
+        }
     }
 };
 

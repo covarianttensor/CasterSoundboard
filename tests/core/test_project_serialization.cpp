@@ -331,6 +331,17 @@ private slots:
         SoundboardProjectController reloadedShared;
         QVERIFY(reloadedShared.loadProject(projectPath));
         QCOMPARE(reloadedShared.sharedHotkeyMode(), static_cast<int>(SoundboardProjectController::CycleNext));
+
+        // LUFS auto-normalization settings persistence
+        QCOMPARE(project.autoNormalizeEnabled(), false);
+        QCOMPARE(project.targetLufs(), -14.0);
+        project.setAutoNormalizeEnabled(true);
+        project.setTargetLufs(-16.5);
+        QVERIFY(project.saveProject(projectPath));
+        SoundboardProjectController reloadedNorm;
+        QVERIFY(reloadedNorm.loadProject(projectPath));
+        QCOMPARE(reloadedNorm.autoNormalizeEnabled(), true);
+        QCOMPARE(reloadedNorm.targetLufs(), -16.5);
     }
 
     void testSystemDiagnosticsParsingAndSanitization()

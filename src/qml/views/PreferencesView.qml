@@ -126,6 +126,183 @@ Item {
                     }
                 }
 
+                // Auto-Loudness Normalization (EBU R128 LUFS)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: lufsCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: (typeof projectController !== "undefined" && projectController.autoNormalizeEnabled) ? "#4B2B6E" : "#33373B"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: lufsCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("Auto-Loudness Normalization (LUFS)")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Rectangle {
+                                visible: typeof projectController !== "undefined" && projectController.loudnessAnalyzingCount > 0
+                                implicitWidth: lufsBusyText.implicitWidth + 16
+                                implicitHeight: 22
+                                radius: 11
+                                color: "#2D1E42"
+                                border.color: "#8E2DE2"
+                                border.width: 1
+
+                                Text {
+                                    id: lufsBusyText
+                                    anchors.centerIn: parent
+                                    text: qsTr("Analyzing (%1 left)…").arg(typeof projectController !== "undefined" ? projectController.loudnessAnalyzingCount : 0)
+                                    color: "#E0C3FC"
+                                    font.pointSize: 8.5
+                                    font.bold: true
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("Automatically measure integrated clip loudness (EBU R128 via ffmpeg) and balance tile volumes to a consistent target.")
+                            color: "#AAAAAA"
+                            font.pointSize: 9.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        CheckBox {
+                            id: autoNormalizeCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: autoNormalizeCb
+                                property: "checked"
+                                value: typeof projectController !== "undefined" ? projectController.autoNormalizeEnabled : false
+                            }
+                            onToggled: {
+                                if (typeof projectController !== "undefined") {
+                                    projectController.autoNormalizeEnabled = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: autoNormalizeCb.leftPadding
+                                y: autoNormalizeCb.height / 2 - height / 2
+                                radius: 4
+                                color: autoNormalizeCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: autoNormalizeCb.checked ? "#A855F7" : (autoNormalizeCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: autoNormalizeCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: autoNormalizeCb.indicator.width + autoNormalizeCb.spacing
+                                text: qsTr("Automatically normalize sound tile playback loudness")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            Text {
+                                text: qsTr("Target Level:")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                            }
+
+                            Slider {
+                                id: lufsTargetSlider
+                                from: -24.0
+                                to: -6.0
+                                stepSize: 0.5
+                                value: typeof projectController !== "undefined" ? projectController.targetLufs : -14.0
+                                Layout.preferredWidth: 240
+                                onMoved: {
+                                    if (typeof projectController !== "undefined") {
+                                        projectController.targetLufs = value;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: Number(lufsTargetSlider.value).toFixed(1) + " LUFS"
+                                color: "#A855F7"
+                                font.bold: true
+                                font.pointSize: 10.5
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Button {
+                                implicitHeight: 32
+                                implicitWidth: analyzeAllLabel.implicitWidth + 24
+                                flat: true
+                                enabled: typeof projectController !== "undefined"
+                                onClicked: {
+                                    if (typeof projectController !== "undefined") {
+                                        projectController.analyzeAllTilesLoudness(true);
+                                    }
+                                }
+
+                                background: Rectangle {
+                                    radius: 6
+                                    color: parent.hovered ? "#3A2B50" : "#282C32"
+                                    border.color: parent.hovered ? "#8E2DE2" : "#3E434D"
+                                    border.width: 1
+                                }
+
+                                contentItem: Text {
+                                    id: analyzeAllLabel
+                                    text: qsTr("Analyze All Tiles")
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("Reference: -14.0 LUFS for Streaming / Discord / YouTube · -16.0 LUFS for Podcasts & Spoken Word.")
+                            color: "#7E8590"
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
+
                 // Audio Activity Meters Settings
                 Rectangle {
                     Layout.fillWidth: true

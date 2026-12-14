@@ -10,6 +10,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QUrl>
+#include <memory>
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QGuiApplication>
@@ -44,6 +46,8 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
             }
         }
         applyOutputDeviceToAllTiles();
+        applyDuckingToAllTiles();
+        applyNormalizationToAllTiles();
         setupPttCoordination();
         setDirty(true);
     });
@@ -147,6 +151,30 @@ void SoundboardProjectController::setDuckingVolumeRatio(qreal ratio)
     }
     setDirty(true);
     emit duckingVolumeRatioChanged();
+}
+
+void SoundboardProjectController::setAutoNormalizeEnabled(bool enabled)
+{
+    if (m_autoNormalizeEnabled == enabled)
+        return;
+    m_autoNormalizeEnabled = enabled;
+    applyNormalizationToAllTiles();
+    if (m_autoNormalizeEnabled) {
+        analyzeAllTilesLoudness(false);
+    }
+    setDirty(true);
+    emit autoNormalizeEnabledChanged();
+}
+
+void SoundboardProjectController::setTargetLufs(double lufs)
+{
+    lufs = qBound(-24.0, lufs, -6.0);
+    if (qFuzzyCompare(m_targetLufs, lufs))
+        return;
+    m_targetLufs = lufs;
+    applyNormalizationToAllTiles();
+    setDirty(true);
+    emit targetLufsChanged();
 }
 
 void SoundboardProjectController::setOutputDeviceName(const QString &deviceName)
@@ -323,6 +351,10 @@ bool SoundboardProjectController::newProject()
     m_filePath.clear();
     m_isDirty = false;
     m_isDuckingActive = false;
+    m_autoNormalizeEnabled = false;
+    m_targetLufs = -14.0;
+    m_lufsQueue.clear();
+    m_lufsActive.clear();
     m_hotkeyScope = TabScoped;
     m_sharedHotkeyMode = FirstMatch;
     m_isMaximized = false;
@@ -340,6 +372,9 @@ bool SoundboardProjectController::newProject()
     emit filePathChanged();
     emit isDirtyChanged();
     emit isDuckingActiveChanged();
+    emit autoNormalizeEnabledChanged();
+    emit targetLufsChanged();
+    emit loudnessAnalyzingCountChanged();
     emit hotkeyScopeChanged();
     emit sharedHotkeyModeChanged();
     emit isMaximizedChanged();
@@ -481,6 +516,82 @@ void SoundboardProjectController::applyDuckingToAllTiles()
     }
 }
 
+void SoundboardProjectController::applyNormalizationToAllTiles()
+{
+    for (int t = 0; t < m_tabModel->count(); ++t) {
+        SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
+        if (grid) {
+            for (SoundTileController *tile : grid->tiles()) {
+                if (tile) {
+                    tile->setNormalizationConfig(m_autoNormalizeEnabled, m_targetLufs);
+                }
+            }
+        }
+    }
+}
+
+void SoundboardProjectController::analyzeAllTilesLoudness(bool forceReanalyze)
+{
+    for (int t = 0; t < m_tabModel->count(); ++t) {
+        SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
+        if (!grid) continue;
+        for (SoundTileController *tile : grid->tiles()) {
+            if (!tile || tile->filePath().isEmpty()) continue;
+            if (!forceReanalyze && tile->hasMeasuredLufs()) continue;
+
+            QString localPath = tile->filePath();
+            if (localPath.startsWith(QStringLiteral("file://"))) {
+                localPath = QUrl(localPath).toLocalFile();
+            } else {
+                QUrl url = QUrl::fromUserInput(localPath);
+                if (url.isLocalFile()) {
+                    localPath = url.toLocalFile();
+                }
+            }
+            if (localPath.isEmpty() || !QFileInfo::exists(localPath)) continue;
+
+            QPointer<SoundTileController> ptr(tile);
+            if (!m_lufsActive.contains(ptr) && !m_lufsQueue.contains(ptr)) {
+                m_lufsQueue.append(ptr);
+            }
+        }
+    }
+    pumpLoudnessQueue();
+}
+
+void SoundboardProjectController::pumpLoudnessQueue()
+{
+    for (int i = m_lufsActive.size() - 1; i >= 0; --i) {
+        if (m_lufsActive[i].isNull() || !m_lufsActive[i]->isAnalyzingLoudness()) {
+            m_lufsActive.removeAt(i);
+        }
+    }
+
+    constexpr int kMaxConcurrentLufs = 2;
+    while (m_lufsActive.size() < kMaxConcurrentLufs && !m_lufsQueue.isEmpty()) {
+        QPointer<SoundTileController> tile = m_lufsQueue.takeFirst();
+        if (tile.isNull()) continue;
+
+        tile->analyzeLoudness();
+        if (tile->isAnalyzingLoudness()) {
+            m_lufsActive.append(tile);
+            auto conn = std::make_shared<QMetaObject::Connection>();
+            *conn = connect(tile.data(), &SoundTileController::isAnalyzingLoudnessChanged, this, [this, tile, conn]() {
+                if (tile.isNull() || !tile->isAnalyzingLoudness()) {
+                    disconnect(*conn);
+                    m_lufsActive.removeAll(tile);
+                    pumpLoudnessQueue();
+                }
+            });
+            connect(tile.data(), &QObject::destroyed, this, [this]() {
+                pumpLoudnessQueue();
+            });
+        }
+    }
+
+    emit loudnessAnalyzingCountChanged();
+}
+
 QAudioDevice SoundboardProjectController::currentAudioOutputDevice() const
 {
     const QString &effectiveTarget = !m_managedRoutingSinkName.isEmpty()
@@ -524,6 +635,8 @@ void SoundboardProjectController::connectGridModel(SoundboardGridModel *grid)
 
     connect(grid, &QAbstractItemModel::rowsInserted, this, [this]() {
         applyOutputDeviceToAllTiles();
+        applyDuckingToAllTiles();
+        applyNormalizationToAllTiles();
         setupPttCoordination();
         setDirty(true);
     });
@@ -622,6 +735,8 @@ QJsonObject SoundboardProjectController::toJson() const
     QJsonObject audioObj;
     audioObj["masterVolume"] = m_masterVolume;
     audioObj["duckingRatio"] = m_duckingVolumeRatio;
+    audioObj["autoNormalizeEnabled"] = m_autoNormalizeEnabled;
+    audioObj["targetLufs"] = m_targetLufs;
     audioObj["outputDevice"] = m_outputDeviceName;
     root["audio"] = audioObj;
 
@@ -677,7 +792,12 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
         QJsonObject audio = json["audio"].toObject();
         setMasterVolume(audio["masterVolume"].toDouble(1.0));
         setDuckingVolumeRatio(audio["duckingRatio"].toDouble(0.25));
+        setAutoNormalizeEnabled(audio["autoNormalizeEnabled"].toBool(false));
+        setTargetLufs(audio["targetLufs"].toDouble(-14.0));
         setOutputDeviceName(audio["outputDevice"].toString());
+    } else {
+        setAutoNormalizeEnabled(false);
+        setTargetLufs(-14.0);
     }
 
     if (json.contains("hotkeyScope")) {
@@ -735,6 +855,7 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
 
     applyOutputDeviceToAllTiles();
     applyDuckingToAllTiles();
+    applyNormalizationToAllTiles();
     setupPttCoordination();
 
     return true;

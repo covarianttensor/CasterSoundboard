@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QAudioDevice>
 #include <QMediaDevices>
+#include <QPointer>
+#include <QList>
 #include "SoundboardTabModel.h"
 
 class SoundboardGridModel;
@@ -27,6 +29,9 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(qreal masterVolume READ masterVolume WRITE setMasterVolume NOTIFY masterVolumeChanged)
     Q_PROPERTY(bool isDuckingActive READ isDuckingActive WRITE setIsDuckingActive NOTIFY isDuckingActiveChanged)
     Q_PROPERTY(qreal duckingVolumeRatio READ duckingVolumeRatio WRITE setDuckingVolumeRatio NOTIFY duckingVolumeRatioChanged)
+    Q_PROPERTY(bool autoNormalizeEnabled READ autoNormalizeEnabled WRITE setAutoNormalizeEnabled NOTIFY autoNormalizeEnabledChanged)
+    Q_PROPERTY(double targetLufs READ targetLufs WRITE setTargetLufs NOTIFY targetLufsChanged)
+    Q_PROPERTY(int loudnessAnalyzingCount READ loudnessAnalyzingCount NOTIFY loudnessAnalyzingCountChanged)
     Q_PROPERTY(QString outputDeviceName READ outputDeviceName WRITE setOutputDeviceName NOTIFY outputDeviceNameChanged)
     Q_PROPERTY(QString managedRoutingSinkName READ managedRoutingSinkName NOTIFY managedRoutingSinkNameChanged)
     Q_PROPERTY(QStringList availableAudioOutputs READ availableAudioOutputs NOTIFY availableAudioOutputsChanged)
@@ -96,6 +101,15 @@ public:
 
     qreal duckingVolumeRatio() const { return m_duckingVolumeRatio; }
     void setDuckingVolumeRatio(qreal ratio);
+
+    bool autoNormalizeEnabled() const { return m_autoNormalizeEnabled; }
+    void setAutoNormalizeEnabled(bool enabled);
+
+    double targetLufs() const { return m_targetLufs; }
+    void setTargetLufs(double lufs);
+
+    int loudnessAnalyzingCount() const { return m_lufsActive.size() + m_lufsQueue.size(); }
+    Q_INVOKABLE void analyzeAllTilesLoudness(bool forceReanalyze = false);
 
     QString outputDeviceName() const { return m_outputDeviceName; }
     void setOutputDeviceName(const QString &deviceName);
@@ -170,6 +184,9 @@ signals:
     void masterVolumeChanged();
     void isDuckingActiveChanged();
     void duckingVolumeRatioChanged();
+    void autoNormalizeEnabledChanged();
+    void targetLufsChanged();
+    void loudnessAnalyzingCountChanged();
     void outputDeviceNameChanged();
     void managedRoutingSinkNameChanged();
     void availableAudioOutputsChanged();
@@ -193,8 +210,10 @@ private:
     void setDirty(bool dirty);
     void connectGridModel(SoundboardGridModel *grid);
     void applyDuckingToAllTiles();
+    void applyNormalizationToAllTiles();
     void applyOutputDeviceToAllTiles();
     void setupPttCoordination();
+    void pumpLoudnessQueue();
 
     SoundboardTabModel *m_tabModel{nullptr};
     PttController *m_pttController{nullptr};
@@ -211,6 +230,10 @@ private:
     qreal m_masterVolume{1.0};
     bool m_isDuckingActive{false};
     qreal m_duckingVolumeRatio{0.25};
+    bool m_autoNormalizeEnabled{false};
+    double m_targetLufs{-14.0};
+    QList<QPointer<SoundTileController>> m_lufsQueue;
+    QList<QPointer<SoundTileController>> m_lufsActive;
     QString m_outputDeviceName;
     QString m_managedRoutingSinkName;
     int m_hotkeyScope{TabScoped};

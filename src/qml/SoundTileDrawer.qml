@@ -579,6 +579,60 @@ Dialog {
                         onClicked: mediaFileDialog.open()
                     }
                 }
+
+                // Loudness (LUFS) Status & Quick Analyze
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    spacing: 8
+
+                    Text {
+                        text: qsTr("Loudness:")
+                        color: "#888888"
+                        font.pointSize: 9
+                    }
+
+                    Rectangle {
+                        implicitWidth: lufsPillText.implicitWidth + 16
+                        implicitHeight: 24
+                        radius: 4
+                        color: (tile && tile.hasMeasuredLufs) ? "#231B33" : "#1D2024"
+                        border.color: (tile && tile.hasMeasuredLufs) ? "#7C3AED" : "#32363D"
+                        border.width: 1
+
+                        Text {
+                            id: lufsPillText
+                            anchors.centerIn: parent
+                            text: {
+                                if (!tile) return qsTr("—");
+                                if (tile.isAnalyzingLoudness) return qsTr("Analyzing…");
+                                if (!tile.hasMeasuredLufs) return qsTr("Not analyzed");
+                                var base = Number(tile.measuredLufs).toFixed(1) + " LUFS";
+                                if (typeof projectController !== "undefined" && projectController.autoNormalizeEnabled) {
+                                    var db = tile.loudnessAdjustmentDb;
+                                    var sign = db >= 0 ? "+" : "";
+                                    return base + " (" + sign + Number(db).toFixed(1) + " dB)";
+                                }
+                                return base;
+                            }
+                            color: (tile && tile.hasMeasuredLufs) ? "#E0C3FC" : "#9AA0A6"
+                            font.pointSize: 8.5
+                            font.bold: tile && tile.hasMeasuredLufs
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    DarkButton {
+                        text: (tile && tile.isAnalyzingLoudness) ? qsTr("Measuring…") : qsTr("Analyze LUFS")
+                        enabled: tile && tile.filePath.length > 0 && !tile.isAnalyzingLoudness
+                        Layout.preferredWidth: 112
+                        Layout.preferredHeight: 28
+                        onClicked: {
+                            if (tile) tile.analyzeLoudness();
+                        }
+                    }
+                }
             }
 
             // --- 3. Hotkey Binding (Issue #76) ---

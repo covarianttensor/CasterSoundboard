@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QStandardPaths>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QVector>
 #include <QtMath>
 #include <QDebug>
@@ -61,6 +62,13 @@ SoundTileController::SoundTileController(const QString &id, QObject *parent)
 
 SoundTileController::~SoundTileController()
 {
+    if (m_lufsProcess) {
+        m_lufsProcess->disconnect(this);
+        if (m_lufsProcess->state() != QProcess::NotRunning) {
+            m_lufsProcess->kill();
+            m_lufsProcess->waitForFinished(500);
+        }
+    }
     if (m_player) {
         m_player->stop();
     }
@@ -72,6 +80,25 @@ void SoundTileController::setFilePath(const QString &path)
         return;
 
     m_filePath = path;
+    if (m_lufsProcess) {
+        m_lufsProcess->disconnect(this);
+        if (m_lufsProcess->state() != QProcess::NotRunning) {
+            m_lufsProcess->kill();
+        }
+        m_lufsProcess->deleteLater();
+        m_lufsProcess = nullptr;
+    }
+    if (m_isAnalyzingLoudness) {
+        m_isAnalyzingLoudness = false;
+        emit isAnalyzingLoudnessChanged();
+    }
+    if (std::isfinite(m_measuredLufs)) {
+        m_measuredLufs = std::numeric_limits<double>::quiet_NaN();
+        updateEffectiveVolume();
+        emit measuredLufsChanged();
+        emit loudnessGainChanged();
+    }
+
     if (m_displayName.isEmpty() || m_displayName == "<Drop File>") {
         autoDetectDisplayName(path);
     }
@@ -307,8 +334,185 @@ void SoundTileController::setDuckingAttenuation(qreal factor)
 void SoundTileController::updateEffectiveVolume()
 {
     if (m_audioOutput) {
-        m_audioOutput->setVolume(static_cast<float>(m_volume * m_duckingFactor));
+        const qreal effective = qBound<qreal>(0.0, m_volume * m_duckingFactor * loudnessGain(), 1.0);
+        m_audioOutput->setVolume(static_cast<float>(effective));
     }
+}
+
+bool SoundTileController::hasMeasuredLufs() const
+{
+    return std::isfinite(m_measuredLufs);
+}
+
+qreal SoundTileController::loudnessGain() const
+{
+    return computeLoudnessGain(m_measuredLufs, m_normTargetLufs, m_normEnabled);
+}
+
+qreal SoundTileController::loudnessAdjustmentDb() const
+{
+    if (!m_normEnabled || !hasMeasuredLufs()) {
+        return 0.0;
+    }
+    const qreal gain = loudnessGain();
+    if (gain <= 0.0) {
+        return 0.0;
+    }
+    return 20.0 * std::log10(gain);
+}
+
+void SoundTileController::setMeasuredLufs(double lufs)
+{
+    const bool wasFinite = std::isfinite(m_measuredLufs);
+    const bool nowFinite = std::isfinite(lufs);
+    if (!wasFinite && !nowFinite) {
+        return;
+    }
+    if (wasFinite && nowFinite && qFuzzyCompare(m_measuredLufs, lufs)) {
+        return;
+    }
+    m_measuredLufs = lufs;
+    updateEffectiveVolume();
+    emit measuredLufsChanged();
+    emit loudnessGainChanged();
+}
+
+void SoundTileController::setNormalizationConfig(bool enabled, double targetLufs)
+{
+    targetLufs = qBound(-24.0, targetLufs, -6.0);
+    if (m_normEnabled == enabled && qFuzzyCompare(m_normTargetLufs, targetLufs)) {
+        return;
+    }
+    m_normEnabled = enabled;
+    m_normTargetLufs = targetLufs;
+    updateEffectiveVolume();
+    emit loudnessGainChanged();
+}
+
+double SoundTileController::parseEbur128IntegratedLufs(const QString &ffmpegStderr)
+{
+    const qint64 summaryIdx = ffmpegStderr.lastIndexOf(QStringLiteral("Summary:"));
+    const QString searchRegion = (summaryIdx >= 0) ? ffmpegStderr.mid(summaryIdx) : ffmpegStderr;
+
+    static const QRegularExpression re(QStringLiteral(R"(\bI:\s*([-+]?\d+(?:\.\d+)?)\s*LUFS\b)"));
+    QRegularExpressionMatchIterator it = re.globalMatch(searchRegion);
+    QRegularExpressionMatch lastMatch;
+    while (it.hasNext()) {
+        lastMatch = it.next();
+    }
+    if (!lastMatch.hasMatch()) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+
+    bool ok = false;
+    const double val = lastMatch.captured(1).toDouble(&ok);
+    if (!ok || !std::isfinite(val) || val <= -70.0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return val;
+}
+
+qreal SoundTileController::computeLoudnessGain(double measuredLufs, double targetLufs, bool enabled)
+{
+    if (!enabled || !std::isfinite(measuredLufs) || !std::isfinite(targetLufs)) {
+        return 1.0;
+    }
+    const double linear = std::pow(10.0, (targetLufs - measuredLufs) / 20.0);
+    return qBound<qreal>(0.1, linear, 2.0);
+}
+
+void SoundTileController::analyzeLoudness()
+{
+    if (m_filePath.isEmpty()) {
+        return;
+    }
+
+    QString localPath = m_filePath;
+    if (localPath.startsWith(QStringLiteral("file://"))) {
+        localPath = QUrl(localPath).toLocalFile();
+    } else {
+        QUrl url = QUrl::fromUserInput(localPath);
+        if (url.isLocalFile()) {
+            localPath = url.toLocalFile();
+        }
+    }
+
+    if (localPath.isEmpty() || !QFileInfo::exists(localPath)) {
+        return;
+    }
+
+    if (m_lufsProcess) {
+        m_lufsProcess->disconnect(this);
+        if (m_lufsProcess->state() != QProcess::NotRunning) {
+            m_lufsProcess->kill();
+        }
+        m_lufsProcess->deleteLater();
+        m_lufsProcess = nullptr;
+    }
+
+    QString ffmpegBin = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    QStringList ffmpegArgs{
+        QStringLiteral("-nostats"),
+        QStringLiteral("-i"), localPath,
+        QStringLiteral("-vn"),
+        QStringLiteral("-af"), QStringLiteral("ebur128=framelog=quiet"),
+        QStringLiteral("-f"), QStringLiteral("null"),
+        QStringLiteral("-")
+    };
+
+    if (ffmpegBin.isEmpty() && QFile::exists(QStringLiteral("/.flatpak-info"))) {
+        const QString flatpakSpawn = QStandardPaths::findExecutable(QStringLiteral("flatpak-spawn"));
+        if (!flatpakSpawn.isEmpty()) {
+            ffmpegBin = flatpakSpawn;
+            ffmpegArgs.prepend(QStringLiteral("ffmpeg"));
+            ffmpegArgs.prepend(QStringLiteral("--host"));
+        }
+    }
+
+    if (ffmpegBin.isEmpty()) {
+        return;
+    }
+
+    m_lufsProcess = new QProcess(this);
+    if (!m_isAnalyzingLoudness) {
+        m_isAnalyzingLoudness = true;
+        emit isAnalyzingLoudnessChanged();
+    }
+
+    QProcess *proc = m_lufsProcess;
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
+        const QString errOutput = QString::fromUtf8(proc->readAllStandardError());
+        if (m_lufsProcess == proc) {
+            m_lufsProcess = nullptr;
+        }
+        proc->deleteLater();
+
+        if (exitStatus == QProcess::NormalExit && exitCode == 0) {
+            const double lufs = parseEbur128IntegratedLufs(errOutput);
+            if (std::isfinite(lufs)) {
+                setMeasuredLufs(lufs);
+            }
+        }
+
+        if (m_isAnalyzingLoudness) {
+            m_isAnalyzingLoudness = false;
+            emit isAnalyzingLoudnessChanged();
+        }
+    });
+
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError) {
+        if (m_lufsProcess == proc) {
+            m_lufsProcess = nullptr;
+        }
+        proc->deleteLater();
+        if (m_isAnalyzingLoudness) {
+            m_isAnalyzingLoudness = false;
+            emit isAnalyzingLoudnessChanged();
+        }
+    });
+
+    proc->start(ffmpegBin, ffmpegArgs);
 }
 
 void SoundTileController::setIsLooped(bool loop)
@@ -390,7 +594,7 @@ qreal SoundTileController::currentOutputAmplitude() const
         amp = a0 + (a1 - a0) * frac;
     }
 
-    return qBound(0.0, amp * m_volume * m_duckingFactor, 1.0);
+    return qBound(0.0, amp * m_volume * m_duckingFactor * loudnessGain(), 1.0);
 }
 
 void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)
@@ -591,6 +795,9 @@ QJsonObject SoundTileController::toJson() const
     json["isLooped"] = m_isLooped;
     json["triggerStyle"] = static_cast<int>(m_triggerStyle);
     json["color"] = m_color;
+    if (hasMeasuredLufs()) {
+        json["measuredLufs"] = m_measuredLufs;
+    }
 
     QJsonObject cueObj;
     cueObj["enabled"] = m_hasCueRegion;
@@ -636,6 +843,11 @@ bool SoundTileController::fromJson(const QJsonObject &json)
         setHasCueRegion(json["hasCueRegion"].toBool(false));
         setCueBeginMs(json["cueBeginMs"].toInteger(0));
         setCueEndMs(json["cueEndMs"].toInteger(0));
+    }
+    if (json.contains("measuredLufs") && json["measuredLufs"].isDouble()) {
+        setMeasuredLufs(json["measuredLufs"].toDouble());
+    } else {
+        setMeasuredLufs(std::numeric_limits<double>::quiet_NaN());
     }
 
     return true;
