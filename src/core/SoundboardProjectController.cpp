@@ -67,6 +67,10 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
     connect(m_tabModel, &SoundboardTabModel::tabRenamed, m_pttController, &PttController::handleTabRenamed);
     connect(m_tabModel, &SoundboardTabModel::tabRemoved, m_pttController, &PttController::handleTabRemoved);
     connect(m_tabModel, &SoundboardTabModel::tabCloned, m_pttController, &PttController::handleTabCloned);
+
+    m_duckingRampTimer.setInterval(30);
+    connect(&m_duckingRampTimer, &QTimer::timeout, this, &SoundboardProjectController::onDuckingRampTick);
+
     newProject();
 }
 
@@ -153,8 +157,9 @@ void SoundboardProjectController::setIsDuckingActive(bool active)
     if (m_isDuckingActive == active)
         return;
     m_isDuckingActive = active;
-    applyDuckingToAllTiles();
     emit isDuckingActiveChanged();
+    emit effectiveDuckingChanged();
+    startDuckingRamp();
 }
 
 void SoundboardProjectController::setDuckingVolumeRatio(qreal ratio)
@@ -163,11 +168,128 @@ void SoundboardProjectController::setDuckingVolumeRatio(qreal ratio)
     if (qFuzzyCompare(m_duckingVolumeRatio, ratio))
         return;
     m_duckingVolumeRatio = ratio;
-    if (m_isDuckingActive) {
-        applyDuckingToAllTiles();
+    if (isEffectiveDuckingActive()) {
+        startDuckingRamp();
     }
     setDirty(true);
     emit duckingVolumeRatioChanged();
+}
+
+void SoundboardProjectController::setAutoDuckEnabled(bool enabled)
+{
+    if (m_autoDuckEnabled == enabled)
+        return;
+    m_autoDuckEnabled = enabled;
+    setDirty(true);
+    emit autoDuckEnabledChanged();
+
+    if (!m_autoDuckEnabled && m_isAutoDuckingActive) {
+        m_isAutoDuckingActive = false;
+        m_autoDuckHoldRemainingMs = 0;
+        emit isAutoDuckingActiveChanged();
+        emit effectiveDuckingChanged();
+        startDuckingRamp();
+    }
+}
+
+void SoundboardProjectController::setAutoDuckThresholdDb(double db)
+{
+    db = qBound(-45.0, db, -10.0);
+    if (qFuzzyCompare(m_autoDuckThresholdDb, db))
+        return;
+    m_autoDuckThresholdDb = db;
+    setDirty(true);
+    emit autoDuckThresholdDbChanged();
+}
+
+void SoundboardProjectController::setAutoDuckHoldMs(int ms)
+{
+    ms = qBound(200, ms, 2500);
+    if (m_autoDuckHoldMs == ms)
+        return;
+    m_autoDuckHoldMs = ms;
+    setDirty(true);
+    emit autoDuckHoldMsChanged();
+}
+
+qreal SoundboardProjectController::stepDuckingGain(qreal current, qreal target, int elapsedMs)
+{
+    if (qFuzzyCompare(current + 1.0, target + 1.0)) {
+        return target;
+    }
+    const qreal dt = qMax(1, elapsedMs);
+    const qreal step = (target < current)
+        ? (dt / 90.0)   // ~90ms responsive attack
+        : (dt / 280.0); // ~280ms smooth release
+    if (target < current) {
+        const qreal next = current - step;
+        return (next - target <= 0.002) ? target : qMax(target, next);
+    }
+    const qreal next = current + step;
+    return (target - next <= 0.002) ? target : qMin(target, next);
+}
+
+void SoundboardProjectController::processVoiceLevelDb(double micDb, int elapsedMs)
+{
+    if (!m_autoDuckEnabled) {
+        if (m_isAutoDuckingActive) {
+            m_isAutoDuckingActive = false;
+            m_autoDuckHoldRemainingMs = 0;
+            emit isAutoDuckingActiveChanged();
+            emit effectiveDuckingChanged();
+            startDuckingRamp();
+        }
+        return;
+    }
+
+    if (micDb >= m_autoDuckThresholdDb) {
+        m_autoDuckHoldRemainingMs = m_autoDuckHoldMs;
+        if (!m_isAutoDuckingActive) {
+            m_isAutoDuckingActive = true;
+            emit isAutoDuckingActiveChanged();
+            emit effectiveDuckingChanged();
+            startDuckingRamp();
+        }
+        return;
+    }
+
+    if (m_isAutoDuckingActive) {
+        m_autoDuckHoldRemainingMs = qMax(0, m_autoDuckHoldRemainingMs - qMax(1, elapsedMs));
+        if (m_autoDuckHoldRemainingMs == 0) {
+            m_isAutoDuckingActive = false;
+            emit isAutoDuckingActiveChanged();
+            emit effectiveDuckingChanged();
+            startDuckingRamp();
+        }
+    }
+}
+
+void SoundboardProjectController::startDuckingRamp()
+{
+    if (!m_duckingRampTimer.isActive()) {
+        m_duckingRampTimer.start();
+    }
+    onDuckingRampTick();
+}
+
+void SoundboardProjectController::onDuckingRampTick()
+{
+    const qreal target = isEffectiveDuckingActive() ? m_duckingVolumeRatio : 1.0;
+    const qreal next = stepDuckingGain(m_currentDuckingGain, target, m_duckingRampTimer.interval());
+    if (!qFuzzyCompare(m_currentDuckingGain + 1.0, next + 1.0)) {
+        m_currentDuckingGain = next;
+        applyDuckingToAllTiles();
+        emit effectiveDuckingFactorChanged();
+    } else if (!qFuzzyCompare(m_currentDuckingGain + 1.0, target + 1.0)) {
+        m_currentDuckingGain = target;
+        applyDuckingToAllTiles();
+        emit effectiveDuckingFactorChanged();
+    }
+
+    if (qFuzzyCompare(m_currentDuckingGain + 1.0, target + 1.0)) {
+        m_currentDuckingGain = target;
+        m_duckingRampTimer.stop();
+    }
 }
 
 void SoundboardProjectController::setAutoNormalizeEnabled(bool enabled)
@@ -379,6 +501,13 @@ bool SoundboardProjectController::newProject()
     m_isDirty = false;
     m_isSfxMuted = false;
     m_isDuckingActive = false;
+    m_autoDuckEnabled = false;
+    m_autoDuckThresholdDb = -30.0;
+    m_autoDuckHoldMs = 600;
+    m_isAutoDuckingActive = false;
+    m_autoDuckHoldRemainingMs = 0;
+    m_currentDuckingGain = 1.0;
+    m_duckingRampTimer.stop();
     m_autoNormalizeEnabled = false;
     m_targetLufs = -14.0;
     m_lufsQueue.clear();
@@ -402,6 +531,12 @@ bool SoundboardProjectController::newProject()
     emit isDirtyChanged();
     emit isSfxMutedChanged();
     emit isDuckingActiveChanged();
+    emit autoDuckEnabledChanged();
+    emit autoDuckThresholdDbChanged();
+    emit autoDuckHoldMsChanged();
+    emit isAutoDuckingActiveChanged();
+    emit effectiveDuckingChanged();
+    emit effectiveDuckingFactorChanged();
     emit autoNormalizeEnabledChanged();
     emit targetLufsChanged();
     emit loudnessAnalyzingCountChanged();
@@ -512,6 +647,13 @@ bool SoundboardProjectController::save()
 
 void SoundboardProjectController::stopAllSounds()
 {
+    if (m_isAutoDuckingActive) {
+        m_isAutoDuckingActive = false;
+        m_autoDuckHoldRemainingMs = 0;
+        emit isAutoDuckingActiveChanged();
+        emit effectiveDuckingChanged();
+        startDuckingRamp();
+    }
     if (m_pttController) {
         m_pttController->stopAll();
     }
@@ -534,7 +676,7 @@ void SoundboardProjectController::toggleAudioDucking()
 
 void SoundboardProjectController::applyDuckingToAllTiles()
 {
-    qreal factor = m_isDuckingActive ? m_duckingVolumeRatio : 1.0;
+    const qreal factor = m_currentDuckingGain;
     for (int t = 0; t < m_tabModel->count(); ++t) {
         SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
         if (grid) {
@@ -787,6 +929,9 @@ QJsonObject SoundboardProjectController::toJson() const
     audioObj["masterVolume"] = m_masterVolume;
     audioObj["sfxMuted"] = m_isSfxMuted;
     audioObj["duckingRatio"] = m_duckingVolumeRatio;
+    audioObj["autoDuckEnabled"] = m_autoDuckEnabled;
+    audioObj["autoDuckThresholdDb"] = m_autoDuckThresholdDb;
+    audioObj["autoDuckHoldMs"] = m_autoDuckHoldMs;
     audioObj["autoNormalizeEnabled"] = m_autoNormalizeEnabled;
     audioObj["targetLufs"] = m_targetLufs;
     audioObj["outputDevice"] = m_outputDeviceName;
@@ -846,10 +991,16 @@ bool SoundboardProjectController::fromJson(const QJsonObject &json)
         setMasterVolume(audio["masterVolume"].toDouble(1.0));
         setIsSfxMuted(audio["sfxMuted"].toBool(false));
         setDuckingVolumeRatio(audio["duckingRatio"].toDouble(0.25));
+        setAutoDuckEnabled(audio.value("autoDuckEnabled").toBool(false));
+        setAutoDuckThresholdDb(audio.value("autoDuckThresholdDb").toDouble(-30.0));
+        setAutoDuckHoldMs(audio.value("autoDuckHoldMs").toInt(600));
         setAutoNormalizeEnabled(audio["autoNormalizeEnabled"].toBool(false));
         setTargetLufs(audio["targetLufs"].toDouble(-14.0));
         setOutputDeviceName(audio["outputDevice"].toString());
     } else {
+        setAutoDuckEnabled(false);
+        setAutoDuckThresholdDb(-30.0);
+        setAutoDuckHoldMs(600);
         setAutoNormalizeEnabled(false);
         setTargetLufs(-14.0);
     }

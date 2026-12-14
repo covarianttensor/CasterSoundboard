@@ -24,6 +24,12 @@ private slots:
         QCOMPARE(project.masterVolume(), 1.0);
         QCOMPARE(project.isDuckingActive(), false);
         QCOMPARE(project.duckingVolumeRatio(), 0.25);
+        QCOMPARE(project.autoDuckEnabled(), false);
+        QCOMPARE(project.autoDuckThresholdDb(), -30.0);
+        QCOMPARE(project.autoDuckHoldMs(), 600);
+        QCOMPARE(project.isAutoDuckingActive(), false);
+        QCOMPARE(project.isEffectiveDuckingActive(), false);
+        QCOMPARE(project.effectiveDuckingFactor(), 1.0);
         QCOMPARE(project.hotkeyScope(), static_cast<int>(SoundboardProjectController::TabScoped));
         QCOMPARE(project.stopAllHotkey(), QString("Ctrl+Space"));
         QCOMPARE(project.duckingHotkey(), QString("Ctrl+D"));
@@ -54,6 +60,9 @@ private slots:
         p1.setTileScale(1.35);
         p1.setMasterVolume(0.9);
         p1.setDuckingVolumeRatio(0.20);
+        p1.setAutoDuckEnabled(true);
+        p1.setAutoDuckThresholdDb(-24.0);
+        p1.setAutoDuckHoldMs(950);
         p1.setOutputDeviceName("Virtual Sink Output");
         p1.setHotkeyScope(SoundboardProjectController::Global);
         p1.setStopAllHotkey("F12");
@@ -112,6 +121,9 @@ private slots:
         QCOMPARE(p2.tileScale(), 1.35);
         QCOMPARE(p2.masterVolume(), 0.9);
         QCOMPARE(p2.duckingVolumeRatio(), 0.20);
+        QCOMPARE(p2.autoDuckEnabled(), true);
+        QCOMPARE(p2.autoDuckThresholdDb(), -24.0);
+        QCOMPARE(p2.autoDuckHoldMs(), 950);
         QCOMPARE(p2.outputDeviceName(), QString("Virtual Sink Output"));
         QCOMPARE(p2.hotkeyScope(), static_cast<int>(SoundboardProjectController::Global));
         QCOMPARE(p2.stopAllHotkey(), QString("F12"));
@@ -282,6 +294,53 @@ private slots:
 
         project.toggleAudioDucking();
         QCOMPARE(project.isDuckingActive(), false);
+    }
+
+    void testVoiceAutoDuckingAndSmoothRamp()
+    {
+        SoundboardProjectController project;
+        project.setDuckingVolumeRatio(0.25);
+        project.setAutoDuckThresholdDb(-28.0);
+        project.setAutoDuckHoldMs(300);
+
+        // Disabled by default: speaking does not trigger auto-ducking
+        project.processVoiceLevelDb(-15.0, 33);
+        QVERIFY(!project.isAutoDuckingActive());
+        QVERIFY(!project.isEffectiveDuckingActive());
+
+        // Enable auto-ducking and cross threshold
+        project.setAutoDuckEnabled(true);
+        project.processVoiceLevelDb(-20.0, 33);
+        QVERIFY(project.isAutoDuckingActive());
+        QVERIFY(project.isEffectiveDuckingActive());
+
+        // Dropping below threshold keeps auto-duck active during hold window
+        project.processVoiceLevelDb(-45.0, 150);
+        QVERIFY(project.isAutoDuckingActive());
+
+        // Hold expires after >= 300ms below threshold
+        project.processVoiceLevelDb(-45.0, 200);
+        QVERIFY(!project.isAutoDuckingActive());
+        QVERIFY(!project.isEffectiveDuckingActive());
+
+        // Disabling while actively auto-ducking releases immediately
+        project.processVoiceLevelDb(-18.0, 33);
+        QVERIFY(project.isAutoDuckingActive());
+        project.setAutoDuckEnabled(false);
+        QVERIFY(!project.isAutoDuckingActive());
+        QVERIFY(!project.isEffectiveDuckingActive());
+
+        // Pure ramp math: attack is faster than release and clamps cleanly to target
+        const qreal afterAttack = SoundboardProjectController::stepDuckingGain(1.0, 0.25, 30);
+        QVERIFY(afterAttack < 1.0 && afterAttack >= 0.25);
+        const qreal finishedAttack = SoundboardProjectController::stepDuckingGain(afterAttack, 0.25, 200);
+        QCOMPARE(finishedAttack, 0.25);
+
+        const qreal afterRelease = SoundboardProjectController::stepDuckingGain(0.25, 1.0, 30);
+        QVERIFY(afterRelease > 0.25 && afterRelease <= 1.0);
+        QVERIFY((1.0 - afterAttack) > (afterRelease - 0.25)); // attack faster than release
+        const qreal finishedRelease = SoundboardProjectController::stepDuckingGain(afterRelease, 1.0, 400);
+        QCOMPARE(finishedRelease, 1.0);
     }
 
     void testDirtyStateTracking()

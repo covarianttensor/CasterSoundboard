@@ -438,21 +438,48 @@ Rectangle {
         // Audio Ducking Toggle
         Button {
             id: duckingBtn
-            property bool isDucking: typeof projectController !== "undefined" ? projectController.isDuckingActive : false
+            property bool isManualDucking: typeof projectController !== "undefined" && projectController.isDuckingActive
+            property bool isAutoDuckEnabled: typeof projectController !== "undefined" && projectController.autoDuckEnabled
+            property bool isAutoDucking: typeof projectController !== "undefined" && projectController.isAutoDuckingActive
+            property bool isDucking: isManualDucking || isAutoDucking
             Layout.preferredHeight: 44
-            Layout.preferredWidth: 110
+            Layout.preferredWidth: isAutoDucking && !isManualDucking ? 124 : (isAutoDuckEnabled && !isDucking ? 128 : 110)
             onClicked: root.toggleDuckingRequested()
 
             background: Rectangle {
-                color: duckingBtn.isDucking ? "#F39C12" : (duckingBtn.hovered ? "#3A3E42" : "#2E3236")
+                color: duckingBtn.isManualDucking
+                       ? "#F39C12"
+                       : (duckingBtn.isAutoDucking
+                          ? "#D97706"
+                          : (duckingBtn.hovered ? "#3A3E42" : "#2E3236"))
                 radius: 6
-                border.color: duckingBtn.isDucking ? "#F1C40F" : "#4A4E52"
-                border.width: 1
+                border.color: duckingBtn.isManualDucking
+                              ? "#F1C40F"
+                              : (duckingBtn.isAutoDucking
+                                 ? "#FCD34D"
+                                 : (duckingBtn.isAutoDuckEnabled ? "#D97706" : "#4A4E52"))
+                border.width: duckingBtn.isAutoDucking ? 2 : 1
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 6
+                    color: "transparent"
+                    border.color: "#FDE68A"
+                    border.width: 2
+                    visible: duckingBtn.isAutoDucking && !duckingBtn.isManualDucking
+
+                    SequentialAnimation on opacity {
+                        running: duckingBtn.isAutoDucking && !duckingBtn.isManualDucking
+                        loops: Animation.Infinite
+                        NumberAnimation { from: 0.35; to: 1.0; duration: 400; easing.type: Easing.InOutQuad }
+                        NumberAnimation { from: 1.0; to: 0.35; duration: 400; easing.type: Easing.InOutQuad }
+                    }
+                }
             }
 
             contentItem: RowLayout {
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: 5
                 Image {
                     source: "icons/duck.png"
                     sourceSize.width: 18
@@ -463,10 +490,27 @@ Rectangle {
                     opacity: duckingBtn.isDucking ? 1.0 : 0.85
                 }
                 Text {
-                    text: qsTr("Ducking")
+                    text: (duckingBtn.isAutoDucking && !duckingBtn.isManualDucking) ? qsTr("Auto-Duck") : qsTr("Ducking")
                     color: "#FFFFFF"
                     font.bold: true
-                    font.pointSize: 10
+                    font.pointSize: 9.5
+                }
+                Rectangle {
+                    visible: duckingBtn.isAutoDuckEnabled && !duckingBtn.isManualDucking && !duckingBtn.isAutoDucking
+                    implicitWidth: autoArmTag.implicitWidth + 8
+                    implicitHeight: 16
+                    radius: 4
+                    color: "#451A03"
+                    border.color: "#D97706"
+                    border.width: 1
+                    Text {
+                        id: autoArmTag
+                        anchors.centerIn: parent
+                        text: qsTr("AUTO")
+                        color: "#FCD34D"
+                        font.bold: true
+                        font.pointSize: 6.5
+                    }
                 }
             }
 
@@ -474,7 +518,12 @@ Rectangle {
             ToolTip.text: {
                 var hk = (typeof projectController !== "undefined" && projectController.duckingHotkey && projectController.duckingHotkey.length > 0)
                          ? projectController.duckingHotkey : qsTr("None");
-                return qsTr("Toggle Audio Ducking (%1)\nRight-click to configure shortcut").arg(hk);
+                var status = duckingBtn.isManualDucking
+                    ? qsTr("Manual Ducking ACTIVE")
+                    : (duckingBtn.isAutoDucking
+                       ? qsTr("Voice Auto-Ducking TRIGGERED")
+                       : (duckingBtn.isAutoDuckEnabled ? qsTr("Voice Auto-Ducking Armed") : qsTr("Toggle Audio Ducking")));
+                return qsTr("%1 (%2)\nRight-click for shortcut & voice auto-duck toggle").arg(status).arg(hk);
             }
 
             MouseArea {
@@ -489,6 +538,17 @@ Rectangle {
 
             Menu {
                 id: duckingContextMenu
+                MenuItem {
+                    text: qsTr("Voice-Activated Auto-Ducking")
+                    checkable: true
+                    checked: duckingBtn.isAutoDuckEnabled
+                    onTriggered: {
+                        if (typeof projectController !== "undefined") {
+                            projectController.autoDuckEnabled = !projectController.autoDuckEnabled;
+                        }
+                    }
+                }
+                MenuSeparator { }
                 MenuItem {
                     text: qsTr("Change Shortcut...")
                     onTriggered: root.changeDuckingShortcutRequested()

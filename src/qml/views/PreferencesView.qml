@@ -80,29 +80,68 @@ Item {
                     color: "#33373B"
                 }
 
-                // Audio Ducking Ratio Setting
+                // Audio Ducking & Voice Auto-Ducking Card
                 Rectangle {
+                    id: duckSettingsCard
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 110
+                    implicitHeight: duckCardCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
                     color: "#222528"
                     radius: 8
-                    border.color: "#33373B"
-                    border.width: 1
+                    border.color: (typeof projectController !== "undefined" && projectController.isAutoDuckingActive)
+                                  ? "#F59E0B"
+                                  : ((typeof projectController !== "undefined" && projectController.autoDuckEnabled) ? "#4B2B6E" : "#33373B")
+                    border.width: (typeof projectController !== "undefined" && projectController.isAutoDuckingActive) ? 2 : 1
 
                     ColumnLayout {
+                        id: duckCardCol
                         anchors.fill: parent
                         anchors.margins: 16
-                        spacing: 8
+                        spacing: 10
 
-                        Text {
-                            text: qsTr("Ducking Volume Attenuation")
-                            color: "#FFFFFF"
-                            font.bold: true
-                            font.pointSize: 12
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("Audio Ducking & Voice Auto-Duck")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            // Live Voice Auto-Duck Status Pill
+                            Rectangle {
+                                visible: typeof projectController !== "undefined" && (projectController.autoDuckEnabled || projectController.isAutoDuckingActive)
+                                implicitWidth: autoDuckStateText.implicitWidth + 16
+                                implicitHeight: 22
+                                radius: 11
+                                color: (typeof projectController !== "undefined" && projectController.isAutoDuckingActive) ? "#451A03" : "#064E3B"
+                                border.color: (typeof projectController !== "undefined" && projectController.isAutoDuckingActive) ? "#F59E0B" : "#10B981"
+                                border.width: 1
+
+                                Text {
+                                    id: autoDuckStateText
+                                    anchors.centerIn: parent
+                                    text: (typeof projectController !== "undefined" && projectController.isAutoDuckingActive)
+                                          ? qsTr("DUCKING NOW")
+                                          : qsTr("AUTO-DUCK ARMED")
+                                    color: (typeof projectController !== "undefined" && projectController.isAutoDuckingActive) ? "#FCD34D" : "#6EE7B7"
+                                    font.pointSize: 8
+                                    font.bold: true
+                                }
+                            }
                         }
 
                         RowLayout {
                             spacing: 12
+                            Text {
+                                text: qsTr("Attenuation:")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                            }
                             Slider {
                                 id: duckSlider
                                 from: 0.05
@@ -121,6 +160,151 @@ Item {
                                 color: "#8E2DE2"
                                 font.bold: true
                                 font.pointSize: 11
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: "#2C3035"
+                        }
+
+                        CheckBox {
+                            id: autoDuckCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: autoDuckCb
+                                property: "checked"
+                                value: typeof projectController !== "undefined" ? projectController.autoDuckEnabled : false
+                            }
+                            onToggled: {
+                                if (typeof projectController !== "undefined") {
+                                    projectController.autoDuckEnabled = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: autoDuckCb.leftPadding
+                                y: autoDuckCb.height / 2 - height / 2
+                                radius: 4
+                                color: autoDuckCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: autoDuckCb.checked ? "#A855F7" : (autoDuckCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: autoDuckCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: autoDuckCb.indicator.width + autoDuckCb.spacing
+                                text: qsTr("Voice-Activated Auto-Ducking (automatically dip SFX while speaking into your microphone)")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        ColumnLayout {
+                            id: autoDuckTuningCol
+                            Layout.fillWidth: true
+                            spacing: 8
+                            opacity: (autoDuckCb.checked || autoDuckHover.hovered || autoDuckThresholdSlider.activeFocus || autoDuckHoldSlider.activeFocus) ? 1.0 : 0.45
+                            Behavior on opacity { NumberAnimation { duration: 150 } }
+                            HoverHandler { id: autoDuckHover }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+
+                                Text {
+                                    text: qsTr("Voice Threshold:")
+                                    color: "#CCCCCC"
+                                    font.pointSize: 9.5
+                                    Layout.preferredWidth: 108
+                                }
+                                Slider {
+                                    id: autoDuckThresholdSlider
+                                    from: -45.0
+                                    to: -10.0
+                                    stepSize: 1.0
+                                    enabled: autoDuckCb.checked
+                                    value: typeof projectController !== "undefined" ? projectController.autoDuckThresholdDb : -30.0
+                                    Layout.preferredWidth: 220
+                                    onMoved: {
+                                        if (typeof projectController !== "undefined") {
+                                            projectController.autoDuckThresholdDb = value;
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: Math.round(autoDuckThresholdSlider.value) + " dB"
+                                    color: "#F59E0B"
+                                    font.bold: true
+                                    font.pointSize: 10
+                                    Layout.preferredWidth: 54
+                                }
+
+                                Rectangle {
+                                    visible: typeof audioMeterController !== "undefined" && audioMeterController.micMonitorActive
+                                    implicitWidth: liveMicReadout.implicitWidth + 14
+                                    implicitHeight: 22
+                                    radius: 4
+                                    color: "#181A1D"
+                                    border.color: (typeof audioMeterController !== "undefined" && audioMeterController.micDb >= autoDuckThresholdSlider.value) ? "#F59E0B" : "#33373B"
+                                    border.width: 1
+                                    Text {
+                                        id: liveMicReadout
+                                        anchors.centerIn: parent
+                                        text: qsTr("Mic: %1 dB").arg(typeof audioMeterController !== "undefined" ? Math.round(audioMeterController.micDb) : -60)
+                                        color: (typeof audioMeterController !== "undefined" && audioMeterController.micDb >= autoDuckThresholdSlider.value) ? "#FCD34D" : "#9CA3AF"
+                                        font.family: "Monospace"
+                                        font.pointSize: 8.5
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+
+                                Text {
+                                    text: qsTr("Release Hold:")
+                                    color: "#CCCCCC"
+                                    font.pointSize: 9.5
+                                    Layout.preferredWidth: 108
+                                }
+                                Slider {
+                                    id: autoDuckHoldSlider
+                                    from: 200
+                                    to: 2000
+                                    stepSize: 50
+                                    enabled: autoDuckCb.checked
+                                    value: typeof projectController !== "undefined" ? projectController.autoDuckHoldMs : 600
+                                    Layout.preferredWidth: 220
+                                    onMoved: {
+                                        if (typeof projectController !== "undefined") {
+                                            projectController.autoDuckHoldMs = Math.round(value);
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: Math.round(autoDuckHoldSlider.value) + " ms"
+                                    color: "#8E2DE2"
+                                    font.bold: true
+                                    font.pointSize: 10
+                                }
                             }
                         }
                     }

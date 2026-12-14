@@ -25,7 +25,8 @@ Rectangle {
     readonly property bool micMuted: typeof audioRoutingController !== "undefined" && audioRoutingController.micPassthroughMuted
     readonly property real micMixVolume: typeof audioRoutingController !== "undefined" ? audioRoutingController.micMixVolume : 1.0
 
-    readonly property bool ducked: typeof projectController !== "undefined" && projectController.isDuckingActive
+    readonly property bool ducked: typeof projectController !== "undefined" && projectController.isEffectiveDuckingActive
+    readonly property bool autoDucked: typeof projectController !== "undefined" && projectController.isAutoDuckingActive && !projectController.isDuckingActive
     readonly property bool sfxActive: typeof audioMeterController !== "undefined" && audioMeterController.sfxActive
     readonly property real sfxLevel: typeof audioMeterController !== "undefined" ? audioMeterController.sfxLevel : 0.0
     readonly property real sfxPeak: typeof audioMeterController !== "undefined" ? audioMeterController.sfxPeak : 0.0
@@ -152,6 +153,7 @@ Rectangle {
         property real db: -60.0
         property bool meterActive: true
         property bool ducked: false
+        property bool autoDucked: false
         property bool controlsEnabled: true
         property bool channelMuted: false
         property real channelVolume: 1.0
@@ -222,6 +224,13 @@ Rectangle {
                             height: 7
                             radius: 3.5
                             color: ch.dotColor
+
+                            SequentialAnimation on opacity {
+                                running: ch.autoDucked
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 0.4; to: 1.0; duration: 350; easing.type: Easing.InOutQuad }
+                                NumberAnimation { from: 1.0; to: 0.4; duration: 350; easing.type: Easing.InOutQuad }
+                            }
                         }
                         Text {
                             text: ch.label
@@ -333,6 +342,13 @@ Rectangle {
                         height: 7
                         radius: 3.5
                         color: ch.dotColor
+
+                        SequentialAnimation on opacity {
+                            running: ch.autoDucked
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 0.4; to: 1.0; duration: 350; easing.type: Easing.InOutQuad }
+                            NumberAnimation { from: 1.0; to: 0.4; duration: 350; easing.type: Easing.InOutQuad }
+                        }
                     }
                     Text {
                         text: ch.label
@@ -522,7 +538,7 @@ Rectangle {
 
         // --- 2. Soundboard SFX -> Virtual Mic (or Standalone Master) ---
         MixerChannel {
-            label: root.ducked ? qsTr("SFX · DUCK") : qsTr("SFX")
+            label: root.autoDucked ? qsTr("SFX · AUTO DUCK") : (root.ducked ? qsTr("SFX · DUCK") : qsTr("SFX"))
             roleSubtitle: root.routingActive
                 ? qsTr("Soundboard Clips -> Virtual Mic")
                 : qsTr("Standalone Direct Playback Master Volume")
@@ -535,6 +551,7 @@ Rectangle {
             db: root.sfxDb
             meterActive: true
             ducked: root.ducked
+            autoDucked: root.autoDucked
             controlsEnabled: true
             channelMuted: root.sfxMuted
             channelVolume: root.sfxVolume

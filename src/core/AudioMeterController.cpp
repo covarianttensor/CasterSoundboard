@@ -192,6 +192,8 @@ void AudioMeterController::setProjectController(SoundboardProjectController *pro
         connect(m_project, &SoundboardProjectController::masterVolumeChanged, this, &AudioMeterController::ensureTickingIfNeeded);
         connect(m_project, &SoundboardProjectController::isSfxMutedChanged, this, &AudioMeterController::ensureTickingIfNeeded);
         connect(m_project, &SoundboardProjectController::isDuckingActiveChanged, this, &AudioMeterController::ensureTickingIfNeeded);
+        connect(m_project, &SoundboardProjectController::autoDuckEnabledChanged, this, &AudioMeterController::updateCaptureState);
+        connect(m_project, &SoundboardProjectController::effectiveDuckingChanged, this, &AudioMeterController::ensureTickingIfNeeded);
         connectProjectGrids();
     }
 }
@@ -251,6 +253,9 @@ void AudioMeterController::setSimulatedLevelsForTesting(qreal micNorm, qreal mic
         m_micMonitorActive = true;
         m_micStatusText = tr("Active");
         emit micMonitorActiveChanged();
+    }
+    if (m_project && m_project->autoDuckEnabled()) {
+        m_project->processVoiceLevelDb(m_micDb, 33);
     }
     emit levelsChanged();
 }
@@ -378,7 +383,7 @@ void AudioMeterController::updateCaptureState()
         return;
 
     const bool routingActive = m_routing && m_routing->isRouting();
-    const bool wantsMicCapture = !m_headless && (m_micMonitorEnabled || routingActive);
+    const bool wantsMicCapture = !m_headless && (m_micMonitorEnabled || routingActive || (m_project && m_project->autoDuckEnabled()));
 
     if (!wantsMicCapture) {
         stopCapture();
@@ -636,6 +641,11 @@ void AudioMeterController::onTick()
 
     stepMeterChannel(targetMon, m_monLevel, m_monPeak, m_monHoldTicks, m_monDb);
     m_monitorActive = (m_monLevel > 0.02);
+
+    if (m_project && m_project->autoDuckEnabled()) {
+        const bool micMuted = routingActive && m_routing && m_routing->micPassthroughMuted();
+        m_project->processVoiceLevelDb((m_micMonitorActive && !micMuted) ? m_micDb : -60.0, m_tickTimer.interval());
+    }
 
     if (!qFuzzyCompare(prevMicLevel + 1.0, m_micLevel + 1.0) ||
         !qFuzzyCompare(prevMicPeak + 1.0, m_micPeak + 1.0) ||
