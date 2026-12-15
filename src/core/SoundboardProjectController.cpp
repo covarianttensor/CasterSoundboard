@@ -77,6 +77,9 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
 
     QSettings uiSettings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
     m_compactListView = uiSettings.value(QStringLiteral("ui/compactListView"), false).toBool();
+    m_reopenLastProject = uiSettings.value(QStringLiteral("startup/reopenLastProject"), true).toBool();
+    m_lastProjectPath = uiSettings.value(QStringLiteral("startup/lastProjectPath")).toString();
+    m_persistAppDefaults = uiSettings.value(QStringLiteral("settings/persistAppDefaults"), true).toBool();
 
     newProject();
 }
@@ -91,6 +94,7 @@ void SoundboardProjectController::setWindowWidth(int w)
     if (m_windowWidth == w)
         return;
     m_windowWidth = w;
+    saveDefaultSetting(QStringLiteral("windowWidth"), m_windowWidth);
     setDirty(true);
     emit windowGeometryChanged();
 }
@@ -101,6 +105,7 @@ void SoundboardProjectController::setWindowHeight(int h)
     if (m_windowHeight == h)
         return;
     m_windowHeight = h;
+    saveDefaultSetting(QStringLiteral("windowHeight"), m_windowHeight);
     setDirty(true);
     emit windowGeometryChanged();
 }
@@ -110,6 +115,7 @@ void SoundboardProjectController::setIsFullScreen(bool fs)
     if (m_isFullScreen == fs)
         return;
     m_isFullScreen = fs;
+    saveDefaultSetting(QStringLiteral("isFullScreen"), m_isFullScreen);
     setDirty(true);
     emit isFullScreenChanged();
 }
@@ -119,6 +125,7 @@ void SoundboardProjectController::setIsMaximized(bool max)
     if (m_isMaximized == max)
         return;
     m_isMaximized = max;
+    saveDefaultSetting(QStringLiteral("isMaximized"), m_isMaximized);
     setDirty(true);
     emit isMaximizedChanged();
 }
@@ -129,6 +136,7 @@ void SoundboardProjectController::setTileScale(qreal scale)
     if (qFuzzyCompare(m_tileScale, scale))
         return;
     m_tileScale = scale;
+    saveDefaultSetting(QStringLiteral("tileScale"), m_tileScale);
     setDirty(true);
     emit tileScaleChanged();
 }
@@ -139,6 +147,7 @@ void SoundboardProjectController::setMasterVolume(qreal vol)
     if (qFuzzyCompare(m_masterVolume, vol))
         return;
     m_masterVolume = vol;
+    saveDefaultSetting(QStringLiteral("masterVolume"), m_masterVolume);
     applyMasterVolumeToAllTiles();
     setDirty(true);
     emit masterVolumeChanged();
@@ -149,6 +158,7 @@ void SoundboardProjectController::setIsSfxMuted(bool muted)
     if (m_isSfxMuted == muted)
         return;
     m_isSfxMuted = muted;
+    saveDefaultSetting(QStringLiteral("isSfxMuted"), m_isSfxMuted);
     applyMasterVolumeToAllTiles();
     setDirty(true);
     emit isSfxMutedChanged();
@@ -175,6 +185,7 @@ void SoundboardProjectController::setDuckingVolumeRatio(qreal ratio)
     if (qFuzzyCompare(m_duckingVolumeRatio, ratio))
         return;
     m_duckingVolumeRatio = ratio;
+    saveDefaultSetting(QStringLiteral("duckingVolumeRatio"), m_duckingVolumeRatio);
     if (isEffectiveDuckingActive()) {
         startDuckingRamp();
     }
@@ -187,6 +198,7 @@ void SoundboardProjectController::setAutoDuckEnabled(bool enabled)
     if (m_autoDuckEnabled == enabled)
         return;
     m_autoDuckEnabled = enabled;
+    saveDefaultSetting(QStringLiteral("autoDuckEnabled"), m_autoDuckEnabled);
     setDirty(true);
     emit autoDuckEnabledChanged();
 
@@ -205,6 +217,7 @@ void SoundboardProjectController::setAutoDuckThresholdDb(double db)
     if (qFuzzyCompare(m_autoDuckThresholdDb, db))
         return;
     m_autoDuckThresholdDb = db;
+    saveDefaultSetting(QStringLiteral("autoDuckThresholdDb"), m_autoDuckThresholdDb);
     setDirty(true);
     emit autoDuckThresholdDbChanged();
 }
@@ -215,6 +228,7 @@ void SoundboardProjectController::setAutoDuckHoldMs(int ms)
     if (m_autoDuckHoldMs == ms)
         return;
     m_autoDuckHoldMs = ms;
+    saveDefaultSetting(QStringLiteral("autoDuckHoldMs"), m_autoDuckHoldMs);
     setDirty(true);
     emit autoDuckHoldMsChanged();
 }
@@ -304,6 +318,7 @@ void SoundboardProjectController::setAutoNormalizeEnabled(bool enabled)
     if (m_autoNormalizeEnabled == enabled)
         return;
     m_autoNormalizeEnabled = enabled;
+    saveDefaultSetting(QStringLiteral("autoNormalizeEnabled"), m_autoNormalizeEnabled);
     applyNormalizationToAllTiles();
     if (m_autoNormalizeEnabled) {
         analyzeAllTilesLoudness(false);
@@ -318,6 +333,7 @@ void SoundboardProjectController::setTargetLufs(double lufs)
     if (qFuzzyCompare(m_targetLufs, lufs))
         return;
     m_targetLufs = lufs;
+    saveDefaultSetting(QStringLiteral("targetLufs"), m_targetLufs);
     applyNormalizationToAllTiles();
     setDirty(true);
     emit targetLufsChanged();
@@ -328,6 +344,7 @@ void SoundboardProjectController::setOutputDeviceName(const QString &deviceName)
     if (m_outputDeviceName == deviceName)
         return;
     m_outputDeviceName = deviceName;
+    saveDefaultSetting(QStringLiteral("outputDeviceName"), m_outputDeviceName);
     applyOutputDeviceToAllTiles();
     setDirty(true);
     emit outputDeviceNameChanged();
@@ -376,6 +393,7 @@ void SoundboardProjectController::setHotkeyScope(int scope)
     if (m_hotkeyScope == scope)
         return;
     m_hotkeyScope = scope;
+    saveDefaultSetting(QStringLiteral("hotkeyScope"), m_hotkeyScope);
     setDirty(true);
     emit hotkeyScopeChanged();
 }
@@ -386,6 +404,7 @@ void SoundboardProjectController::setSharedHotkeyMode(int mode)
     if (m_sharedHotkeyMode == mode)
         return;
     m_sharedHotkeyMode = mode;
+    saveDefaultSetting(QStringLiteral("sharedHotkeyMode"), m_sharedHotkeyMode);
     setDirty(true);
     emit sharedHotkeyModeChanged();
 }
@@ -395,6 +414,7 @@ void SoundboardProjectController::setStopAllHotkey(const QString &hotkey)
     if (m_stopAllHotkey == hotkey)
         return;
     m_stopAllHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/stopAll"), m_stopAllHotkey);
     setDirty(true);
     emit stopAllHotkeyChanged();
 }
@@ -404,6 +424,7 @@ void SoundboardProjectController::setDuckingHotkey(const QString &hotkey)
     if (m_duckingHotkey == hotkey)
         return;
     m_duckingHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/ducking"), m_duckingHotkey);
     setDirty(true);
     emit duckingHotkeyChanged();
 }
@@ -413,6 +434,7 @@ void SoundboardProjectController::setOpenProjectHotkey(const QString &hotkey)
     if (m_openProjectHotkey == hotkey)
         return;
     m_openProjectHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/openProject"), m_openProjectHotkey);
     setDirty(true);
     emit openProjectHotkeyChanged();
 }
@@ -422,6 +444,7 @@ void SoundboardProjectController::setSaveProjectHotkey(const QString &hotkey)
     if (m_saveProjectHotkey == hotkey)
         return;
     m_saveProjectHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/saveProject"), m_saveProjectHotkey);
     setDirty(true);
     emit saveProjectHotkeyChanged();
 }
@@ -431,6 +454,7 @@ void SoundboardProjectController::setSaveAsProjectHotkey(const QString &hotkey)
     if (m_saveAsProjectHotkey == hotkey)
         return;
     m_saveAsProjectHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/saveAsProject"), m_saveAsProjectHotkey);
     setDirty(true);
     emit saveAsProjectHotkeyChanged();
 }
@@ -440,6 +464,7 @@ void SoundboardProjectController::setNewTabHotkey(const QString &hotkey)
     if (m_newTabHotkey == hotkey)
         return;
     m_newTabHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/newTab"), m_newTabHotkey);
     setDirty(true);
     emit newTabHotkeyChanged();
 }
@@ -449,6 +474,7 @@ void SoundboardProjectController::setImportDirectoryHotkey(const QString &hotkey
     if (m_importDirectoryHotkey == hotkey)
         return;
     m_importDirectoryHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/importDirectory"), m_importDirectoryHotkey);
     setDirty(true);
     emit importDirectoryHotkeyChanged();
 }
@@ -458,6 +484,7 @@ void SoundboardProjectController::setRenameTabHotkey(const QString &hotkey)
     if (m_renameTabHotkey == hotkey)
         return;
     m_renameTabHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/renameTab"), m_renameTabHotkey);
     setDirty(true);
     emit renameTabHotkeyChanged();
 }
@@ -467,6 +494,7 @@ void SoundboardProjectController::setPttDialogHotkey(const QString &hotkey)
     if (m_pttDialogHotkey == hotkey)
         return;
     m_pttDialogHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/pttDialog"), m_pttDialogHotkey);
     setDirty(true);
     emit pttDialogHotkeyChanged();
 }
@@ -476,6 +504,7 @@ void SoundboardProjectController::setMuteHotkeysHotkey(const QString &hotkey)
     if (m_muteHotkeysHotkey == hotkey)
         return;
     m_muteHotkeysHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/muteHotkeys"), m_muteHotkeysHotkey);
     setDirty(true);
     emit muteHotkeysHotkeyChanged();
 }
@@ -485,6 +514,7 @@ void SoundboardProjectController::setSearchHotkey(const QString &hotkey)
     if (m_searchHotkey == hotkey)
         return;
     m_searchHotkey = hotkey;
+    saveDefaultSetting(QStringLiteral("shortcuts/search"), m_searchHotkey);
     setDirty(true);
     emit searchHotkeyChanged();
 }
@@ -506,8 +536,15 @@ bool SoundboardProjectController::newProject()
 
     m_filePath.clear();
     m_isDirty = false;
+    m_windowWidth = 1180;
+    m_windowHeight = 720;
+    m_isFullScreen = false;
+    m_isMaximized = false;
+    m_tileScale = 1.0;
+    m_masterVolume = 1.0;
     m_isSfxMuted = false;
     m_isDuckingActive = false;
+    m_duckingVolumeRatio = 0.25;
     m_autoDuckEnabled = false;
     m_autoDuckThresholdDb = -30.0;
     m_autoDuckHoldMs = 600;
@@ -519,25 +556,68 @@ bool SoundboardProjectController::newProject()
     m_targetLufs = -14.0;
     m_lufsQueue.clear();
     m_lufsActive.clear();
+    m_outputDeviceName.clear();
     m_hotkeyScope = TabScoped;
     m_sharedHotkeyMode = FirstMatch;
-    m_isMaximized = false;
-    m_stopAllHotkey = "Ctrl+Space";
-    m_duckingHotkey = "Ctrl+D";
-    m_openProjectHotkey = "Ctrl+O";
-    m_saveProjectHotkey = "Ctrl+S";
-    m_saveAsProjectHotkey = "Ctrl+Shift+S";
-    m_newTabHotkey = "Ctrl+N";
-    m_importDirectoryHotkey = "Ctrl+I";
-    m_renameTabHotkey = "F2";
-    m_pttDialogHotkey = "Ctrl+Shift+P";
-    m_muteHotkeysHotkey = "Ctrl+M";
-    m_searchHotkey = "Ctrl+F";
+    m_stopAllHotkey = QStringLiteral("Ctrl+Space");
+    m_duckingHotkey = QStringLiteral("Ctrl+D");
+    m_openProjectHotkey = QStringLiteral("Ctrl+O");
+    m_saveProjectHotkey = QStringLiteral("Ctrl+S");
+    m_saveAsProjectHotkey = QStringLiteral("Ctrl+Shift+S");
+    m_newTabHotkey = QStringLiteral("Ctrl+N");
+    m_importDirectoryHotkey = QStringLiteral("Ctrl+I");
+    m_renameTabHotkey = QStringLiteral("F2");
+    m_pttDialogHotkey = QStringLiteral("Ctrl+Shift+P");
+    m_muteHotkeysHotkey = QStringLiteral("Ctrl+M");
+    m_searchHotkey = QStringLiteral("Ctrl+F");
+
+    if (m_persistAppDefaults && !m_persistenceSuspended) {
+        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        m_windowWidth = qMax(400, settings.value(QStringLiteral("defaults/windowWidth"), m_windowWidth).toInt());
+        m_windowHeight = qMax(300, settings.value(QStringLiteral("defaults/windowHeight"), m_windowHeight).toInt());
+        m_isFullScreen = settings.value(QStringLiteral("defaults/isFullScreen"), m_isFullScreen).toBool();
+        m_isMaximized = settings.value(QStringLiteral("defaults/isMaximized"), m_isMaximized).toBool();
+        m_tileScale = qBound(0.5, settings.value(QStringLiteral("defaults/tileScale"), m_tileScale).toDouble(), 2.5);
+        m_masterVolume = qBound(0.0, settings.value(QStringLiteral("defaults/masterVolume"), m_masterVolume).toDouble(), 1.0);
+        m_isSfxMuted = settings.value(QStringLiteral("defaults/isSfxMuted"), m_isSfxMuted).toBool();
+        m_duckingVolumeRatio = qBound(0.0, settings.value(QStringLiteral("defaults/duckingVolumeRatio"), m_duckingVolumeRatio).toDouble(), 1.0);
+        m_autoDuckEnabled = settings.value(QStringLiteral("defaults/autoDuckEnabled"), m_autoDuckEnabled).toBool();
+        m_autoDuckThresholdDb = qBound(-45.0, settings.value(QStringLiteral("defaults/autoDuckThresholdDb"), m_autoDuckThresholdDb).toDouble(), -10.0);
+        m_autoDuckHoldMs = qBound(200, settings.value(QStringLiteral("defaults/autoDuckHoldMs"), m_autoDuckHoldMs).toInt(), 2500);
+        m_autoNormalizeEnabled = settings.value(QStringLiteral("defaults/autoNormalizeEnabled"), m_autoNormalizeEnabled).toBool();
+        m_targetLufs = qBound(-24.0, settings.value(QStringLiteral("defaults/targetLufs"), m_targetLufs).toDouble(), -6.0);
+        m_outputDeviceName = settings.value(QStringLiteral("defaults/outputDeviceName"), m_outputDeviceName).toString();
+        m_hotkeyScope = qBound(0, settings.value(QStringLiteral("defaults/hotkeyScope"), m_hotkeyScope).toInt(), 1);
+        m_sharedHotkeyMode = qBound(0, settings.value(QStringLiteral("defaults/sharedHotkeyMode"), m_sharedHotkeyMode).toInt(), 3);
+        m_stopAllHotkey = settings.value(QStringLiteral("defaults/shortcuts/stopAll"), m_stopAllHotkey).toString();
+        m_duckingHotkey = settings.value(QStringLiteral("defaults/shortcuts/ducking"), m_duckingHotkey).toString();
+        m_openProjectHotkey = settings.value(QStringLiteral("defaults/shortcuts/openProject"), m_openProjectHotkey).toString();
+        m_saveProjectHotkey = settings.value(QStringLiteral("defaults/shortcuts/saveProject"), m_saveProjectHotkey).toString();
+        m_saveAsProjectHotkey = settings.value(QStringLiteral("defaults/shortcuts/saveAsProject"), m_saveAsProjectHotkey).toString();
+        m_newTabHotkey = settings.value(QStringLiteral("defaults/shortcuts/newTab"), m_newTabHotkey).toString();
+        m_importDirectoryHotkey = settings.value(QStringLiteral("defaults/shortcuts/importDirectory"), m_importDirectoryHotkey).toString();
+        m_renameTabHotkey = settings.value(QStringLiteral("defaults/shortcuts/renameTab"), m_renameTabHotkey).toString();
+        m_pttDialogHotkey = settings.value(QStringLiteral("defaults/shortcuts/pttDialog"), m_pttDialogHotkey).toString();
+        m_muteHotkeysHotkey = settings.value(QStringLiteral("defaults/shortcuts/muteHotkeys"), m_muteHotkeysHotkey).toString();
+        m_searchHotkey = settings.value(QStringLiteral("defaults/shortcuts/search"), m_searchHotkey).toString();
+    }
+
+    applyOutputDeviceToAllTiles();
+    applyDuckingToAllTiles();
+    applyMasterVolumeToAllTiles();
+    applyNormalizationToAllTiles();
+    setupPttCoordination();
 
     emit filePathChanged();
     emit isDirtyChanged();
+    emit windowGeometryChanged();
+    emit isFullScreenChanged();
+    emit isMaximizedChanged();
+    emit tileScaleChanged();
+    emit masterVolumeChanged();
     emit isSfxMutedChanged();
     emit isDuckingActiveChanged();
+    emit duckingVolumeRatioChanged();
     emit autoDuckEnabledChanged();
     emit autoDuckThresholdDbChanged();
     emit autoDuckHoldMsChanged();
@@ -547,9 +627,9 @@ bool SoundboardProjectController::newProject()
     emit autoNormalizeEnabledChanged();
     emit targetLufsChanged();
     emit loudnessAnalyzingCountChanged();
+    emit outputDeviceNameChanged();
     emit hotkeyScopeChanged();
     emit sharedHotkeyModeChanged();
-    emit isMaximizedChanged();
     emit stopAllHotkeyChanged();
     emit duckingHotkeyChanged();
     emit openProjectHotkeyChanged();
@@ -565,17 +645,170 @@ bool SoundboardProjectController::newProject()
     return true;
 }
 
+QString SoundboardProjectController::normalizeLocalFilePath(const QString &pathOrUrl)
+{
+    const QString trimmed = pathOrUrl.trimmed();
+    if (trimmed.isEmpty())
+        return QString();
+
+    if (trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+        const QUrl url(trimmed);
+        const QString local = url.toLocalFile();
+        if (!local.isEmpty()) {
+            return local;
+        }
+    }
+    return trimmed;
+}
+
+QString SoundboardProjectController::resolveSaveProjectPath(const QString &pathOrUrl)
+{
+    QString path = normalizeLocalFilePath(pathOrUrl);
+    if (path.isEmpty())
+        return QString();
+
+    const bool isPortalPath = (path.startsWith(QStringLiteral("/run/user/")) && path.contains(QStringLiteral("/doc/")))
+        || (QFileInfo::exists(QStringLiteral("/.flatpak-info")) && path.contains(QStringLiteral("/doc/")));
+    if (!isPortalPath && !path.endsWith(QStringLiteral(".caster"), Qt::CaseInsensitive)) {
+        path += QStringLiteral(".caster");
+    }
+    return path;
+}
+
+void SoundboardProjectController::saveDefaultSetting(const QString &key, const QVariant &value)
+{
+    if (!m_persistAppDefaults || m_loadingProject || m_persistenceSuspended)
+        return;
+    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    settings.setValue(QStringLiteral("defaults/") + key, value);
+}
+
+void SoundboardProjectController::recordLastProjectPath(const QString &path)
+{
+    if (m_persistenceSuspended)
+        return;
+
+    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    settings.setValue(QStringLiteral("startup/lastProjectPath"), path);
+
+    if (m_lastProjectPath != path) {
+        m_lastProjectPath = path;
+        emit lastProjectPathChanged();
+    }
+}
+
+void SoundboardProjectController::setReopenLastProject(bool enabled)
+{
+    if (m_reopenLastProject == enabled)
+        return;
+    m_reopenLastProject = enabled;
+    if (!m_persistenceSuspended) {
+        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        settings.setValue(QStringLiteral("startup/reopenLastProject"), m_reopenLastProject);
+    }
+    emit reopenLastProjectChanged();
+}
+
+void SoundboardProjectController::clearLastProjectPath()
+{
+    if (!m_persistenceSuspended) {
+        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        settings.remove(QStringLiteral("startup/lastProjectPath"));
+    }
+    if (!m_lastProjectPath.isEmpty()) {
+        m_lastProjectPath.clear();
+        emit lastProjectPathChanged();
+    }
+}
+
+bool SoundboardProjectController::loadLastProjectIfEnabled()
+{
+    if (!m_reopenLastProject || m_lastProjectPath.isEmpty())
+        return false;
+
+    const QFileInfo fi(m_lastProjectPath);
+    if (!fi.exists() || !fi.isFile() || !fi.isReadable())
+        return false;
+
+    if (!loadProject(m_lastProjectPath)) {
+        newProject();
+        return false;
+    }
+    return true;
+}
+
+void SoundboardProjectController::setPersistAppDefaults(bool enabled)
+{
+    if (m_persistAppDefaults == enabled)
+        return;
+    m_persistAppDefaults = enabled;
+    if (!m_persistenceSuspended) {
+        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        settings.setValue(QStringLiteral("settings/persistAppDefaults"), m_persistAppDefaults);
+    }
+    if (m_persistAppDefaults) {
+        saveCurrentSettingsAsDefaults();
+    }
+    emit persistAppDefaultsChanged();
+}
+
+void SoundboardProjectController::saveCurrentSettingsAsDefaults()
+{
+    if (m_persistenceSuspended)
+        return;
+
+    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    settings.setValue(QStringLiteral("defaults/windowWidth"), m_windowWidth);
+    settings.setValue(QStringLiteral("defaults/windowHeight"), m_windowHeight);
+    settings.setValue(QStringLiteral("defaults/isFullScreen"), m_isFullScreen);
+    settings.setValue(QStringLiteral("defaults/isMaximized"), m_isMaximized);
+    settings.setValue(QStringLiteral("defaults/tileScale"), m_tileScale);
+    settings.setValue(QStringLiteral("defaults/masterVolume"), m_masterVolume);
+    settings.setValue(QStringLiteral("defaults/isSfxMuted"), m_isSfxMuted);
+    settings.setValue(QStringLiteral("defaults/duckingVolumeRatio"), m_duckingVolumeRatio);
+    settings.setValue(QStringLiteral("defaults/autoDuckEnabled"), m_autoDuckEnabled);
+    settings.setValue(QStringLiteral("defaults/autoDuckThresholdDb"), m_autoDuckThresholdDb);
+    settings.setValue(QStringLiteral("defaults/autoDuckHoldMs"), m_autoDuckHoldMs);
+    settings.setValue(QStringLiteral("defaults/autoNormalizeEnabled"), m_autoNormalizeEnabled);
+    settings.setValue(QStringLiteral("defaults/targetLufs"), m_targetLufs);
+    settings.setValue(QStringLiteral("defaults/outputDeviceName"), m_outputDeviceName);
+    settings.setValue(QStringLiteral("defaults/hotkeyScope"), m_hotkeyScope);
+    settings.setValue(QStringLiteral("defaults/sharedHotkeyMode"), m_sharedHotkeyMode);
+    settings.setValue(QStringLiteral("defaults/shortcuts/stopAll"), m_stopAllHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/ducking"), m_duckingHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/openProject"), m_openProjectHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/saveProject"), m_saveProjectHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/saveAsProject"), m_saveAsProjectHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/newTab"), m_newTabHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/importDirectory"), m_importDirectoryHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/renameTab"), m_renameTabHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/pttDialog"), m_pttDialogHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/muteHotkeys"), m_muteHotkeysHotkey);
+    settings.setValue(QStringLiteral("defaults/shortcuts/search"), m_searchHotkey);
+}
+
+void SoundboardProjectController::resetSavedDefaults()
+{
+    if (m_persistenceSuspended)
+        return;
+
+    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    settings.remove(QStringLiteral("defaults"));
+}
+
 bool SoundboardProjectController::isLegacyFile(const QString &filePath) const
 {
-    return LegacyProjectImporter::isLegacyFile(filePath);
+    const QString normalizedPath = normalizeLocalFilePath(filePath);
+    return LegacyProjectImporter::isLegacyFile(normalizedPath);
 }
 
 bool SoundboardProjectController::loadProject(const QString &filePath)
 {
-    if (filePath.isEmpty())
+    const QString normalizedPath = normalizeLocalFilePath(filePath);
+    if (normalizedPath.isEmpty())
         return false;
 
-    QFile file(filePath);
+    QFile file(normalizedPath);
     if (!file.open(QIODevice::ReadOnly)) {
         emit errorOccurred(tr("Could not open file for reading: %1").arg(file.errorString()));
         return false;
@@ -612,8 +845,12 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
     }
 
     // An imported legacy board must use Save As, preserving the binary original.
-    m_filePath = isLegacy ? QString() : QFileInfo(filePath).absoluteFilePath();
+    m_filePath = isLegacy ? QString() : QFileInfo(normalizedPath).absoluteFilePath();
     m_isDirty = isLegacy;
+
+    if (!isLegacy && !m_filePath.isEmpty()) {
+        recordLastProjectPath(m_filePath);
+    }
 
     emit filePathChanged();
     emit isDirtyChanged();
@@ -624,10 +861,11 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
 
 bool SoundboardProjectController::saveProject(const QString &filePath)
 {
-    if (filePath.isEmpty())
+    const QString normalizedPath = normalizeLocalFilePath(filePath);
+    if (normalizedPath.isEmpty())
         return false;
 
-    QFile file(filePath);
+    QFile file(normalizedPath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
         emit errorOccurred(tr("Could not open file for writing: %1").arg(file.errorString()));
         return false;
@@ -638,8 +876,9 @@ bool SoundboardProjectController::saveProject(const QString &filePath)
     file.write(doc.toJson(QJsonDocument::Indented));
     file.close();
 
-    m_filePath = QFileInfo(filePath).absoluteFilePath();
+    m_filePath = QFileInfo(normalizedPath).absoluteFilePath();
     m_isDirty = false;
+    recordLastProjectPath(m_filePath);
 
     emit filePathChanged();
     emit isDirtyChanged();
@@ -1077,6 +1316,14 @@ QJsonObject SoundboardProjectController::toJson() const
 
 bool SoundboardProjectController::fromJson(const QJsonObject &json)
 {
+    const bool prevLoadingProject = m_loadingProject;
+    struct LoadingScopeGuard {
+        bool &flag;
+        bool prev;
+        ~LoadingScopeGuard() { flag = prev; }
+    } loadingGuard{m_loadingProject, prevLoadingProject};
+    m_loadingProject = true;
+
     QJsonObject win;
     if (json.contains("window") && json["window"].isObject()) {
         win = json["window"].toObject();

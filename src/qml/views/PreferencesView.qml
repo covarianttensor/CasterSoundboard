@@ -80,6 +80,279 @@ Item {
                     color: "#33373B"
                 }
 
+                // Startup & Settings Persistence Card
+                Rectangle {
+                    id: persistenceSettingsCard
+                    Layout.fillWidth: true
+                    implicitHeight: persistenceCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: "#33373B"
+                    border.width: 1
+
+                    property string statusFeedback: ""
+
+                    Timer {
+                        id: persistenceStatusTimer
+                        interval: 2000
+                        repeat: false
+                        onTriggered: persistenceSettingsCard.statusFeedback = ""
+                    }
+
+                    ColumnLayout {
+                        id: persistenceCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        Text {
+                            text: qsTr("Startup & Settings Persistence")
+                            color: "#FFFFFF"
+                            font.bold: true
+                            font.pointSize: 12
+                        }
+
+                        Text {
+                            text: qsTr("Control whether Caster Soundboard automatically restores your last project on launch and saves workspace, audio, and shortcut changes as defaults for new projects.")
+                            color: "#AAAAAA"
+                            font.pointSize: 9.5
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        CheckBox {
+                            id: reopenLastProjectCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: reopenLastProjectCb
+                                property: "checked"
+                                value: typeof projectController !== "undefined" ? projectController.reopenLastProject : true
+                            }
+                            onToggled: {
+                                if (typeof projectController !== "undefined") {
+                                    projectController.reopenLastProject = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: reopenLastProjectCb.leftPadding
+                                y: reopenLastProjectCb.height / 2 - height / 2
+                                radius: 4
+                                color: reopenLastProjectCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: reopenLastProjectCb.checked ? "#A855F7" : (reopenLastProjectCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: reopenLastProjectCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: reopenLastProjectCb.indicator.width + reopenLastProjectCb.spacing
+                                text: qsTr("Reopen last opened or saved project on startup")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            spacing: 10
+                            opacity: (reopenLastProjectCb.checked || lastProjectHover.hovered) ? 1.0 : 0.45
+                            Behavior on opacity { NumberAnimation { duration: 150 } }
+                            HoverHandler { id: lastProjectHover }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: (typeof projectController !== "undefined" && projectController.lastProjectPath.length > 0)
+                                      ? qsTr("Last project: %1").arg(projectController.sanitizePathForDiagnostics(projectController.lastProjectPath))
+                                      : qsTr("No saved project recorded yet.")
+                                color: (typeof projectController !== "undefined" && projectController.lastProjectPath.length > 0) ? "#A7B0BC" : "#7E8590"
+                                font.pointSize: 8.5
+                                elide: Text.ElideMiddle
+                            }
+
+                            Button {
+                                visible: typeof projectController !== "undefined" && projectController.lastProjectPath.length > 0
+                                text: qsTr("Clear")
+                                Layout.preferredHeight: 26
+                                implicitWidth: clearLastBtnText.implicitWidth + 18
+                                onClicked: {
+                                    if (typeof projectController !== "undefined") {
+                                        projectController.clearLastProjectPath();
+                                    }
+                                }
+                                background: Rectangle {
+                                    color: parent.hovered ? "#353A42" : "#282C32"
+                                    radius: 5
+                                    border.color: parent.hovered ? "#606875" : "#454B54"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: clearLastBtnText
+                                    text: parent.text
+                                    color: "#E5E7EB"
+                                    font.pointSize: 8.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: "#2C3035"
+                        }
+
+                        CheckBox {
+                            id: persistAppDefaultsCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: persistAppDefaultsCb
+                                property: "checked"
+                                value: typeof projectController !== "undefined" ? projectController.persistAppDefaults : true
+                            }
+                            onToggled: {
+                                if (typeof projectController !== "undefined") {
+                                    projectController.persistAppDefaults = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: persistAppDefaultsCb.leftPadding
+                                y: persistAppDefaultsCb.height / 2 - height / 2
+                                radius: 4
+                                color: persistAppDefaultsCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: persistAppDefaultsCb.checked ? "#A855F7" : (persistAppDefaultsCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: persistAppDefaultsCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: persistAppDefaultsCb.indicator.width + persistAppDefaultsCb.spacing
+                                text: qsTr("Save workspace, audio, and shortcut changes as defaults for new projects")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            text: persistAppDefaultsCb.checked
+                                  ? qsTr("Enabled: Workspace, audio, and shortcut edits persist in app settings and initialize new projects (opening a .caster file still loads its own project settings without overwriting your defaults).")
+                                  : qsTr("Project-file only: Edits are not saved to app settings — new projects start with built-in defaults, and settings are saved/loaded exclusively inside .caster project files.")
+                            color: "#8E96A0"
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            spacing: 10
+                            opacity: (persistAppDefaultsCb.checked || defaultsActionsHover.hovered || saveDefaultsBtn.activeFocus || resetDefaultsBtn.activeFocus) ? 1.0 : 0.45
+                            Behavior on opacity { NumberAnimation { duration: 150 } }
+                            HoverHandler { id: defaultsActionsHover }
+
+                            Button {
+                                id: saveDefaultsBtn
+                                text: qsTr("Save Current as Defaults")
+                                Layout.preferredHeight: 30
+                                implicitWidth: saveDefaultsBtnText.implicitWidth + 22
+                                onClicked: {
+                                    if (typeof projectController !== "undefined") {
+                                        projectController.saveCurrentSettingsAsDefaults();
+                                        persistenceSettingsCard.statusFeedback = qsTr("Defaults updated");
+                                        persistenceStatusTimer.restart();
+                                    }
+                                }
+                                background: Rectangle {
+                                    color: parent.hovered ? "#3A2654" : "#281D38"
+                                    radius: 6
+                                    border.color: parent.hovered ? "#A855F7" : "#6D28D9"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: saveDefaultsBtnText
+                                    text: parent.text
+                                    color: "#E9D5FF"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+
+                            Button {
+                                id: resetDefaultsBtn
+                                text: qsTr("Reset Saved Defaults")
+                                Layout.preferredHeight: 30
+                                implicitWidth: resetDefaultsBtnText.implicitWidth + 22
+                                onClicked: {
+                                    if (typeof projectController !== "undefined") {
+                                        projectController.resetSavedDefaults();
+                                        persistenceSettingsCard.statusFeedback = qsTr("Reset to built-in defaults");
+                                        persistenceStatusTimer.restart();
+                                    }
+                                }
+                                background: Rectangle {
+                                    color: parent.hovered ? "#353A42" : "#282C32"
+                                    radius: 6
+                                    border.color: parent.hovered ? "#606875" : "#454B54"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: resetDefaultsBtnText
+                                    text: parent.text
+                                    color: "#D1D5DB"
+                                    font.pointSize: 8.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+
+                            Text {
+                                visible: persistenceSettingsCard.statusFeedback.length > 0
+                                text: persistenceSettingsCard.statusFeedback
+                                color: "#10B981"
+                                font.bold: true
+                                font.pointSize: 8.5
+                            }
+                        }
+                    }
+                }
+
                 // Audio Ducking & Voice Auto-Ducking Card
                 Rectangle {
                     id: duckSettingsCard

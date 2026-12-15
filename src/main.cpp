@@ -325,7 +325,17 @@ int main(int argc, char *argv[])
         });
     }
 
-    // Load initial project from CLI or create a fresh default project
+    // Load initial project from CLI, reopen last project if enabled, or create a fresh default project
+    const bool isVisualTestRun = parser.isSet(screenshotOption) || parser.isSet(drawerOption) ||
+                               parser.isSet(hotkeyPromptOption) || parser.isSet(deleteTabPromptOption) ||
+                               parser.isSet(tabHotkeyPromptOption) || parser.isSet(actionHotkeyPromptOption) ||
+                               parser.isSet(legacyImportPromptOption) || parser.isSet(pttPromptOption) ||
+                               parser.isSet(importDirPromptOption) || parser.isSet(testSearchOption) ||
+                               parser.isSet(testSeekMsOption);
+    if (isVisualTestRun) {
+        projectController.setPersistenceSuspended(true);
+    }
+
     QString legacyStartupFile;
     const QStringList posArgs = parser.positionalArguments();
     if (!posArgs.isEmpty()) {
@@ -336,18 +346,27 @@ int main(int argc, char *argv[])
         } else {
             projectController.loadProject(startupPath);
         }
+    } else if (!isVisualTestRun) {
+        if (!projectController.loadLastProjectIfEnabled()) {
+            projectController.newProject();
+        }
     } else {
         projectController.newProject();
     }
 
-    if (parser.isSet(widthOption)) {
-        projectController.setWindowWidth(parser.value(widthOption).toInt());
-    }
-    if (parser.isSet(heightOption)) {
-        projectController.setWindowHeight(parser.value(heightOption).toInt());
-    }
-    if (parser.isSet(fullscreenOption)) {
-        projectController.setIsFullScreen(true);
+    if (parser.isSet(widthOption) || parser.isSet(heightOption) || parser.isSet(fullscreenOption)) {
+        const bool prevSuspended = projectController.isPersistenceSuspended();
+        projectController.setPersistenceSuspended(true);
+        if (parser.isSet(widthOption)) {
+            projectController.setWindowWidth(parser.value(widthOption).toInt());
+        }
+        if (parser.isSet(heightOption)) {
+            projectController.setWindowHeight(parser.value(heightOption).toInt());
+        }
+        if (parser.isSet(fullscreenOption)) {
+            projectController.setIsFullScreen(true);
+        }
+        projectController.setPersistenceSuspended(prevSuspended);
     }
 
     // Headless mode execution branch: runs without loading QML GUI window

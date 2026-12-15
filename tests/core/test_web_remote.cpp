@@ -3,6 +3,7 @@
 #include <QTcpSocket>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -20,6 +21,8 @@ class TestWebRemote : public QObject
     Q_OBJECT
 
 private:
+    QTemporaryDir m_settingsDir;
+
     static QByteArray sendHttpRequest(quint16 port, const QString &method, const QString &path,
                                       const QMap<QString, QString> &headers = QMap<QString, QString>())
     {
@@ -60,12 +63,22 @@ private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(m_settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
         QSettings s("JupiterBroadcasting", "CasterSoundboard");
         s.setValue("web/port", 15052);
         s.setValue("web/bindAddress", "127.0.0.1");
         s.setValue("web/username", "testuser");
         s.setValue("web/password", "testpass");
         s.setValue("web/autoStart", false);
+    }
+
+    void init()
+    {
+        QSettings s("JupiterBroadcasting", "CasterSoundboard");
+        s.remove("defaults");
+        s.remove("startup");
+        s.sync();
     }
 
     void cleanupTestCase()

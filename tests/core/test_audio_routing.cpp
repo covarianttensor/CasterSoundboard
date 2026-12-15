@@ -1,7 +1,9 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QCoreApplication>
+#include <QSettings>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 
 #include "AudioRoutingController.h"
 #include "SoundboardProjectController.h"
@@ -10,10 +12,15 @@ class TestAudioRouting : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(m_settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
     }
 
     void testInitialState()

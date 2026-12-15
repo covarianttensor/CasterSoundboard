@@ -3,6 +3,9 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTcpSocket>
 
 #include "McpServerController.h"
@@ -16,9 +19,15 @@ class TestMcpServer : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
     void initTestCase()
     {
+        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(m_settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
         m_project = new SoundboardProjectController(this);
         m_routing = new AudioRoutingController(this);
         m_mcp = new McpServerController(this);

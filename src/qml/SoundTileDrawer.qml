@@ -269,8 +269,10 @@ Dialog {
         onAccepted: {
             if (tile) {
                 var path = selectedFile.toString();
-                if (path.indexOf("file://") === 0) {
-                    path = path.substring(7);
+                if (typeof projectController !== "undefined") {
+                    path = projectController.normalizeLocalFilePath(path);
+                } else if (path.indexOf("file://") === 0) {
+                    path = decodeURIComponent(path.substring(7));
                 }
                 tile.filePath = path;
                 if (nameField.text.length === 0 || nameField.text === "Empty Sound") {

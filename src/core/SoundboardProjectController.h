@@ -58,6 +58,9 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(QString pttDialogHotkey READ pttDialogHotkey WRITE setPttDialogHotkey NOTIFY pttDialogHotkeyChanged)
     Q_PROPERTY(QString muteHotkeysHotkey READ muteHotkeysHotkey WRITE setMuteHotkeysHotkey NOTIFY muteHotkeysHotkeyChanged)
     Q_PROPERTY(QString searchHotkey READ searchHotkey WRITE setSearchHotkey NOTIFY searchHotkeyChanged)
+    Q_PROPERTY(bool reopenLastProject READ reopenLastProject WRITE setReopenLastProject NOTIFY reopenLastProjectChanged)
+    Q_PROPERTY(QString lastProjectPath READ lastProjectPath NOTIFY lastProjectPathChanged)
+    Q_PROPERTY(bool persistAppDefaults READ persistAppDefaults WRITE setPersistAppDefaults NOTIFY persistAppDefaultsChanged)
     Q_PROPERTY(PttController* pttController READ pttController CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(bool isDevBuild READ isDevBuild CONSTANT)
@@ -201,6 +204,23 @@ public:
     Q_INVOKABLE QVariantMap systemDiagnostics(bool forceRefresh = false) const;
     Q_INVOKABLE QString sanitizePathForDiagnostics(const QString &filePath) const;
     Q_INVOKABLE bool isLegacyFile(const QString &filePath) const;
+    Q_INVOKABLE static QString normalizeLocalFilePath(const QString &pathOrUrl);
+    Q_INVOKABLE static QString resolveSaveProjectPath(const QString &pathOrUrl);
+
+    bool reopenLastProject() const { return m_reopenLastProject; }
+    void setReopenLastProject(bool enabled);
+
+    QString lastProjectPath() const { return m_lastProjectPath; }
+    Q_INVOKABLE void clearLastProjectPath();
+    bool loadLastProjectIfEnabled();
+
+    bool persistAppDefaults() const { return m_persistAppDefaults; }
+    void setPersistAppDefaults(bool enabled);
+    Q_INVOKABLE void saveCurrentSettingsAsDefaults();
+    Q_INVOKABLE void resetSavedDefaults();
+
+    bool isPersistenceSuspended() const { return m_persistenceSuspended; }
+    void setPersistenceSuspended(bool suspended) { m_persistenceSuspended = suspended; }
 
     // Serialization
     QJsonObject toJson() const;
@@ -253,6 +273,9 @@ signals:
     void pttDialogHotkeyChanged();
     void muteHotkeysHotkeyChanged();
     void searchHotkeyChanged();
+    void reopenLastProjectChanged();
+    void lastProjectPathChanged();
+    void persistAppDefaultsChanged();
     void projectLoaded();
     void projectSaved();
     void errorOccurred(const QString &errorMessage);
@@ -268,6 +291,8 @@ private:
     void applyOutputDeviceToAllTiles();
     void setupPttCoordination();
     void pumpLoudnessQueue();
+    void saveDefaultSetting(const QString &key, const QVariant &value);
+    void recordLastProjectPath(const QString &path);
 
     SoundboardTabModel *m_tabModel{nullptr};
     PttController *m_pttController{nullptr};
@@ -313,6 +338,11 @@ private:
     QString m_pttDialogHotkey{"Ctrl+Shift+P"};
     QString m_muteHotkeysHotkey{"Ctrl+M"};
     QString m_searchHotkey{"Ctrl+F"};
+    bool m_reopenLastProject{true};
+    QString m_lastProjectPath;
+    bool m_persistAppDefaults{true};
+    bool m_loadingProject{false};
+    bool m_persistenceSuspended{false};
 };
 
 #endif // SOUNDBOARDPROJECTCONTROLLER_H

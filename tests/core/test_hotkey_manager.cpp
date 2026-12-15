@@ -1,6 +1,9 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QSet>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include "HotkeyManager.h"
 #include "WaylandGlobalShortcuts.h"
 #include "SoundTileController.h"
@@ -12,7 +15,24 @@ class TestHotkeyManager : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(m_settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+    }
+
+    void init()
+    {
+        QSettings s(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        s.clear();
+        s.sync();
+    }
+
     void testHotkeyDispatch()
     {
         HotkeyManager manager;

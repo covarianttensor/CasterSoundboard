@@ -80,8 +80,10 @@ Dialog {
         title: qsTr("Select Directory to Import as Soundboard")
         onAccepted: {
             var path = selectedFolder.toString();
-            if (path.indexOf("file://") === 0) {
-                path = path.substring(7);
+            if (typeof projectController !== "undefined") {
+                path = projectController.normalizeLocalFilePath(path);
+            } else if (path.indexOf("file://") === 0) {
+                path = decodeURIComponent(path.substring(7));
             }
             root.setDirectory(path);
         }

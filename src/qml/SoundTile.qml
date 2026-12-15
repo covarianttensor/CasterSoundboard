@@ -1079,8 +1079,10 @@ Rectangle {
             dropOverlay.visible = false;
             if (drop.hasUrls && drop.urls.length > 0) {
                 var url = drop.urls[0].toString();
-                if (url.indexOf("file://") === 0) {
-                    url = url.substring(7);
+                if (typeof projectController !== "undefined") {
+                    url = projectController.normalizeLocalFilePath(url);
+                } else if (url.indexOf("file://") === 0) {
+                    url = decodeURIComponent(url.substring(7));
                 }
                 if (tile) {
                     tile.filePath = url;
@@ -1095,7 +1097,11 @@ Rectangle {
                     var extraUrls = [];
                     for (var i = 1; i < drop.urls.length; ++i) {
                         var u = drop.urls[i].toString();
-                        if (u.indexOf("file://") === 0) u = u.substring(7);
+                        if (typeof projectController !== "undefined") {
+                            u = projectController.normalizeLocalFilePath(u);
+                        } else if (u.indexOf("file://") === 0) {
+                            u = decodeURIComponent(u.substring(7));
+                        }
                         extraUrls.push(u);
                     }
                     root.extraFilesDropped(extraUrls);

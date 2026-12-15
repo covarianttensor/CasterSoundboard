@@ -2,6 +2,7 @@
 #include <QTemporaryDir>
 #include <QStandardPaths>
 #include <QDataStream>
+#include <QSettings>
 #include "SoundboardProjectController.h"
 #include "SystemDiagnostics.h"
 #include "SoundboardTabModel.h"
@@ -13,7 +14,24 @@ class TestProjectSerialization : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(m_settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+    }
+
+    void init()
+    {
+        QSettings s(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        s.clear();
+        s.sync();
+    }
+
     void testWorkspaceDefaults()
     {
         SoundboardProjectController project;
@@ -503,6 +521,182 @@ private slots:
         project.setCompactListView(!origCompact);
         QCOMPARE(project.compactListView(), !origCompact);
         project.setCompactListView(origCompact);
+    }
+
+    void testFilePathNormalizationAndFlatpakSavePath()
+    {
+        // URL-encoded spaces in file:// URLs decode cleanly
+        QCOMPARE(SoundboardProjectController::normalizeLocalFilePath("file:///tmp/My%20Show%20Folder/show%201.caster"),
+                 QString("/tmp/My Show Folder/show 1.caster"));
+        QCOMPARE(SoundboardProjectController::normalizeLocalFilePath("  /tmp/plain path/board.caster  "),
+                 QString("/tmp/plain path/board.caster"));
+
+        // Normal save paths append .caster when missing
+        QCOMPARE(SoundboardProjectController::resolveSaveProjectPath("file:///tmp/My%20Boards/live"),
+                 QString("/tmp/My Boards/live.caster"));
+        QCOMPARE(SoundboardProjectController::resolveSaveProjectPath("/tmp/My Boards/live.caster"),
+                 QString("/tmp/My Boards/live.caster"));
+
+        // Flatpak xdg-document-portal paths must NOT be mutated by appending .caster
+        const QString portalPath = QStringLiteral("/run/user/1000/doc/a1b2c3d4/myboard");
+        QCOMPARE(SoundboardProjectController::resolveSaveProjectPath(QStringLiteral("file://") + portalPath),
+                 portalPath);
+        QCOMPARE(SoundboardProjectController::resolveSaveProjectPath(portalPath),
+                 portalPath);
+
+        // Real save/load roundtrip with a file:// URL containing URL-encoded spaces
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        QDir dir(tempDir.path());
+        QVERIFY(dir.mkpath("My Boards"));
+        const QString expectedFile = dir.filePath("My Boards/Space Show.caster");
+        const QString spacedUrl = QUrl::fromLocalFile(expectedFile).toString();
+
+        SoundboardProjectController saver;
+        saver.tabModel()->renameTab(0, "Spaced Tab");
+        QVERIFY(saver.saveProject(spacedUrl));
+        QCOMPARE(saver.filePath(), expectedFile);
+        QVERIFY(QFile::exists(expectedFile));
+
+        SoundboardProjectController loader;
+        QVERIFY(loader.loadProject(spacedUrl));
+        QCOMPARE(loader.tabModel()->tabNameAt(0), QString("Spaced Tab"));
+        QCOMPARE(loader.filePath(), expectedFile);
+    }
+
+    void testReopenLastProjectPersistence()
+    {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString projectPath = tempDir.filePath("last_session.caster");
+
+        SoundboardProjectController initial;
+        QCOMPARE(initial.reopenLastProject(), true);
+        QCOMPARE(initial.lastProjectPath(), QString());
+
+        initial.tabModel()->renameTab(0, "Restored Bank");
+        QVERIFY(initial.saveProject(projectPath));
+        QCOMPARE(initial.lastProjectPath(), projectPath);
+
+        // Fresh controller reopens the recorded last project automatically
+        SoundboardProjectController restarted;
+        QCOMPARE(restarted.reopenLastProject(), true);
+        QCOMPARE(restarted.lastProjectPath(), projectPath);
+        QVERIFY(restarted.loadLastProjectIfEnabled());
+        QCOMPARE(restarted.filePath(), projectPath);
+        QCOMPARE(restarted.tabModel()->tabNameAt(0), QString("Restored Bank"));
+
+        // Disabling reopenLastProject skips auto-reloading
+        restarted.setReopenLastProject(false);
+        SoundboardProjectController disabledRestart;
+        QCOMPARE(disabledRestart.reopenLastProject(), false);
+        QVERIFY(!disabledRestart.loadLastProjectIfEnabled());
+        QCOMPARE(disabledRestart.filePath(), QString());
+
+        // Re-enabling works again, and deleting the file fails gracefully
+        disabledRestart.setReopenLastProject(true);
+        QVERIFY(QFile::remove(projectPath));
+        SoundboardProjectController missingRestart;
+        QVERIFY(!missingRestart.loadLastProjectIfEnabled());
+        QCOMPARE(missingRestart.filePath(), QString());
+
+        // Clear removes lastProjectPath from controller and QSettings
+        missingRestart.clearLastProjectPath();
+        QCOMPARE(missingRestart.lastProjectPath(), QString());
+        SoundboardProjectController afterClear;
+        QCOMPARE(afterClear.lastProjectPath(), QString());
+    }
+
+    void testAppLevelDefaultsPersistenceToggle()
+    {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const QString projectPath = tempDir.filePath("custom_show.caster");
+
+        SoundboardProjectController app;
+        QCOMPARE(app.persistAppDefaults(), true);
+
+        // Modify app-level workspace/audio/shortcut settings while persistAppDefaults is ON
+        app.setWindowWidth(1440);
+        app.setWindowHeight(900);
+        app.setIsMaximized(true);
+        app.setTileScale(1.25);
+        app.setMasterVolume(0.75);
+        app.setDuckingVolumeRatio(0.4);
+        app.setAutoDuckEnabled(true);
+        app.setAutoDuckThresholdDb(-22.0);
+        app.setAutoDuckHoldMs(850);
+        app.setAutoNormalizeEnabled(true);
+        app.setTargetLufs(-16.0);
+        app.setHotkeyScope(SoundboardProjectController::Global);
+        app.setSharedHotkeyMode(SoundboardProjectController::CycleNext);
+        app.setStopAllHotkey("Ctrl+Alt+S");
+        app.setSearchHotkey("Ctrl+Shift+F");
+
+        // Fresh controller / newProject inherits persisted defaults
+        SoundboardProjectController nextSession;
+        QCOMPARE(nextSession.windowWidth(), 1440);
+        QCOMPARE(nextSession.windowHeight(), 900);
+        QCOMPARE(nextSession.isMaximized(), true);
+        QCOMPARE(nextSession.tileScale(), 1.25);
+        QCOMPARE(nextSession.masterVolume(), 0.75);
+        QCOMPARE(nextSession.duckingVolumeRatio(), 0.4);
+        QCOMPARE(nextSession.autoDuckEnabled(), true);
+        QCOMPARE(nextSession.autoDuckThresholdDb(), -22.0);
+        QCOMPARE(nextSession.autoDuckHoldMs(), 850);
+        QCOMPARE(nextSession.autoNormalizeEnabled(), true);
+        QCOMPARE(nextSession.targetLufs(), -16.0);
+        QCOMPARE(nextSession.hotkeyScope(), static_cast<int>(SoundboardProjectController::Global));
+        QCOMPARE(nextSession.sharedHotkeyMode(), static_cast<int>(SoundboardProjectController::CycleNext));
+        QCOMPARE(nextSession.stopAllHotkey(), QString("Ctrl+Alt+S"));
+        QCOMPARE(nextSession.searchHotkey(), QString("Ctrl+Shift+F"));
+
+        // Loading a .caster file applies project settings WITHOUT overwriting QSettings defaults
+        {
+            SoundboardProjectController other;
+            other.setPersistenceSuspended(true);
+            other.setWindowWidth(1024);
+            other.setDuckingVolumeRatio(0.15);
+            other.setStopAllHotkey("F9");
+            QVERIFY(other.saveProject(projectPath));
+        }
+        QVERIFY(nextSession.loadProject(projectPath));
+        QCOMPARE(nextSession.windowWidth(), 1024);
+        QCOMPARE(nextSession.duckingVolumeRatio(), 0.15);
+        QCOMPARE(nextSession.stopAllHotkey(), QString("F9"));
+
+        QVERIFY(nextSession.newProject());
+        QCOMPARE(nextSession.windowWidth(), 1440);
+        QCOMPARE(nextSession.duckingVolumeRatio(), 0.4);
+        QCOMPARE(nextSession.stopAllHotkey(), QString("Ctrl+Alt+S"));
+
+        // Project-file-only mode: disabling persistAppDefaults stops saving/loading app defaults
+        nextSession.setPersistAppDefaults(false);
+        nextSession.setWindowWidth(1600);
+        nextSession.setStopAllHotkey("Ctrl+Alt+X");
+        QVERIFY(nextSession.saveProject(projectPath));
+
+        SoundboardProjectController projectOnlyRestart;
+        QCOMPARE(projectOnlyRestart.persistAppDefaults(), false);
+        QCOMPARE(projectOnlyRestart.windowWidth(), 1180);
+        QCOMPARE(projectOnlyRestart.stopAllHotkey(), QString("Ctrl+Space"));
+
+        // Explicitly loading the .caster project restores its project-file values
+        QVERIFY(projectOnlyRestart.loadProject(projectPath));
+        QCOMPARE(projectOnlyRestart.windowWidth(), 1600);
+        QCOMPARE(projectOnlyRestart.stopAllHotkey(), QString("Ctrl+Alt+X"));
+
+        // Explicit snapshot & reset actions work as expected
+        projectOnlyRestart.saveCurrentSettingsAsDefaults();
+        projectOnlyRestart.setPersistAppDefaults(true);
+        QVERIFY(projectOnlyRestart.newProject());
+        QCOMPARE(projectOnlyRestart.windowWidth(), 1600);
+        QCOMPARE(projectOnlyRestart.stopAllHotkey(), QString("Ctrl+Alt+X"));
+
+        projectOnlyRestart.resetSavedDefaults();
+        QVERIFY(projectOnlyRestart.newProject());
+        QCOMPARE(projectOnlyRestart.windowWidth(), 1180);
+        QCOMPARE(projectOnlyRestart.stopAllHotkey(), QString("Ctrl+Space"));
     }
 };
 

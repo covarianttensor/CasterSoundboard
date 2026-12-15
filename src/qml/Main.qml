@@ -8,7 +8,8 @@ ApplicationWindow {
     id: window
     visible: !(typeof startMinimizedOnStart !== "undefined" && startMinimizedOnStart)
     property bool forceQuitting: false
-    property bool applyingProjectGeometry: false
+    property bool applyingProjectGeometry: true
+    property string projectErrorMessage: ""
 
     width: 1180
     height: 720
@@ -249,10 +250,7 @@ ApplicationWindow {
         nameFilters: ["Caster Soundboard Projects (*.caster)", "All Files (*)"]
         onAccepted: {
             if (projectController) {
-                var path = selectedFile.toString();
-                if (path.indexOf("file://") === 0) {
-                    path = path.substring(7);
-                }
+                var path = projectController.normalizeLocalFilePath(selectedFile.toString());
                 if (projectController.isLegacyFile(path)) {
                     legacyImportDialog.openForFile(path);
                 } else {
@@ -266,16 +264,11 @@ ApplicationWindow {
         id: saveAsDialog
         title: qsTr("Save Caster Soundboard Project")
         fileMode: FileDialog.SaveFile
+        defaultSuffix: "caster"
         nameFilters: ["Caster Soundboard Projects (*.caster)", "All Files (*)"]
         onAccepted: {
             if (projectController) {
-                var path = selectedFile.toString();
-                if (path.indexOf("file://") === 0) {
-                    path = path.substring(7);
-                }
-                if (path.indexOf(".caster") === -1) {
-                    path += ".caster";
-                }
+                var path = projectController.resolveSaveProjectPath(selectedFile.toString());
                 projectController.saveProject(path);
             }
         }
@@ -772,6 +765,57 @@ ApplicationWindow {
                 }
             }
 
+            // Dismissible Project File / Save Error Banner
+            Rectangle {
+                id: projectErrorBanner
+                visible: window.projectErrorMessage.length > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
+                Layout.topMargin: 8
+                implicitHeight: errorBannerRow.implicitHeight + 16
+                radius: 6
+                color: "#3B1518"
+                border.color: "#E74C3C"
+                border.width: 1
+
+                RowLayout {
+                    id: errorBannerRow
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 12
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: window.projectErrorMessage
+                        color: "#FECACA"
+                        font.pointSize: 9.5
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Button {
+                        text: qsTr("Dismiss")
+                        implicitHeight: 28
+                        implicitWidth: 74
+                        onClicked: window.projectErrorMessage = ""
+                        background: Rectangle {
+                            color: parent.hovered ? "#7F1D1D" : "#5C191D"
+                            radius: 4
+                            border.color: "#E74C3C"
+                            border.width: 1
+                        }
+                        contentItem: Text {
+                            text: parent.text
+                            color: "#FECACA"
+                            font.pointSize: 9
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+
             // Stack of Views
             StackLayout {
                 id: mainStack
@@ -880,8 +924,15 @@ ApplicationWindow {
     Connections {
         target: (typeof projectController !== "undefined") ? projectController : null
         function onProjectLoaded() {
+            window.projectErrorMessage = "";
             if (!projectController) return;
             window.applyProjectGeometry();
+        }
+        function onProjectSaved() {
+            window.projectErrorMessage = "";
+        }
+        function onErrorOccurred(errorMessage) {
+            window.projectErrorMessage = errorMessage;
         }
     }
 

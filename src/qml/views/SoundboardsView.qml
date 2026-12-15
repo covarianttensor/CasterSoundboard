@@ -736,7 +736,11 @@ Item {
                                         if (drop.hasUrls && root.currentGrid) {
                                             for (var i = 0; i < drop.urls.length; ++i) {
                                                 var url = drop.urls[i].toString();
-                                                if (url.indexOf("file://") === 0) url = url.substring(7);
+                                                if (typeof projectController !== "undefined") {
+                                                    url = projectController.normalizeLocalFilePath(url);
+                                                } else if (url.indexOf("file://") === 0) {
+                                                    url = decodeURIComponent(url.substring(7));
+                                                }
                                                 var tile = root.currentGrid.appendTile();
                                                 if (tile) {
                                                     tile.filePath = url;
@@ -1102,7 +1106,11 @@ Item {
                     if (drop.hasUrls && root.currentGrid) {
                         for (var i = 0; i < drop.urls.length; ++i) {
                             var url = drop.urls[i].toString();
-                            if (url.indexOf("file://") === 0) url = url.substring(7);
+                            if (typeof projectController !== "undefined") {
+                                url = projectController.normalizeLocalFilePath(url);
+                            } else if (url.indexOf("file://") === 0) {
+                                url = decodeURIComponent(url.substring(7));
+                            }
                             var tile = root.currentGrid.appendTile();
                             if (tile) {
                                 tile.filePath = url;

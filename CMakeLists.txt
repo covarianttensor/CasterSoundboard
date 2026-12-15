@@ -231,6 +231,9 @@ if(BUILD_TESTING)
         target_link_libraries(${test_name} PRIVATE CasterCore Qt6::Test)
         add_dependencies(${test_name} generate_version_header)
         add_test(NAME ${test_name} COMMAND ${test_name})
+        set_tests_properties(${test_name} PROPERTIES
+            ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test_config/${test_name}"
+        )
     endfunction()
 
     add_caster_test(test_sound_tile tests/core/test_sound_tile.cpp)

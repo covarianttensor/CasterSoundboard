@@ -2,6 +2,8 @@
 #include <QSignalSpy>
 #include <QUdpSocket>
 #include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QtEndian>
 #include <cstring>
 
@@ -16,6 +18,8 @@ class TestOscServer : public QObject
     Q_OBJECT
 
 private:
+    QTemporaryDir m_settingsDir;
+
     static QByteArray makeOscMessage(const QString &address, const QString &typeTags, const QByteArray &args = QByteArray())
     {
         QByteArray packet;
@@ -36,6 +40,9 @@ private:
 private slots:
     void initTestCase()
     {
+        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(m_settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
         QSettings s("CasterSoundboard", "OscSettings");
         s.clear();
     }
