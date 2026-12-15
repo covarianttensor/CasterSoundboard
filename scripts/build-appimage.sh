@@ -32,6 +32,7 @@ mkdir -p "${BUILD_DIR}/build" "${APPDIR}" "${TOOLS_DIR}"
 pushd "${BUILD_DIR}/build" >/dev/null
 cmake -B . -S "${REPO_ROOT}" \
     -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_TESTING=OFF \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCASTER_VERSION="${VERSION}"
 cmake --build . -j"$(nproc)"
@@ -62,11 +63,34 @@ if command -v ffmpeg >/dev/null 2>&1; then
 fi
 
 # 4. Environment setup for linuxdeploy
+QMAKE_BIN="$(command -v qmake6 || command -v qmake || true)"
+QT_PLUGINS_DIR=""
+QT_QML_DIR=""
+if [ -n "${QMAKE_BIN}" ]; then
+    export QMAKE="${QMAKE_BIN}"
+    QT_PLUGINS_DIR="$("${QMAKE_BIN}" -query QT_INSTALL_PLUGINS 2>/dev/null || true)"
+    QT_QML_DIR="$("${QMAKE_BIN}" -query QT_INSTALL_QML 2>/dev/null || true)"
+fi
+
+# Dynamically gather Wayland and offscreen platform plugins alongside default XCB
+PLATFORM_PLUGINS=""
+if [ -n "${QT_PLUGINS_DIR}" ] && [ -d "${QT_PLUGINS_DIR}/platforms" ]; then
+    for plat in "${QT_PLUGINS_DIR}"/platforms/libqwayland*.so "${QT_PLUGINS_DIR}"/platforms/libqoffscreen.so; do
+        if [ -f "${plat}" ]; then
+            PLATFORM_PLUGINS="${PLATFORM_PLUGINS}${PLATFORM_PLUGINS:+;}$(basename "${plat}")"
+        fi
+    done
+fi
+if [ -n "${PLATFORM_PLUGINS}" ]; then
+    export EXTRA_PLATFORM_PLUGINS="${PLATFORM_PLUGINS}"
+fi
+
 export PATH="${TOOLS_DIR}:${PATH}"
 export APPIMAGE_EXTRACT_AND_RUN=1
 export NO_STRIP=1
+export LINUXDEPLOY_OUTPUT_VERSION="${VERSION}"
 export QML_SOURCES_PATHS="${REPO_ROOT}/src/qml"
-export EXTRA_QT_PLUGINS="multimedia;wayland-decoration-client;wayland-graphics-integration-client;wayland-shell-integration"
+export EXTRA_QT_MODULES="wayland;multimedia;"
 
 pushd "${REPO_ROOT}" >/dev/null
 # Deploy Qt plugins, QML imports, and shared libraries
@@ -76,14 +100,101 @@ pushd "${REPO_ROOT}" >/dev/null
     --icon-file "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.covarianttensor.CasterSoundboard.png" \
     --plugin qt
 
+# Ensure Wayland platform/integration plugins and critical QML modules are never omitted
+DEPLOY_EXTRA_BINS=()
+
+if [ -n "${QT_PLUGINS_DIR}" ]; then
+    if [ -d "${QT_PLUGINS_DIR}/platforms" ]; then
+        mkdir -p "${APPDIR}/usr/plugins/platforms"
+        for plat in "${QT_PLUGINS_DIR}"/platforms/libqwayland*.so "${QT_PLUGINS_DIR}"/platforms/libqoffscreen.so; do
+            if [ -f "${plat}" ]; then
+                dst="${APPDIR}/usr/plugins/platforms/$(basename "${plat}")"
+                if [ ! -f "${dst}" ]; then
+                    echo "Backfilling Qt platform plugin: $(basename "${plat}")"
+                    cp -L "${plat}" "${dst}"
+                    DEPLOY_EXTRA_BINS+=(--deploy-deps-only "${dst}")
+                fi
+            fi
+        done
+    fi
+
+    for plugin_dir in \
+        wayland-decoration-client \
+        wayland-graphics-integration-client \
+        wayland-shell-integration \
+        multimedia
+    do
+        if [ -d "${QT_PLUGINS_DIR}/${plugin_dir}" ]; then
+            mkdir -p "${APPDIR}/usr/plugins/${plugin_dir}"
+            for so in "${QT_PLUGINS_DIR}/${plugin_dir}"/*.so; do
+                [ -f "${so}" ] || continue
+                [ "$(basename "${so}")" = "libgstreamermediaplugin.so" ] && continue
+                dst="${APPDIR}/usr/plugins/${plugin_dir}/$(basename "${so}")"
+                if [ ! -f "${dst}" ]; then
+                    echo "Backfilling Qt plugin: ${plugin_dir}/$(basename "${so}")"
+                    cp -L "${so}" "${dst}"
+                    DEPLOY_EXTRA_BINS+=(--deploy-deps-only "${dst}")
+                fi
+            done
+        fi
+    done
+fi
+
+if [ -n "${QT_QML_DIR}" ]; then
+    for qml_mod in \
+        QtQml \
+        QtQml/WorkerScript \
+        QtQml/Models \
+        QtQuick \
+        QtQuick/Window \
+        QtQuick/Controls \
+        QtQuick/Layouts \
+        QtQuick/Dialogs \
+        QtQuick/Templates \
+        QtMultimedia
+    do
+        src_mod="${QT_QML_DIR}/${qml_mod}"
+        dst_mod="${APPDIR}/usr/qml/${qml_mod}"
+        if [ -d "${src_mod}" ] && [ ! -e "${dst_mod}/qmldir" ]; then
+            echo "Backfilling QML module: ${qml_mod}"
+            mkdir -p "$(dirname "${dst_mod}")"
+            cp -rL "${src_mod}" "${dst_mod}"
+            while IFS= read -r -d '' qml_so; do
+                DEPLOY_EXTRA_BINS+=(--deploy-deps-only "${qml_so}")
+            done < <(find "${dst_mod}" -type f -name '*.so' -print0)
+        fi
+    done
+fi
+
+if [ ${#DEPLOY_EXTRA_BINS[@]} -gt 0 ]; then
+    "${LINUXDEPLOY}" --appdir "${APPDIR}" "${DEPLOY_EXTRA_BINS[@]}"
+fi
+
+# Verify mandatory Qt plugins & QML modules exist in AppDir before packaging
+if ! ls "${APPDIR}/usr/plugins/platforms"/libqwayland*.so >/dev/null 2>&1; then
+    echo "Error: Wayland platform plugin (libqwayland*.so) missing from AppDir!" >&2
+    exit 1
+fi
+if [ ! -e "${APPDIR}/usr/qml/QtQml/WorkerScript/qmldir" ]; then
+    echo "Error: QtQml/WorkerScript QML module missing from AppDir!" >&2
+    exit 1
+fi
+
 # Clean up broken GStreamer plugin so QtMultimedia reliably uses bundled FFmpeg
 rm -f "${APPDIR}/usr/plugins/multimedia/libgstreamermediaplugin.so"
 rm -f "${APPDIR}/usr/lib/libgst"*
 
-# Generate final AppImage
+# Ensure .DirIcon exists as a valid file/symlink to satisfy appimagetool
+if [ -f "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.covarianttensor.CasterSoundboard.png" ]; then
+    cp -fL "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.covarianttensor.CasterSoundboard.png" "${APPDIR}/.DirIcon"
+fi
+
+# Generate final AppImage inside BUILD_DIR so stale .AppImage files in REPO_ROOT cannot interfere
+rm -f "${BUILD_DIR}"/*.AppImage
+pushd "${BUILD_DIR}" >/dev/null
 "${LINUXDEPLOY}" \
     --appdir "${APPDIR}" \
-    --output appimage || true
+    --output appimage
 
 # Normalize output filename safely without pipefail issues
 shopt -s nullglob
@@ -92,12 +203,25 @@ shopt -u nullglob
 
 if [ ${#appimages[@]} -gt 0 ]; then
     GENERATED_APPIMAGE="${appimages[0]}"
-    TARGET_APPIMAGE="CasterSoundboard-${VERSION}-x86_64.AppImage"
-    if [ "${GENERATED_APPIMAGE}" != "${TARGET_APPIMAGE}" ]; then
-        mv -f "${GENERATED_APPIMAGE}" "${TARGET_APPIMAGE}"
+    TARGET_APPIMAGE="${REPO_ROOT}/CasterSoundboard-${VERSION}-x86_64.AppImage"
+    mv -f "${GENERATED_APPIMAGE}" "${TARGET_APPIMAGE}"
+    chmod +x "${TARGET_APPIMAGE}"
+    echo "AppImage created: CasterSoundboard-${VERSION}-x86_64.AppImage"
+    popd >/dev/null
+
+    # Headless smoke test to guarantee QML imports and Qt platform plugins load cleanly
+    SMOKE_PNG="${BUILD_DIR}/appimage_smoke.png"
+    rm -f "${SMOKE_PNG}"
+    echo "Running AppImage headless smoke test..."
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software APPIMAGE_EXTRACT_AND_RUN=1 "${TARGET_APPIMAGE}" -s "${SMOKE_PNG}"
+    if [ ! -s "${SMOKE_PNG}" ]; then
+        echo "Error: AppImage smoke test did not produce a non-empty screenshot!" >&2
+        exit 1
     fi
-    echo "AppImage created: ${TARGET_APPIMAGE}"
+    rm -f "${SMOKE_PNG}"
+    echo "AppImage smoke test passed!"
 else
+    popd >/dev/null
     echo "Error: AppImage file was not generated" >&2
     exit 1
 fi

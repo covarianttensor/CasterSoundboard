@@ -152,7 +152,7 @@ Rectangle {
         }
 
         // 4. Visual Progress Color Sweep (changes color from left to right based on track progress)
-        Rectangle {
+        Item {
             id: progressColorSweep
             anchors.left: parent.left
             anchors.top: parent.top
@@ -160,24 +160,26 @@ Rectangle {
             width: Math.round(parent.width * root.playbackFraction)
             visible: tile && tile.filePath && tile.filePath.length > 0 && root.playbackFraction > 0
             clip: true
+            opacity: (tile && tile.playbackState === 1) ? 0.65 : 0.45
 
-            topLeftRadius: root.radius - 2
-            bottomLeftRadius: root.radius - 2
-            topRightRadius: (width >= parent.width - 2) ? (root.radius - 2) : 0
-            bottomRightRadius: (width >= parent.width - 2) ? (root.radius - 2) : 0
+            // Full-width rounded gradient clipped cleanly by progressColorSweep.width (Qt 6.4+ compatible)
+            Rectangle {
+                width: tileBackgroundContainer.width
+                height: tileBackgroundContainer.height
+                radius: root.radius - 2
 
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop {
-                    position: 0.0
-                    color: (tile && tile.color && tile.color !== "#3A3D40") ? Qt.darker(tile.color, 1.35) : "#667eea"
-                }
-                GradientStop {
-                    position: 1.0
-                    color: (tile && tile.color && tile.color !== "#3A3D40") ? tile.color : "#764ba2"
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop {
+                        position: 0.0
+                        color: (tile && tile.color && tile.color !== "#3A3D40") ? Qt.darker(tile.color, 1.35) : "#667eea"
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: (tile && tile.color && tile.color !== "#3A3D40") ? tile.color : "#764ba2"
+                    }
                 }
             }
-            opacity: (tile && tile.playbackState === 1) ? 0.65 : 0.45
 
             // Illuminated played waveform bars inside the progress sweep
             Canvas {
