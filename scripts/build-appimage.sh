@@ -118,11 +118,22 @@ if [ -n "${QT_PLUGINS_DIR}" ]; then
         done
     fi
 
+    if [ -f "${QT_PLUGINS_DIR}/platformthemes/libqxdgdesktopportal.so" ]; then
+        mkdir -p "${APPDIR}/usr/plugins/platformthemes"
+        dst="${APPDIR}/usr/plugins/platformthemes/libqxdgdesktopportal.so"
+        if [ ! -f "${dst}" ]; then
+            echo "Backfilling Qt platform theme plugin: libqxdgdesktopportal.so"
+            cp -L "${QT_PLUGINS_DIR}/platformthemes/libqxdgdesktopportal.so" "${dst}"
+            DEPLOY_EXTRA_BINS+=(--deploy-deps-only "${dst}")
+        fi
+    fi
+
     for plugin_dir in \
         wayland-decoration-client \
         wayland-graphics-integration-client \
         wayland-shell-integration \
-        multimedia
+        multimedia \
+        tls
     do
         if [ -d "${QT_PLUGINS_DIR}/${plugin_dir}" ]; then
             mkdir -p "${APPDIR}/usr/plugins/${plugin_dir}"
@@ -145,8 +156,11 @@ if [ -n "${QT_QML_DIR}" ]; then
         QtQml \
         QtQml/WorkerScript \
         QtQml/Models \
+        Qt/labs/folderlistmodel \
+        QtCore \
         QtQuick \
         QtQuick/Window \
+        QtQuick/Shapes \
         QtQuick/Controls \
         QtQuick/Layouts \
         QtQuick/Dialogs \
@@ -179,6 +193,14 @@ if [ ! -e "${APPDIR}/usr/qml/QtQml/WorkerScript/qmldir" ]; then
     echo "Error: QtQml/WorkerScript QML module missing from AppDir!" >&2
     exit 1
 fi
+if [ ! -e "${APPDIR}/usr/qml/Qt/labs/folderlistmodel/qmldir" ]; then
+    echo "Error: Qt/labs/folderlistmodel QML module missing from AppDir!" >&2
+    exit 1
+fi
+if [ ! -e "${APPDIR}/usr/qml/QtQuick/Shapes/qmldir" ]; then
+    echo "Error: QtQuick/Shapes QML module missing from AppDir!" >&2
+    exit 1
+fi
 
 # Clean up broken GStreamer plugin so QtMultimedia reliably uses bundled FFmpeg
 rm -f "${APPDIR}/usr/plugins/multimedia/libgstreamermediaplugin.so"
@@ -209,16 +231,18 @@ if [ ${#appimages[@]} -gt 0 ]; then
     echo "AppImage created: CasterSoundboard-${VERSION}-x86_64.AppImage"
     popd >/dev/null
 
-    # Headless smoke test to guarantee QML imports and Qt platform plugins load cleanly
+    # Headless smoke test to guarantee QML imports, dialogs, and Qt platform plugins load cleanly
     SMOKE_PNG="${BUILD_DIR}/appimage_smoke.png"
-    rm -f "${SMOKE_PNG}"
+    SMOKE_DRAWER_PNG="${BUILD_DIR}/appimage_smoke_drawer.png"
+    rm -f "${SMOKE_PNG}" "${SMOKE_DRAWER_PNG}"
     echo "Running AppImage headless smoke test..."
     QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software APPIMAGE_EXTRACT_AND_RUN=1 "${TARGET_APPIMAGE}" -s "${SMOKE_PNG}"
-    if [ ! -s "${SMOKE_PNG}" ]; then
-        echo "Error: AppImage smoke test did not produce a non-empty screenshot!" >&2
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software APPIMAGE_EXTRACT_AND_RUN=1 "${TARGET_APPIMAGE}" --open-drawer -s "${SMOKE_DRAWER_PNG}"
+    if [ ! -s "${SMOKE_PNG}" ] || [ ! -s "${SMOKE_DRAWER_PNG}" ]; then
+        echo "Error: AppImage smoke test did not produce non-empty screenshots!" >&2
         exit 1
     fi
-    rm -f "${SMOKE_PNG}"
+    rm -f "${SMOKE_PNG}" "${SMOKE_DRAWER_PNG}"
     echo "AppImage smoke test passed!"
 else
     popd >/dev/null
