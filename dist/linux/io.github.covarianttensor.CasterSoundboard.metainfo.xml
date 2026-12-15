@@ -58,6 +58,11 @@
   <url type="help">https://github.com/covarianttensor/CasterSoundboard/tree/main/docs</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.3.1" date="2026-12-14">
+      <description>
+        <p>Maintenance release fixing Flatpak document-portal project saving and URL-encoded paths with visible file error banners (#33), adding automatic reopening of the last project on startup and user-selectable app-level defaults persistence vs. project-file-only settings in Preferences (#33), and bundling missing Wayland, XDG portal, and QML runtime dependencies for AppImage and Debian packages with Qt 6.4 QML compatibility (#32).</p>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-12-13">
       <description>
         <p>Added a 3-channel independent live audio mixer (MIC/SFX/MON) with segmented LED activity meters and dual bottom bar layouts, voice-activated auto-ducking with live desktop and Web Remote indicators, non-destructive per-tile fade-in/fade-out ramps, EBU R128 LUFS loudness auto-normalization, missing file recovery (Locate and batch Relocate Folder), drag-to-tab tile organization, compact list view, instant search/filter (configurable Ctrl+F), shared hotkey modes, native D-Bus system tray and --start-minimized support, expanded Web Remote and MCP tools, verified NixOS flake packaging, and fixes for direct audio routing (#29), window maximize, default Ctrl+Space panic shortcut, and video tile previews across tabs.</p>
