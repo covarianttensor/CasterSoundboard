@@ -107,9 +107,31 @@ else
     debuild "${DEBUILD_FLAGS[@]}"
 fi
 
-# Upload to Launchpad
+# Upload to Launchpad (retry on transient FTP errors such as 550)
 CHANGES_FILE="../castersoundboard_${DEB_VERSION}_source.changes"
 echo "Uploading ${CHANGES_FILE} to ${PPA_TARGET}..."
-dput "${PPA_TARGET}" "${CHANGES_FILE}"
+MAX_ATTEMPTS=4
+UPLOAD_OK=0
+for attempt in $(seq 1 "${MAX_ATTEMPTS}"); do
+    DPUT_ARGS=()
+    if [ "${attempt}" -gt 1 ]; then
+        DPUT_ARGS+=("-f")
+    fi
+    DPUT_ARGS+=("${PPA_TARGET}" "${CHANGES_FILE}")
+    if dput "${DPUT_ARGS[@]}"; then
+        UPLOAD_OK=1
+        break
+    fi
+    if [ "${attempt}" -lt "${MAX_ATTEMPTS}" ]; then
+        BACKOFF=$((15 * attempt))
+        echo "dput attempt ${attempt}/${MAX_ATTEMPTS} failed; retrying in ${BACKOFF}s..." >&2
+        sleep "${BACKOFF}"
+    fi
+done
+
+if [ "${UPLOAD_OK}" -ne 1 ]; then
+    echo "Error: dput upload failed after ${MAX_ATTEMPTS} attempts." >&2
+    exit 1
+fi
 
 echo "Successfully submitted to Launchpad PPA: ${PPA_TARGET}"

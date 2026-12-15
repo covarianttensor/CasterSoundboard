@@ -52,6 +52,12 @@ jobs:
           else
             SUITES="${DISTRO}"
           fi
+          FIRST=1
           for suite in ${SUITES}; do
+            if [ "${FIRST}" -eq 0 ]; then
+              echo "Waiting 20s before uploading ${suite} so Launchpad finishes processing the previous suite..."
+              sleep 20
+            fi
+            FIRST=0
             ./scripts/publish-ppa.sh "${suite}" "${REVISION}"
           done
