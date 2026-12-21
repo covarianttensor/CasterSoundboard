@@ -62,5 +62,5 @@ parts:
       if [ -f VERSION ]; then
         craftctl set version="$(cat VERSION | tr -d '[:space:]')"
       else
-        craftctl set version="2.3.2"
+        craftctl set version="2.3.3"
       fi
