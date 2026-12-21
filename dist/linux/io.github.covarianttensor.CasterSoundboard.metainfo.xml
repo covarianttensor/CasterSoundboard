@@ -58,6 +58,11 @@
   <url type="help">https://github.com/covarianttensor/CasterSoundboard/tree/main/docs</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.3.2" date="2026-12-20">
+      <description>
+        <p>Maintenance release adding a persistent daily-rotating diagnostic file logger (5 MB per-file rollover, 14-day retention, duplicate-spam collapsing, and privacy path sanitization), tracking startup system metadata, QML/scene-graph errors, project load/save failures, audio routing, and media playback errors, along with an About view Application Logs card (Copy Recent Log, Export Diagnostic Log, Open Logs Folder), an opt-in Verbose diagnostic logging toggle and --verbose CLI flag, and Launchpad PPA upload retry hardening.</p>
+      </description>
+    </release>
     <release version="2.3.1" date="2026-12-14">
       <description>
         <p>Maintenance release fixing Flatpak document-portal project saving and URL-encoded paths with visible file error banners (#33), adding automatic reopening of the last project on startup and user-selectable app-level defaults persistence vs. project-file-only settings in Preferences (#33), and bundling missing Wayland, XDG portal, and QML runtime dependencies for AppImage and Debian packages with Qt 6.4 QML compatibility (#32).</p>

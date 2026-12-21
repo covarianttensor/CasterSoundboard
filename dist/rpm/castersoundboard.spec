@@ -1,5 +1,5 @@
 Name:           castersoundboard
-Version:        2.3.1
+Version:        2.3.2
 Release:        1%{?dist}
 Summary:        Touch-first live soundboard and audio routing tool for Linux
 
@@ -68,6 +68,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/icons/hicolor/scalable/apps/io.github.covarianttensor.CasterSoundboard.svg
 
 %changelog
+* Sun Dec 20 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.3.2-1
+- Release v2.3.2 (maintenance): daily-rotating diagnostic file logger, verbose logging toggle/--verbose flag, About view log export tools, and PPA upload retry hardening
+
 * Mon Dec 14 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.3.1-1
 - Release v2.3.1 (maintenance): Flatpak save & file URL fixes, reopen last project on startup, app-level defaults toggle (#33), and AppImage/Qt 6.4 runtime packaging fixes (#32)
 
