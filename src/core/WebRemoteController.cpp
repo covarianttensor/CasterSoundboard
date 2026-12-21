@@ -171,7 +171,7 @@ void WebRemoteController::connectTileSignals()
 
 void WebRemoteController::loadSettings()
 {
-    QSettings settings("JupiterBroadcasting", "CasterSoundboard");
+    QSettings settings("CasterSoundboard", "CasterSoundboard");
     m_autoStart = settings.value("web/autoStart", false).toBool();
     m_port = settings.value("web/port", 5052).toInt();
     m_bindAddress = settings.value("web/bindAddress", "0.0.0.0").toString();
@@ -181,7 +181,7 @@ void WebRemoteController::loadSettings()
 
 void WebRemoteController::saveSettings()
 {
-    QSettings settings("JupiterBroadcasting", "CasterSoundboard");
+    QSettings settings("CasterSoundboard", "CasterSoundboard");
     settings.setValue("web/autoStart", m_autoStart);
     settings.setValue("web/port", m_port);
     settings.setValue("web/bindAddress", m_bindAddress);

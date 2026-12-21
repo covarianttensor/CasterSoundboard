@@ -227,13 +227,13 @@ void WaylandGlobalShortcuts::setExposeBankSlots(bool expose)
 
 void WaylandGlobalShortcuts::loadSettings()
 {
-    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     m_exposeBankSlots = settings.value(QStringLiteral("waylandShortcuts/exposeBankSlots"), false).toBool();
 }
 
 void WaylandGlobalShortcuts::saveSettings()
 {
-    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     settings.setValue(QStringLiteral("waylandShortcuts/exposeBankSlots"), m_exposeBankSlots);
 }
 

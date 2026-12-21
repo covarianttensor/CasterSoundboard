@@ -65,7 +65,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_settingsDir.isValid());
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
-        QSettings s("JupiterBroadcasting", "CasterSoundboard");
+        QSettings s("CasterSoundboard", "CasterSoundboard");
         s.setValue("web/port", 15052);
         s.setValue("web/bindAddress", "127.0.0.1");
         s.setValue("web/username", "testuser");
@@ -75,7 +75,7 @@ private slots:
 
     void init()
     {
-        QSettings s("JupiterBroadcasting", "CasterSoundboard");
+        QSettings s("CasterSoundboard", "CasterSoundboard");
         s.remove("defaults");
         s.remove("startup");
         s.sync();
@@ -83,7 +83,7 @@ private slots:
 
     void cleanupTestCase()
     {
-        QSettings s("JupiterBroadcasting", "CasterSoundboard");
+        QSettings s("CasterSoundboard", "CasterSoundboard");
         s.remove("web");
     }
 

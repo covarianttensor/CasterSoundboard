@@ -150,8 +150,8 @@ int main(int argc, char *argv[])
     app.setApplicationName("CasterSoundboard");
     app.setApplicationDisplayName("Caster Soundboard");
     app.setDesktopFileName(QStringLiteral("io.github.covarianttensor.CasterSoundboard"));
-    app.setOrganizationName("JupiterBroadcasting");
-    app.setOrganizationDomain("jupiterbroadcasting.com");
+    app.setOrganizationName("CasterSoundboard");
+    app.setOrganizationDomain("covarianttensor.github.io");
     app.setApplicationVersion(CASTER_VERSION_STRING);
     app.setWindowIcon(QIcon(":/qt/qml/CasterSoundboard/src/qml/icons/app.png"));
 

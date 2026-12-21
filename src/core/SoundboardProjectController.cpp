@@ -75,7 +75,7 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
     m_duckingRampTimer.setInterval(30);
     connect(&m_duckingRampTimer, &QTimer::timeout, this, &SoundboardProjectController::onDuckingRampTick);
 
-    QSettings uiSettings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings uiSettings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     m_compactListView = uiSettings.value(QStringLiteral("ui/compactListView"), false).toBool();
     m_reopenLastProject = uiSettings.value(QStringLiteral("startup/reopenLastProject"), true).toBool();
     m_lastProjectPath = uiSettings.value(QStringLiteral("startup/lastProjectPath")).toString();
@@ -572,7 +572,7 @@ bool SoundboardProjectController::newProject()
     m_searchHotkey = QStringLiteral("Ctrl+F");
 
     if (m_persistAppDefaults && !m_persistenceSuspended) {
-        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
         m_windowWidth = qMax(400, settings.value(QStringLiteral("defaults/windowWidth"), m_windowWidth).toInt());
         m_windowHeight = qMax(300, settings.value(QStringLiteral("defaults/windowHeight"), m_windowHeight).toInt());
         m_isFullScreen = settings.value(QStringLiteral("defaults/isFullScreen"), m_isFullScreen).toBool();
@@ -679,7 +679,7 @@ void SoundboardProjectController::saveDefaultSetting(const QString &key, const Q
 {
     if (!m_persistAppDefaults || m_loadingProject || m_persistenceSuspended)
         return;
-    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     settings.setValue(QStringLiteral("defaults/") + key, value);
 }
 
@@ -688,7 +688,7 @@ void SoundboardProjectController::recordLastProjectPath(const QString &path)
     if (m_persistenceSuspended)
         return;
 
-    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     settings.setValue(QStringLiteral("startup/lastProjectPath"), path);
 
     if (m_lastProjectPath != path) {
@@ -703,7 +703,7 @@ void SoundboardProjectController::setReopenLastProject(bool enabled)
         return;
     m_reopenLastProject = enabled;
     if (!m_persistenceSuspended) {
-        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
         settings.setValue(QStringLiteral("startup/reopenLastProject"), m_reopenLastProject);
     }
     emit reopenLastProjectChanged();
@@ -712,7 +712,7 @@ void SoundboardProjectController::setReopenLastProject(bool enabled)
 void SoundboardProjectController::clearLastProjectPath()
 {
     if (!m_persistenceSuspended) {
-        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
         settings.remove(QStringLiteral("startup/lastProjectPath"));
     }
     if (!m_lastProjectPath.isEmpty()) {
@@ -747,7 +747,7 @@ void SoundboardProjectController::setPersistAppDefaults(bool enabled)
         return;
     m_persistAppDefaults = enabled;
     if (!m_persistenceSuspended) {
-        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
         settings.setValue(QStringLiteral("settings/persistAppDefaults"), m_persistAppDefaults);
     }
     if (m_persistAppDefaults) {
@@ -761,7 +761,7 @@ void SoundboardProjectController::saveCurrentSettingsAsDefaults()
     if (m_persistenceSuspended)
         return;
 
-    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     settings.setValue(QStringLiteral("defaults/windowWidth"), m_windowWidth);
     settings.setValue(QStringLiteral("defaults/windowHeight"), m_windowHeight);
     settings.setValue(QStringLiteral("defaults/isFullScreen"), m_isFullScreen);
@@ -796,7 +796,7 @@ void SoundboardProjectController::resetSavedDefaults()
     if (m_persistenceSuspended)
         return;
 
-    QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     settings.remove(QStringLiteral("defaults"));
 }
 
@@ -1209,7 +1209,7 @@ void SoundboardProjectController::setCompactListView(bool compact)
     if (m_compactListView == compact)
         return;
     m_compactListView = compact;
-    QSettings uiSettings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+    QSettings uiSettings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     uiSettings.setValue(QStringLiteral("ui/compactListView"), m_compactListView);
     emit compactListViewChanged();
 }

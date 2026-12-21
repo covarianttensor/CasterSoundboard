@@ -27,7 +27,7 @@ private slots:
 
     void init()
     {
-        QSettings s(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        QSettings s(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
         s.clear();
         s.sync();
     }

@@ -268,7 +268,7 @@ Item {
                             }
 
                             Text {
-                                text: qsTr("Originally forked from CasterSoundboard v1 (Qt Widgets) by Jupiter Broadcasting. Rebuilt from the ground up in modern C++17 and declarative QtQuick/QML.")
+                                text: qsTr("Rebuilt from the ground up from CasterSoundboard v1 (Qt Widgets) in modern C++17 and declarative QtQuick/QML.")
                                 color: "#7E8590"
                                 font.pointSize: 8.5
                                 font.italic: true

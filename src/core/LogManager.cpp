@@ -92,8 +92,8 @@ void LogManager::initialize(const QString &overrideLogDir, bool installQtHandler
         QMutexLocker locker(&m_mutex);
 
         const QString newLogDir = overrideLogDir.isEmpty()
-            ? QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
-                  .filePath(QStringLiteral("logs"))
+            ? QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+                  .filePath(QStringLiteral("CasterSoundboard/logs"))
             : QDir::cleanPath(overrideLogDir);
 
         if (m_logDir != newLogDir) {
@@ -102,7 +102,7 @@ void LogManager::initialize(const QString &overrideLogDir, bool installQtHandler
         }
 
         if (!m_persistenceSuspended) {
-            QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+            QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
             const bool savedVerbose = settings.value(QStringLiteral("logging/verbose"), false).toBool();
             if (m_verboseLogging != savedVerbose) {
                 m_verboseLogging = savedVerbose;
@@ -235,7 +235,7 @@ void LogManager::setVerboseLogging(bool enabled)
         return;
 
     if (persist) {
-        QSettings settings(QStringLiteral("JupiterBroadcasting"), QStringLiteral("CasterSoundboard"));
+        QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
         settings.setValue(QStringLiteral("logging/verbose"), enabled);
     }
 
