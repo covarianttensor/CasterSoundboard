@@ -58,6 +58,10 @@ SoundTileController::SoundTileController(const QString &id, QObject *parent)
     connect(m_player, &QMediaPlayer::playbackStateChanged, this, &SoundTileController::onPlaybackStateChanged);
     connect(m_player, &QMediaPlayer::mediaStatusChanged, this, &SoundTileController::onMediaStatusChanged);
     connect(m_player, &QMediaPlayer::tracksChanged, this, &SoundTileController::onTracksChanged);
+    connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &errorString) {
+        qWarning().noquote() << QStringLiteral("[SoundTile] Playback error for '%1' (%2): %3")
+                                    .arg(m_displayName, m_filePath, errorString);
+    });
 
     m_fadeTimer.setInterval(25);
     connect(&m_fadeTimer, &QTimer::timeout, this, &SoundTileController::updateFadeFactor);

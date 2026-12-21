@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
 Item {
     id: root
@@ -664,7 +665,257 @@ Item {
                     }
                 }
 
-                // 5. Bug Reports & Feature Requests Card
+                // 5. Application Logs & Troubleshooting Card
+                Rectangle {
+                    id: logCard
+                    Layout.fillWidth: true
+                    implicitHeight: logCardCol.implicitHeight + 32
+                    color: "#222528"
+                    radius: 10
+                    border.color: "#33373B"
+                    border.width: 1
+
+                    property string statusMessage: ""
+                    property bool statusIsError: false
+
+                    Timer {
+                        id: logStatusTimer
+                        interval: 2500
+                        repeat: false
+                        onTriggered: {
+                            logCard.statusMessage = "";
+                            logCard.statusIsError = false;
+                        }
+                    }
+
+                    FileDialog {
+                        id: exportLogDialog
+                        title: qsTr("Export Diagnostic Log")
+                        fileMode: FileDialog.SaveFile
+                        defaultSuffix: "log"
+                        nameFilters: ["Log Files (*.log *.txt)", "All Files (*)"]
+                        onAccepted: {
+                            if (typeof logManager !== "undefined") {
+                                var target = logManager.resolveExportLogPath(selectedFile.toString());
+                                var ok = logManager.exportDiagnosticLog(target, root.generateDiagnosticReport());
+                                logCard.statusIsError = !ok;
+                                logCard.statusMessage = ok ? qsTr("✓ Exported!") : qsTr("Export failed");
+                                logStatusTimer.restart();
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        id: logCardCol
+                        anchors.fill: parent
+                        anchors.margins: 18
+                        spacing: 12
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Rectangle {
+                                width: 4
+                                height: 18
+                                radius: 2
+                                color: "#10B981"
+                            }
+                            Text {
+                                text: qsTr("Application Logs & Troubleshooting")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                visible: logCard.statusMessage.length > 0
+                                text: logCard.statusMessage
+                                color: logCard.statusIsError ? "#F87171" : "#10B981"
+                                font.bold: true
+                                font.pointSize: 8.5
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("Daily rotating logs (5 MB per file, 14-day retention) capture startup, Wayland/graphics errors, audio routing, playback, and project save/load results with home paths anonymized.")
+                            color: "#A0A7B4"
+                            font.pointSize: 9
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 38
+                            color: "#181A1D"
+                            radius: 6
+                            border.color: "#2C3036"
+                            border.width: 1
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 10
+
+                                Text {
+                                    text: qsTr("Active Log:")
+                                    color: "#7E8590"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: (typeof logManager !== "undefined" && logManager.currentLogFilePath.length > 0)
+                                          ? logManager.sanitizedCurrentLogFilePath()
+                                          : qsTr("(Not initialized)")
+                                    color: (typeof logManager !== "undefined" && logManager.currentLogFilePath.length > 0)
+                                           ? "#D1D5DB" : "#7E8590"
+                                    font.family: "Monospace"
+                                    font.pointSize: 8.5
+                                    elide: Text.ElideMiddle
+                                }
+                            }
+                        }
+
+                        CheckBox {
+                            id: aboutVerboseLogCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: aboutVerboseLogCb
+                                property: "checked"
+                                value: typeof logManager !== "undefined" ? logManager.verboseLogging : false
+                            }
+                            onToggled: {
+                                if (typeof logManager !== "undefined") {
+                                    logManager.verboseLogging = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: aboutVerboseLogCb.leftPadding
+                                y: aboutVerboseLogCb.height / 2 - height / 2
+                                radius: 4
+                                color: aboutVerboseLogCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: aboutVerboseLogCb.checked ? "#A855F7" : (aboutVerboseLogCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: aboutVerboseLogCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: aboutVerboseLogCb.indicator.width + aboutVerboseLogCb.spacing
+                                text: qsTr("Verbose diagnostic logging (enables Qt Wayland, graphics & audio traces — restart recommended for full startup trace)")
+                                color: "#CCCCCC"
+                                font.pointSize: 9
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Button {
+                                id: copyRecentLogBtn
+                                implicitHeight: 34
+                                implicitWidth: copyRecentLogLabel.implicitWidth + 28
+                                background: Rectangle {
+                                    color: copyRecentLogBtn.hovered ? "#3E2B5A" : "#2A1D3B"
+                                    radius: 6
+                                    border.color: "#8E2DE2"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: copyRecentLogLabel
+                                    text: qsTr("Copy Recent Log")
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    if (typeof projectController !== "undefined" && typeof logManager !== "undefined") {
+                                        var recent = logManager.readRecentLog(300);
+                                        var bundle = root.generateDiagnosticReport()
+                                                     + "\n\n### Recent Application Log\n```text\n"
+                                                     + (recent.length > 0 ? recent : "(No log entries recorded yet)")
+                                                     + "\n```";
+                                        projectController.copyToClipboard(bundle);
+                                        logCard.statusIsError = false;
+                                        logCard.statusMessage = qsTr("✓ Copied!");
+                                        logStatusTimer.restart();
+                                    }
+                                }
+                            }
+
+                            Button {
+                                id: exportDiagLogBtn
+                                implicitHeight: 34
+                                implicitWidth: exportDiagLogLabel.implicitWidth + 28
+                                background: Rectangle {
+                                    color: exportDiagLogBtn.hovered ? "#353A42" : "#282C32"
+                                    radius: 6
+                                    border.color: exportDiagLogBtn.hovered ? "#606875" : "#454B54"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: exportDiagLogLabel
+                                    text: qsTr("Export Diagnostic Log…")
+                                    color: "#E5E7EB"
+                                    font.bold: true
+                                    font.pointSize: 9
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: exportLogDialog.open()
+                            }
+
+                            Button {
+                                id: openLogsFolderBtn
+                                implicitHeight: 34
+                                implicitWidth: openLogsFolderLabel.implicitWidth + 28
+                                enabled: typeof logManager !== "undefined" && logManager.logDirectory.length > 0
+                                background: Rectangle {
+                                    color: !parent.enabled ? "#202327" : (openLogsFolderBtn.hovered ? "#353A42" : "#282C32")
+                                    radius: 6
+                                    border.color: openLogsFolderBtn.hovered && parent.enabled ? "#606875" : "#454B54"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    id: openLogsFolderLabel
+                                    text: qsTr("Open Logs Folder")
+                                    color: parent.enabled ? "#E5E7EB" : "#6B7280"
+                                    font.pointSize: 9
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                onClicked: {
+                                    if (typeof logManager !== "undefined") {
+                                        Qt.openUrlExternally(logManager.logDirectoryUrl());
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
+
+                // 6. Bug Reports & Feature Requests Card
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: feedbackCardCol.implicitHeight + 28

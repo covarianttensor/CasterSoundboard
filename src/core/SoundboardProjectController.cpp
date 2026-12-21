@@ -726,10 +726,14 @@ bool SoundboardProjectController::loadLastProjectIfEnabled()
     if (!m_reopenLastProject || m_lastProjectPath.isEmpty())
         return false;
 
+    const QString safePath = SystemDiagnostics::sanitizePathForDiagnostics(m_lastProjectPath, QDir::homePath());
     const QFileInfo fi(m_lastProjectPath);
-    if (!fi.exists() || !fi.isFile() || !fi.isReadable())
+    if (!fi.exists() || !fi.isFile() || !fi.isReadable()) {
+        qWarning().noquote() << QStringLiteral("[Project] Skipping auto-reopen (%1): file is missing or unreadable.").arg(safePath);
         return false;
+    }
 
+    qInfo().noquote() << QStringLiteral("[Project] Auto-reopening last project: %1").arg(safePath);
     if (!loadProject(m_lastProjectPath)) {
         newProject();
         return false;
@@ -808,8 +812,11 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
     if (normalizedPath.isEmpty())
         return false;
 
+    const QString safePath = SystemDiagnostics::sanitizePathForDiagnostics(normalizedPath, QDir::homePath());
+
     QFile file(normalizedPath);
     if (!file.open(QIODevice::ReadOnly)) {
+        qWarning().noquote() << QStringLiteral("[Project] Failed to open '%1' for reading: %2").arg(safePath, file.errorString());
         emit errorOccurred(tr("Could not open file for reading: %1").arg(file.errorString()));
         return false;
     }
@@ -827,12 +834,15 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
     } else if (LegacyProjectImporter::isLegacyBinary(data)) {
         auto result = LegacyProjectImporter::importLegacyProject(data);
         if (!result.success) {
+            qWarning().noquote() << QStringLiteral("[Project] Failed to import legacy project '%1'.").arg(safePath);
             emit errorOccurred(tr("Invalid or unsupported project file."));
             return false;
         }
         root = result.projectJson;
         isLegacy = true;
     } else {
+        qWarning().noquote() << QStringLiteral("[Project] Invalid or unsupported project file '%1': %2")
+                                    .arg(safePath, parseError.errorString());
         emit errorOccurred(tr("Invalid or unsupported project file."));
         return false;
     }
@@ -840,6 +850,7 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
     stopAllSounds();
 
     if (!fromJson(root)) {
+        qWarning().noquote() << QStringLiteral("[Project] Failed to parse project contents from '%1'.").arg(safePath);
         emit errorOccurred(tr("Failed to parse project contents."));
         return false;
     }
@@ -851,6 +862,11 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
     if (!isLegacy && !m_filePath.isEmpty()) {
         recordLastProjectPath(m_filePath);
     }
+
+    qInfo().noquote() << QStringLiteral("[Project] Loaded '%1' (%2 tab(s), legacy=%3)")
+                             .arg(safePath)
+                             .arg(m_tabModel ? m_tabModel->count() : 0)
+                             .arg(isLegacy ? QStringLiteral("true") : QStringLiteral("false"));
 
     emit filePathChanged();
     emit isDirtyChanged();
@@ -865,20 +881,46 @@ bool SoundboardProjectController::saveProject(const QString &filePath)
     if (normalizedPath.isEmpty())
         return false;
 
+    const QString safePath = SystemDiagnostics::sanitizePathForDiagnostics(normalizedPath, QDir::homePath());
+    const bool isPortalPath = (normalizedPath.startsWith(QStringLiteral("/run/user/")) && normalizedPath.contains(QStringLiteral("/doc/")))
+        || (QFileInfo::exists(QStringLiteral("/.flatpak-info")) && normalizedPath.contains(QStringLiteral("/doc/")));
+
     QFile file(normalizedPath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+        qWarning().noquote() << QStringLiteral("[Project] Failed to open '%1' for writing (portal=%2): %3")
+                                    .arg(safePath,
+                                         isPortalPath ? QStringLiteral("true") : QStringLiteral("false"),
+                                         file.errorString());
         emit errorOccurred(tr("Could not open file for writing: %1").arg(file.errorString()));
         return false;
     }
 
     QJsonObject root = toJson();
     QJsonDocument doc(root);
-    file.write(doc.toJson(QJsonDocument::Indented));
+    const QByteArray payload = doc.toJson(QJsonDocument::Indented);
+    const qint64 written = file.write(payload);
+    file.flush();
     file.close();
+
+    if (written != payload.size()) {
+        qWarning().noquote() << QStringLiteral("[Project] Incomplete write to '%1' (%2/%3 bytes, portal=%4): %5")
+                                    .arg(safePath)
+                                    .arg(written)
+                                    .arg(payload.size())
+                                    .arg(isPortalPath ? QStringLiteral("true") : QStringLiteral("false"),
+                                         file.errorString());
+        emit errorOccurred(tr("Could not write complete project file: %1").arg(file.errorString()));
+        return false;
+    }
 
     m_filePath = QFileInfo(normalizedPath).absoluteFilePath();
     m_isDirty = false;
     recordLastProjectPath(m_filePath);
+
+    qInfo().noquote() << QStringLiteral("[Project] Saved '%1' (%2 bytes, portal=%3)")
+                             .arg(safePath)
+                             .arg(written)
+                             .arg(isPortalPath ? QStringLiteral("true") : QStringLiteral("false"));
 
     emit filePathChanged();
     emit isDirtyChanged();

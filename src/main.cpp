@@ -7,11 +7,15 @@
 #include <QInputDevice>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QQmlError>
+#include <QSGRendererInterface>
 #include <QTimer>
 #include <QDebug>
 #include <QQuickStyle>
 #include <csignal>
 
+#include "LogManager.h"
+#include "SystemDiagnostics.h"
 #include "SoundboardProjectController.h"
 #include "HotkeyManager.h"
 #include "WaylandGlobalShortcuts.h"
@@ -189,6 +193,7 @@ int main(int argc, char *argv[])
     QCommandLineOption autoStartMcpOption("auto-start-mcp", "Automatically start Model Context Protocol (MCP) AI server on startup.");
     QCommandLineOption mcpPortOption("mcp-port", "Inbound TCP port for MCP server (defaults to 5055).", "port", "5055");
     QCommandLineOption mcpStdioOption("mcp-stdio", "Run MCP server in stdio mode (JSON-RPC 2.0 over stdin/stdout) for AI assistants.");
+    QCommandLineOption verboseOption("verbose", "Enable verbose Qt graphics, Wayland, and audio diagnostic logging.");
 
     for (QCommandLineOption *hiddenOpt : {
              &drawerOption, &drawerIndexOption, &hotkeyPromptOption, &testSeekMsOption,
@@ -234,11 +239,34 @@ int main(int argc, char *argv[])
     parser.addOption(pttPromptOption);
     parser.addOption(importDirPromptOption);
     parser.addOption(testSearchOption);
+    parser.addOption(verboseOption);
     parser.addPositionalArgument("project", "Project file (.caster) to open on launch.", "[project]");
     parser.process(app);
 
     if (parser.isSet(headlessOption)) {
         headless = true;
+    }
+
+    const bool isVisualTestRun = parser.isSet(screenshotOption) || parser.isSet(drawerOption) ||
+                               parser.isSet(hotkeyPromptOption) || parser.isSet(deleteTabPromptOption) ||
+                               parser.isSet(tabHotkeyPromptOption) || parser.isSet(actionHotkeyPromptOption) ||
+                               parser.isSet(legacyImportPromptOption) || parser.isSet(pttPromptOption) ||
+                               parser.isSet(importDirPromptOption) || parser.isSet(testSearchOption) ||
+                               parser.isSet(testSeekMsOption);
+
+    LogManager *logManager = LogManager::instance();
+    if (isVisualTestRun) {
+        logManager->setPersistenceSuspended(true);
+    } else {
+        if (parser.isSet(verboseOption)) {
+            logManager->setCliVerboseOverride(true);
+        }
+        logManager->initialize();
+        if ((parser.isSet(verboseOption) || logManager->verboseLogging()) && qEnvironmentVariableIsEmpty("QSG_INFO")) {
+            qputenv("QSG_INFO", "1");
+        }
+        logManager->writeSessionHeader(CASTER_VERSION_STRING, SystemDiagnostics::collect(true), app.arguments());
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, logManager, &LogManager::shutdown);
     }
 
     // Register CasterCore C++ models & controllers with QML engine
@@ -326,12 +354,6 @@ int main(int argc, char *argv[])
     }
 
     // Load initial project from CLI, reopen last project if enabled, or create a fresh default project
-    const bool isVisualTestRun = parser.isSet(screenshotOption) || parser.isSet(drawerOption) ||
-                               parser.isSet(hotkeyPromptOption) || parser.isSet(deleteTabPromptOption) ||
-                               parser.isSet(tabHotkeyPromptOption) || parser.isSet(actionHotkeyPromptOption) ||
-                               parser.isSet(legacyImportPromptOption) || parser.isSet(pttPromptOption) ||
-                               parser.isSet(importDirPromptOption) || parser.isSet(testSearchOption) ||
-                               parser.isSet(testSeekMsOption);
     if (isVisualTestRun) {
         projectController.setPersistenceSuspended(true);
     }
@@ -428,6 +450,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("webRemoteController", &webRemoteController);
     engine.rootContext()->setContextProperty("mcpServerController", &mcpServerController);
     engine.rootContext()->setContextProperty("systemTrayController", &systemTrayController);
+    engine.rootContext()->setContextProperty("logManager", logManager);
     engine.rootContext()->setContextProperty("openDrawerOnStart", parser.isSet(drawerOption) || parser.isSet(hotkeyPromptOption) || parser.isSet(scrollCueOption));
     engine.rootContext()->setContextProperty("drawerTileIndex", parser.value(drawerIndexOption).toInt());
     engine.rootContext()->setContextProperty("initialViewIndex", parser.value(viewOption).toInt());
@@ -467,8 +490,18 @@ int main(int argc, char *argv[])
         }
     });
 
+    QObject::connect(&engine, &QQmlApplicationEngine::warnings,
+                     &app, [](const QList<QQmlError> &warnings) {
+                         for (const QQmlError &err : warnings) {
+                             qWarning().noquote() << "[QML]" << err.toString();
+                         }
+                     });
+
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
-                     &app, []() { QCoreApplication::exit(-1); },
+                     &app, []() {
+                         qCritical() << "[QML] Failed to create root QML object; exiting.";
+                         QCoreApplication::exit(-1);
+                     },
                      Qt::QueuedConnection);
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -477,6 +510,34 @@ int main(int argc, char *argv[])
     const QUrl url(QStringLiteral("qrc:/qt/qml/CasterSoundboard/src/qml/Main.qml"));
     engine.load(url);
 #endif
+
+    if (!engine.rootObjects().isEmpty()) {
+        if (auto *rootWin = qobject_cast<QQuickWindow *>(engine.rootObjects().first())) {
+            QObject::connect(rootWin, &QQuickWindow::sceneGraphInitialized, &app, [rootWin]() {
+                const auto *ri = rootWin->rendererInterface();
+                QString apiName = QStringLiteral("Unknown");
+                if (ri) {
+                    switch (ri->graphicsApi()) {
+                    case QSGRendererInterface::Software: apiName = QStringLiteral("Software"); break;
+                    case QSGRendererInterface::OpenGL: apiName = QStringLiteral("OpenGL"); break;
+                    case QSGRendererInterface::Vulkan: apiName = QStringLiteral("Vulkan"); break;
+                    case QSGRendererInterface::Direct3D11: apiName = QStringLiteral("Direct3D11"); break;
+                    case QSGRendererInterface::Metal: apiName = QStringLiteral("Metal"); break;
+                    case QSGRendererInterface::Null: apiName = QStringLiteral("Null"); break;
+                    default: apiName = QString::number(static_cast<int>(ri->graphicsApi())); break;
+                    }
+                }
+                qInfo().noquote() << "[Graphics] Scene graph initialized using" << apiName;
+            });
+            QObject::connect(rootWin, &QQuickWindow::sceneGraphError, &app,
+                             [](QQuickWindow::SceneGraphError error, const QString &message) {
+                                 qCritical().noquote()
+                                     << QStringLiteral("[Graphics] Scene graph error (%1): %2")
+                                            .arg(static_cast<int>(error))
+                                            .arg(message);
+                             });
+        }
+    }
 
     if (parser.isSet(testSeekMsOption)) {
         int seekMs = parser.value(testSeekMsOption).toInt();

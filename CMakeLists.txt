@@ -80,6 +80,8 @@ set(CORE_SOURCES
     src/core/SystemTrayController.cpp
     src/core/SystemDiagnostics.h
     src/core/SystemDiagnostics.cpp
+    src/core/LogManager.h
+    src/core/LogManager.cpp
     src/core/OscServerController.h
     src/core/OscServerController.cpp
     src/core/AudioRoutingController.h
@@ -250,6 +252,7 @@ if(BUILD_TESTING)
     add_caster_test(test_mcp_server tests/core/test_mcp_server.cpp)
     add_caster_test(test_audio_meter tests/core/test_audio_meter.cpp)
     add_caster_test(test_system_tray tests/core/test_system_tray.cpp)
+    add_caster_test(test_log_manager tests/core/test_log_manager.cpp)
 endif()
 
 # -------------------------------------------------------------

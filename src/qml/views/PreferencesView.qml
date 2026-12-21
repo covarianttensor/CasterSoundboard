@@ -350,6 +350,68 @@ Item {
                                 font.pointSize: 8.5
                             }
                         }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 1
+                            color: "#2C3035"
+                        }
+
+                        CheckBox {
+                            id: prefsVerboseLogCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: prefsVerboseLogCb
+                                property: "checked"
+                                value: typeof logManager !== "undefined" ? logManager.verboseLogging : false
+                            }
+                            onToggled: {
+                                if (typeof logManager !== "undefined") {
+                                    logManager.verboseLogging = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: prefsVerboseLogCb.leftPadding
+                                y: prefsVerboseLogCb.height / 2 - height / 2
+                                radius: 4
+                                color: prefsVerboseLogCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: prefsVerboseLogCb.checked ? "#A855F7" : (prefsVerboseLogCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: prefsVerboseLogCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: prefsVerboseLogCb.indicator.width + prefsVerboseLogCb.spacing
+                                text: qsTr("Verbose diagnostic logging (Wayland, graphics & audio traces)")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            text: qsTr("Captures extra Qt Wayland, graphics, and multimedia details in your daily log file. Copy or export logs under About → Application Logs.")
+                            color: "#8E96A0"
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                        }
                     }
                 }
 

@@ -275,6 +275,10 @@ void AudioRoutingController::apply()
     emit errorChanged();
 
     const Audio::Configuration config = buildConfiguration();
+    qInfo().noquote() << QStringLiteral("[AudioRouting] Apply requested (mix=%1, monitor=%2, virtualMic=%3)")
+                             .arg(config.mix ? QStringLiteral("true") : QStringLiteral("false"),
+                                  config.monitor ? QStringLiteral("true") : QStringLiteral("false"),
+                                  config.virtualMicName);
 
     m_statusMessage = tr("Validating routing plan...");
     emit statusMessageChanged();
@@ -286,6 +290,7 @@ void AudioRoutingController::stopSharing()
 {
     if (!m_audioController)
         return;
+    qInfo() << "[AudioRouting] Stop requested.";
     m_statusMessage = tr("Stopping virtual audio routing...");
     emit statusMessageChanged();
     m_audioController->request(Audio::AudioDeviceController::Stop);
@@ -334,6 +339,7 @@ void AudioRoutingController::onDevicesChanged(const Audio::Discovery &discovery)
 void AudioRoutingController::onPreviewReady(const Audio::Plan &plan)
 {
     if (!plan.error.isEmpty()) {
+        qWarning().noquote() << "[AudioRouting] Validation error:" << plan.error;
         m_statusMessage = tr("Validation error: %1").arg(plan.error);
         m_lastErrorMessage = plan.error;
         m_diagnosticsLog.prepend(tr("[%1] Validation error: %2\n")
@@ -355,6 +361,7 @@ void AudioRoutingController::onPreviewReady(const Audio::Plan &plan)
 void AudioRoutingController::onRecoveryPreviewReady(const Audio::Plan &plan)
 {
     if (!plan.error.isEmpty()) {
+        qWarning().noquote() << "[AudioRouting] Recovery error:" << plan.error;
         m_statusMessage = tr("Recovery error: %1").arg(plan.error);
         m_diagnosticsLog.prepend(tr("[%1] Recovery error: %2\n")
                                      .arg(QDateTime::currentDateTime().toString("hh:mm:ss"), plan.error));
@@ -400,9 +407,11 @@ void AudioRoutingController::onResultReady(const Audio::Result &result)
                                  .arg(result.ok ? "OK" : "ERROR")
                                  .arg(result.message));
     if (!result.ok) {
+        qWarning().noquote() << "[AudioRouting] Result ERROR:" << result.message;
         m_lastErrorMessage = result.message;
         emit errorChanged();
     } else {
+        qInfo().noquote() << "[AudioRouting] Result OK:" << result.message;
         m_lastErrorMessage.clear();
         emit errorChanged();
     }
