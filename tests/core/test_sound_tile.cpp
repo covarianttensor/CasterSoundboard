@@ -415,6 +415,44 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(tile.mediaPlayer() == nullptr, 2000);
         QVERIFY(tile.audioOutput() == nullptr);
     }
+
+    void testPortableAndLocalizedHotkeyParsing()
+    {
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("Ctrl+Shift+A")),
+                 QKeySequence(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_A));
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("Ctrl+Space")),
+                 QKeySequence(Qt::ControlModifier | Qt::Key_Space));
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("F13")),
+                 QKeySequence(Qt::Key_F13));
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral(",")),
+                 QKeySequence(Qt::Key_Comma));
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("   ")),
+                 QKeySequence());
+
+        // French / localized NativeText fallback strings
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("Ctrl+Maj+A")),
+                 QKeySequence(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_A));
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("Ctrl+Espace")),
+                 QKeySequence(Qt::ControlModifier | Qt::Key_Space));
+        QCOMPARE(SoundTileController::parseHotkeyString(QStringLiteral("Suppr")),
+                 QKeySequence(Qt::Key_Delete));
+
+        // JSON serialization always emits PortableText while fromJson accepts localized legacy values
+        SoundTileController t1("hotkey-portable-1");
+        t1.setHotkey(QStringLiteral("Ctrl+Maj+A"));
+        const QJsonObject json = t1.toJson();
+        QCOMPARE(json["hotkey"].toString(), QStringLiteral("Ctrl+Shift+A"));
+
+        SoundTileController t2;
+        QVERIFY(t2.fromJson(json));
+        QCOMPARE(t2.keySequence(), QKeySequence(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_A));
+
+        QJsonObject legacyFrJson = json;
+        legacyFrJson["hotkey"] = QStringLiteral("Ctrl+Espace");
+        SoundTileController t3;
+        QVERIFY(t3.fromJson(legacyFrJson));
+        QCOMPARE(t3.keySequence(), QKeySequence(Qt::ControlModifier | Qt::Key_Space));
+    }
 };
 
 QTEST_MAIN(TestSoundTile)

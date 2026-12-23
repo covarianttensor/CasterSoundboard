@@ -35,6 +35,7 @@ class WaylandGlobalShortcuts : public QObject
     Q_PROPERTY(int portalVersion READ portalVersion NOTIFY availabilityChanged)
     Q_PROPERTY(bool canConfigure READ canConfigure NOTIFY connectionChanged)
     Q_PROPERTY(bool exposeBankSlots READ exposeBankSlots WRITE setExposeBankSlots NOTIFY exposeBankSlotsChanged)
+    Q_PROPERTY(bool autoSyncOnLoad READ autoSyncOnLoad WRITE setAutoSyncOnLoad NOTIFY autoSyncOnLoadChanged)
     Q_PROPERTY(int boundShortcutCount READ boundShortcutCount NOTIFY shortcutsChanged)
     Q_PROPERTY(QVariantList boundShortcuts READ boundShortcuts NOTIFY shortcutsChanged)
     Q_PROPERTY(QStringList pttConflicts READ pttConflicts NOTIFY pttConflictsChanged)
@@ -65,6 +66,9 @@ public:
 
     bool exposeBankSlots() const { return m_exposeBankSlots; }
     void setExposeBankSlots(bool expose);
+
+    bool autoSyncOnLoad() const { return m_autoSyncOnLoad; }
+    void setAutoSyncOnLoad(bool enabled);
 
     int boundShortcutCount() const { return m_boundShortcuts.size(); }
     QVariantList boundShortcuts() const { return m_boundShortcuts; }
@@ -141,6 +145,8 @@ public:
      * active Wayland Global Shortcut triggers.
      */
     static QStringList detectPttConflicts(SoundboardProjectController *project, const QVariantList &boundShortcuts);
+    static bool shouldAutoSyncForEnvironment(const QString &xdgCurrentDesktop, const QString &hyprlandSignature);
+    static bool isHyprlandSession();
 
 signals:
     void shortcutActivated(const QString &shortcutId);
@@ -150,6 +156,7 @@ signals:
     void shortcutsChanged();
     void pttConflictsChanged();
     void exposeBankSlotsChanged();
+    void autoSyncOnLoadChanged();
     void statusChanged();
 
 #ifdef CASTER_HAS_QTDBUS
@@ -190,6 +197,7 @@ private:
     bool m_isConnected{false};
     int m_portalVersion{0};
     bool m_exposeBankSlots{false};
+    bool m_autoSyncOnLoad{false};
     QString m_statusText;
     QString m_lastError;
     QString m_lastRefreshedText;

@@ -863,9 +863,26 @@ bool SoundboardProjectController::loadProject(const QString &filePath)
         recordLastProjectPath(m_filePath);
     }
 
-    qInfo().noquote() << QStringLiteral("[Project] Loaded '%1' (%2 tab(s), legacy=%3)")
+    int totalTiles = 0;
+    int tileHotkeys = 0;
+    if (m_tabModel) {
+        for (int t = 0; t < m_tabModel->count(); ++t) {
+            if (SoundboardGridModel *grid = m_tabModel->gridModelAt(t)) {
+                totalTiles += grid->count();
+                for (SoundTileController *tile : grid->tiles()) {
+                    if (tile && !tile->keySequence().isEmpty()) {
+                        ++tileHotkeys;
+                    }
+                }
+            }
+        }
+    }
+
+    qInfo().noquote() << QStringLiteral("[Project] Loaded '%1' (%2 tab(s), %3 tile(s), %4 tile hotkey(s), legacy=%5)")
                              .arg(safePath)
                              .arg(m_tabModel ? m_tabModel->count() : 0)
+                             .arg(totalTiles)
+                             .arg(tileHotkeys)
                              .arg(isLegacy ? QStringLiteral("true") : QStringLiteral("false"));
 
     emit filePathChanged();
@@ -917,9 +934,26 @@ bool SoundboardProjectController::saveProject(const QString &filePath)
     m_isDirty = false;
     recordLastProjectPath(m_filePath);
 
-    qInfo().noquote() << QStringLiteral("[Project] Saved '%1' (%2 bytes, portal=%3)")
+    int totalTiles = 0;
+    int tileHotkeys = 0;
+    if (m_tabModel) {
+        for (int t = 0; t < m_tabModel->count(); ++t) {
+            if (SoundboardGridModel *grid = m_tabModel->gridModelAt(t)) {
+                totalTiles += grid->count();
+                for (SoundTileController *tile : grid->tiles()) {
+                    if (tile && !tile->keySequence().isEmpty()) {
+                        ++tileHotkeys;
+                    }
+                }
+            }
+        }
+    }
+
+    qInfo().noquote() << QStringLiteral("[Project] Saved '%1' (%2 bytes, %3 tile(s), %4 tile hotkey(s), portal=%5)")
                              .arg(safePath)
                              .arg(written)
+                             .arg(totalTiles)
+                             .arg(tileHotkeys)
                              .arg(isPortalPath ? QStringLiteral("true") : QStringLiteral("false"));
 
     emit filePathChanged();
@@ -1330,19 +1364,23 @@ QJsonObject SoundboardProjectController::toJson() const
     root["hotkeyScope"] = m_hotkeyScope;
     root["sharedHotkeyMode"] = m_sharedHotkeyMode;
 
-    // Global and top bar action shortcuts
+    // Global and top bar action shortcuts (stored in locale-independent PortableText)
+    auto portableShortcut = [](const QString &s) {
+        const QKeySequence seq = SoundTileController::parseHotkeyString(s);
+        return seq.isEmpty() ? s : seq.toString(QKeySequence::PortableText);
+    };
     QJsonObject shortcutsObj;
-    shortcutsObj["stopAll"] = m_stopAllHotkey;
-    shortcutsObj["ducking"] = m_duckingHotkey;
-    shortcutsObj["openProject"] = m_openProjectHotkey;
-    shortcutsObj["saveProject"] = m_saveProjectHotkey;
-    shortcutsObj["saveAsProject"] = m_saveAsProjectHotkey;
-    shortcutsObj["newTab"] = m_newTabHotkey;
-    shortcutsObj["importDirectory"] = m_importDirectoryHotkey;
-    shortcutsObj["renameTab"] = m_renameTabHotkey;
-    shortcutsObj["pttDialog"] = m_pttDialogHotkey;
-    shortcutsObj["muteHotkeys"] = m_muteHotkeysHotkey;
-    shortcutsObj["search"] = m_searchHotkey;
+    shortcutsObj["stopAll"] = portableShortcut(m_stopAllHotkey);
+    shortcutsObj["ducking"] = portableShortcut(m_duckingHotkey);
+    shortcutsObj["openProject"] = portableShortcut(m_openProjectHotkey);
+    shortcutsObj["saveProject"] = portableShortcut(m_saveProjectHotkey);
+    shortcutsObj["saveAsProject"] = portableShortcut(m_saveAsProjectHotkey);
+    shortcutsObj["newTab"] = portableShortcut(m_newTabHotkey);
+    shortcutsObj["importDirectory"] = portableShortcut(m_importDirectoryHotkey);
+    shortcutsObj["renameTab"] = portableShortcut(m_renameTabHotkey);
+    shortcutsObj["pttDialog"] = portableShortcut(m_pttDialogHotkey);
+    shortcutsObj["muteHotkeys"] = portableShortcut(m_muteHotkeysHotkey);
+    shortcutsObj["search"] = portableShortcut(m_searchHotkey);
     root["shortcuts"] = shortcutsObj;
 
     // Push-to-Talk (PTT) profiles

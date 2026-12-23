@@ -456,9 +456,84 @@ void SoundTileController::setDisplayName(const QString &name)
     emit displayNameChanged();
 }
 
+QKeySequence SoundTileController::parseHotkeyString(const QString &hotkeyString)
+{
+    const QString trimmed = hotkeyString.trimmed();
+    if (trimmed.isEmpty())
+        return QKeySequence();
+
+    auto isValidSequence = [](const QKeySequence &seq) {
+        if (seq.isEmpty())
+            return false;
+        for (int i = 0; i < seq.count(); ++i) {
+            const int key = static_cast<int>(seq[i].key());
+            if (key == 0 || key == Qt::Key_unknown)
+                return false;
+        }
+        return true;
+    };
+
+    const QKeySequence portable = QKeySequence::fromString(trimmed, QKeySequence::PortableText);
+    if (isValidSequence(portable))
+        return portable;
+
+    const QKeySequence native = QKeySequence::fromString(trimmed, QKeySequence::NativeText);
+    if (isValidSequence(native))
+        return native;
+
+    // Fallback for localized modifier/key names written by older NativeText builds (e.g. French/German)
+    static const QHash<QString, QString> kLocalizedTokenMap = {
+        {QStringLiteral("maj"), QStringLiteral("Shift")},
+        {QStringLiteral("ctrl"), QStringLiteral("Ctrl")},
+        {QStringLiteral("strg"), QStringLiteral("Ctrl")},
+        {QStringLiteral("umschalt"), QStringLiteral("Shift")},
+        {QStringLiteral("espace"), QStringLiteral("Space")},
+        {QStringLiteral("leertaste"), QStringLiteral("Space")},
+        {QStringLiteral("suppr"), QStringLiteral("Del")},
+        {QStringLiteral("entf"), QStringLiteral("Del")},
+        {QStringLiteral("échap"), QStringLiteral("Esc")},
+        {QStringLiteral("echap"), QStringLiteral("Esc")},
+        {QStringLiteral("entrée"), QStringLiteral("Return")},
+        {QStringLiteral("entree"), QStringLiteral("Return")},
+        {QStringLiteral("retour arrière"), QStringLiteral("Backspace")},
+        {QStringLiteral("retour arriere"), QStringLiteral("Backspace")},
+        {QStringLiteral("origine"), QStringLiteral("Home")},
+        {QStringLiteral("fin"), QStringLiteral("End")},
+        {QStringLiteral("pg. préc."), QStringLiteral("PgUp")},
+        {QStringLiteral("pg. prec."), QStringLiteral("PgUp")},
+        {QStringLiteral("pg. suiv."), QStringLiteral("PgDown")},
+        {QStringLiteral("insér"), QStringLiteral("Ins")},
+        {QStringLiteral("inser"), QStringLiteral("Ins")}
+    };
+
+    QStringList parts = trimmed.split(QLatin1Char('+'));
+    bool mappedAny = false;
+    for (QString &part : parts) {
+        const QString key = part.trimmed().toLower();
+        if (kLocalizedTokenMap.contains(key)) {
+            part = kLocalizedTokenMap.value(key);
+            mappedAny = true;
+        } else {
+            part = part.trimmed();
+        }
+    }
+    if (mappedAny) {
+        const QKeySequence normalized = QKeySequence::fromString(parts.join(QLatin1Char('+')), QKeySequence::PortableText);
+        if (isValidSequence(normalized))
+            return normalized;
+    }
+
+    return QKeySequence();
+}
+
 void SoundTileController::setHotkey(const QString &hotkeyString)
 {
-    setKeySequence(QKeySequence::fromString(hotkeyString, QKeySequence::NativeText));
+    const QKeySequence parsed = parseHotkeyString(hotkeyString);
+    if (!hotkeyString.trimmed().isEmpty() && parsed.isEmpty()) {
+        qWarning().noquote() << QStringLiteral("[Hotkey] Failed to parse hotkey '%1' for tile '%2'")
+                                    .arg(hotkeyString.trimmed(), m_displayName);
+    }
+    setKeySequence(parsed);
 }
 
 void SoundTileController::setKeySequence(const QKeySequence &seq)
@@ -1122,7 +1197,7 @@ QJsonObject SoundTileController::toJson() const
     json["id"] = m_id;
     json["filePath"] = m_filePath;
     json["displayName"] = m_displayName;
-    json["hotkey"] = hotkey();
+    json["hotkey"] = m_hotkey.toString(QKeySequence::PortableText);
     json["volume"] = m_volume;
     json["isLooped"] = m_isLooped;
     json["triggerStyle"] = static_cast<int>(m_triggerStyle);

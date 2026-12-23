@@ -134,6 +134,7 @@ public:
     void releaseResources();
     void setIdleReleaseTimeoutMsForTesting(int ms);
     static bool isLikelyVideoFile(const QString &path);
+    static QKeySequence parseHotkeyString(const QString &hotkeyString);
 
     // Loudness normalization (LUFS)
     double measuredLufs() const { return m_measuredLufs; }

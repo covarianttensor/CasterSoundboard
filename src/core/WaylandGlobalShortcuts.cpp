@@ -11,6 +11,7 @@
 #include <QSettings>
 #include <QSet>
 #include <QTime>
+#include <QTimer>
 #include <QDebug>
 #include <algorithm>
 
@@ -198,7 +199,13 @@ void WaylandGlobalShortcuts::setProjectController(SoundboardProjectController *p
     m_project = project;
     if (m_project) {
         connect(m_project, &SoundboardProjectController::projectLoaded,
-                this, &WaylandGlobalShortcuts::recomputePttConflicts);
+                this, [this]() {
+                    recomputePttConflicts();
+                    if (m_autoSyncOnLoad && m_initialized && m_isAvailable) {
+                        qInfo() << "[WaylandGlobalShortcuts] Project loaded; auto-syncing shortcuts with desktop portal";
+                        QTimer::singleShot(0, this, &WaylandGlobalShortcuts::syncShortcuts);
+                    }
+                });
         if (m_project->pttController()) {
             connect(m_project->pttController(), &PttController::profilesChanged,
                     this, &WaylandGlobalShortcuts::recomputePttConflicts);
@@ -215,6 +222,21 @@ bool WaylandGlobalShortcuts::isWaylandSession() const
     return !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
 }
 
+bool WaylandGlobalShortcuts::shouldAutoSyncForEnvironment(const QString &xdgCurrentDesktop,
+                                                            const QString &hyprlandSignature)
+{
+    if (!hyprlandSignature.trimmed().isEmpty()) {
+        return true;
+    }
+    return xdgCurrentDesktop.contains(QStringLiteral("hyprland"), Qt::CaseInsensitive);
+}
+
+bool WaylandGlobalShortcuts::isHyprlandSession()
+{
+    return shouldAutoSyncForEnvironment(qEnvironmentVariable("XDG_CURRENT_DESKTOP"),
+                                        qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE"));
+}
+
 void WaylandGlobalShortcuts::setExposeBankSlots(bool expose)
 {
     if (m_exposeBankSlots == expose) {
@@ -225,16 +247,32 @@ void WaylandGlobalShortcuts::setExposeBankSlots(bool expose)
     emit exposeBankSlotsChanged();
 }
 
+void WaylandGlobalShortcuts::setAutoSyncOnLoad(bool enabled)
+{
+    if (m_autoSyncOnLoad == enabled) {
+        return;
+    }
+    m_autoSyncOnLoad = enabled;
+    saveSettings();
+    emit autoSyncOnLoadChanged();
+}
+
 void WaylandGlobalShortcuts::loadSettings()
 {
     QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     m_exposeBankSlots = settings.value(QStringLiteral("waylandShortcuts/exposeBankSlots"), false).toBool();
+    if (settings.contains(QStringLiteral("waylandShortcuts/autoSyncOnLoad"))) {
+        m_autoSyncOnLoad = settings.value(QStringLiteral("waylandShortcuts/autoSyncOnLoad")).toBool();
+    } else {
+        m_autoSyncOnLoad = isHyprlandSession();
+    }
 }
 
 void WaylandGlobalShortcuts::saveSettings()
 {
     QSettings settings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     settings.setValue(QStringLiteral("waylandShortcuts/exposeBankSlots"), m_exposeBankSlots);
+    settings.setValue(QStringLiteral("waylandShortcuts/autoSyncOnLoad"), m_autoSyncOnLoad);
 }
 
 void WaylandGlobalShortcuts::updateStatus(const QString &status, const QString &error)
@@ -384,7 +422,7 @@ QString WaylandGlobalShortcuts::keyStringToXdgTrigger(const QString &hotkeyStrin
     if (trimmed.isEmpty()) {
         return QString();
     }
-    const QKeySequence seq = QKeySequence::fromString(trimmed, QKeySequence::NativeText);
+    const QKeySequence seq = SoundTileController::parseHotkeyString(trimmed);
     return keySequenceToXdgTrigger(seq);
 }
 
@@ -504,9 +542,9 @@ QList<WaylandGlobalShortcuts::ShortcutSpec> WaylandGlobalShortcuts::buildShortcu
     }
 
     int addedTiles = 0;
-    const auto appendTileEntries = [&](const QList<TileEntry> &entries) {
+    const auto appendTileEntries = [&](const QList<TileEntry> &entries, bool enforceCap) {
         for (const TileEntry &entry : entries) {
-            if (addedTiles >= kMaxTileShortcuts) {
+            if (enforceCap && addedTiles >= kMaxTileShortcuts) {
                 break;
             }
             const QString desc = (tabModel->count() > 1)
@@ -521,8 +559,9 @@ QList<WaylandGlobalShortcuts::ShortcutSpec> WaylandGlobalShortcuts::buildShortcu
         }
     };
 
-    appendTileEntries(hotkeyedTiles);
-    appendTileEntries(populatedTiles);
+    // Always include every tile with an explicit hotkey; only cap un-hotkeyed populated tiles.
+    appendTileEntries(hotkeyedTiles, false);
+    appendTileEntries(populatedTiles, true);
 
     return specs;
 }
@@ -607,6 +646,10 @@ void WaylandGlobalShortcuts::initialize()
         SLOT(onPortalShortcutsChanged(QDBusMessage)));
 
     registerHostApplication();
+    if (m_autoSyncOnLoad) {
+        qInfo() << "[WaylandGlobalShortcuts] Auto-syncing shortcuts on startup (autoSyncOnLoad=true)";
+        m_bindAfterCreateSession = true;
+    }
     createPortalSession();
 #endif
 }

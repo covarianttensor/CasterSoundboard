@@ -245,10 +245,10 @@ void HotkeyManager::rebuildMap()
 
     if (m_monitoredProject) {
         if (!m_monitoredProject->stopAllHotkey().trimmed().isEmpty()) {
-            m_stopAllSeq = QKeySequence::fromString(m_monitoredProject->stopAllHotkey().trimmed(), QKeySequence::NativeText);
+            m_stopAllSeq = SoundTileController::parseHotkeyString(m_monitoredProject->stopAllHotkey());
         }
         if (!m_monitoredProject->duckingHotkey().trimmed().isEmpty()) {
-            m_duckingSeq = QKeySequence::fromString(m_monitoredProject->duckingHotkey().trimmed(), QKeySequence::NativeText);
+            m_duckingSeq = SoundTileController::parseHotkeyString(m_monitoredProject->duckingHotkey());
         }
     }
 
@@ -257,14 +257,14 @@ void HotkeyManager::rebuildMap()
         for (int i = 0; i < tabModel->count(); ++i) {
             QString customKey = tabModel->tabHotkeyAt(i).trimmed();
             if (!customKey.isEmpty()) {
-                QKeySequence seq = QKeySequence::fromString(customKey, QKeySequence::NativeText);
+                QKeySequence seq = SoundTileController::parseHotkeyString(customKey);
                 if (!seq.isEmpty()) {
                     m_customTabKeyMap.insert(seq, i);
                 }
             }
 
             if (i < 9) {
-                QKeySequence defaultSeq = QKeySequence::fromString(QString("Alt+%1").arg(i + 1), QKeySequence::NativeText);
+                QKeySequence defaultSeq = SoundTileController::parseHotkeyString(QString("Alt+%1").arg(i + 1));
                 if (!m_customTabKeyMap.contains(defaultSeq)) {
                     m_defaultTabKeyMap.insert(defaultSeq, i);
                 }

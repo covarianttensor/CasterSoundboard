@@ -655,6 +655,71 @@ private slots:
         QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(1).at(0)), t2);
         QCOMPARE(qvariant_cast<SoundTileController*>(tileSpy.at(2).at(0)), t3);
     }
+
+    void testHyprlandAutoSyncDefaultsAndPersistence()
+    {
+        QCOMPARE(WaylandGlobalShortcuts::shouldAutoSyncForEnvironment(QStringLiteral("Hyprland"), QString()), true);
+        QCOMPARE(WaylandGlobalShortcuts::shouldAutoSyncForEnvironment(QStringLiteral("wlroots"), QStringLiteral("sig123")), true);
+        QCOMPARE(WaylandGlobalShortcuts::shouldAutoSyncForEnvironment(QStringLiteral("KDE"), QString()), false);
+        QCOMPARE(WaylandGlobalShortcuts::shouldAutoSyncForEnvironment(QStringLiteral("GNOME"), QString()), false);
+
+        {
+            WaylandGlobalShortcuts wl;
+            wl.setAutoSyncOnLoad(true);
+            QCOMPARE(wl.autoSyncOnLoad(), true);
+        }
+        {
+            WaylandGlobalShortcuts reloaded;
+            QCOMPARE(reloaded.autoSyncOnLoad(), true);
+            reloaded.setAutoSyncOnLoad(false);
+            QCOMPARE(reloaded.autoSyncOnLoad(), false);
+        }
+        {
+            WaylandGlobalShortcuts reloadedOff;
+            QCOMPARE(reloadedOff.autoSyncOnLoad(), false);
+        }
+    }
+
+    void testBuildWaylandShortcutSpecsPreservesAllHotkeyedTiles()
+    {
+        SoundboardProjectController project;
+        project.newProject();
+        SoundboardGridModel *grid = project.tabModel()->gridModelAt(0);
+        QVERIFY(grid != nullptr);
+
+        QStringList expectedHotkeyedIds;
+        for (int i = 0; i < 70; ++i) {
+            SoundTileController *t = grid->appendTile();
+            t->setDisplayName(QStringLiteral("KeyTile %1").arg(i));
+            t->setFilePath(QStringLiteral("/dummy/key_%1.wav").arg(i));
+            const QString hk = (i < 35)
+                ? QStringLiteral("F%1").arg(i + 1)
+                : QStringLiteral("Ctrl+F%1").arg(i - 34);
+            t->setHotkey(hk);
+            expectedHotkeyedIds.append(WaylandGlobalShortcuts::tileShortcutId(t->id()));
+        }
+
+        QStringList unhotkeyedIds;
+        for (int i = 0; i < 10; ++i) {
+            SoundTileController *t = grid->appendTile();
+            t->setDisplayName(QStringLiteral("PlainTile %1").arg(i));
+            t->setFilePath(QStringLiteral("/dummy/plain_%1.wav").arg(i));
+            unhotkeyedIds.append(WaylandGlobalShortcuts::tileShortcutId(t->id()));
+        }
+
+        const auto specs = WaylandGlobalShortcuts::buildShortcutSpecs(&project, false);
+        QSet<QString> specIds;
+        for (const auto &s : specs) {
+            specIds.insert(s.id);
+        }
+
+        for (const QString &id : expectedHotkeyedIds) {
+            QVERIFY2(specIds.contains(id), qPrintable(QStringLiteral("Missing hotkeyed tile shortcut: ") + id));
+        }
+        for (const QString &id : unhotkeyedIds) {
+            QVERIFY2(!specIds.contains(id), qPrintable(QStringLiteral("Unexpected un-hotkeyed tile beyond cap: ") + id));
+        }
+    }
 };
 
 QTEST_MAIN(TestHotkeyManager)

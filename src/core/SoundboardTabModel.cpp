@@ -509,7 +509,12 @@ QJsonArray SoundboardTabModel::toJson() const
         QJsonObject obj;
         obj["id"] = tab.id;
         obj["name"] = tab.name;
-        obj["hotkey"] = tab.hotkey;
+        if (!tab.hotkey.isEmpty()) {
+            const QKeySequence parsed = SoundTileController::parseHotkeyString(tab.hotkey);
+            obj["hotkey"] = parsed.isEmpty() ? tab.hotkey : parsed.toString(QKeySequence::PortableText);
+        } else {
+            obj["hotkey"] = QString();
+        }
         if (tab.gridModel) {
             obj["sounds"] = tab.gridModel->toJson();
         }

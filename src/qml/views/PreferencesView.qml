@@ -1572,6 +1572,50 @@ Item {
                             }
                         }
 
+                        // Auto-sync global shortcuts on startup and project load (defaults on for Hyprland)
+                        CheckBox {
+                            id: autoSyncShortcutsCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            checked: typeof waylandGlobalShortcuts !== "undefined" ? waylandGlobalShortcuts.autoSyncOnLoad : false
+                            onToggled: {
+                                if (typeof waylandGlobalShortcuts !== "undefined") {
+                                    waylandGlobalShortcuts.autoSyncOnLoad = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: autoSyncShortcutsCb.leftPadding
+                                y: autoSyncShortcutsCb.height / 2 - height / 2
+                                radius: 4
+                                color: autoSyncShortcutsCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: autoSyncShortcutsCb.checked ? "#A855F7" : (autoSyncShortcutsCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: autoSyncShortcutsCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: autoSyncShortcutsCb.indicator.width + autoSyncShortcutsCb.spacing
+                                text: qsTr("Automatically sync shortcuts with the desktop on startup and project load (recommended for Hyprland)")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
                         // Wayland Opt-In Activation Tip
                         Rectangle {
                             Layout.fillWidth: true
