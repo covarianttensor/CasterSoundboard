@@ -3,6 +3,9 @@
 #include <QTemporaryDir>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonObject>
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -350,6 +353,60 @@ private slots:
         // Invalid transfers return false
         QVERIFY(!tabs.transferTileToTab(1, 0, 1, false));
         QVERIFY(!tabs.transferTileToTab(0, 99, 1, false));
+    }
+
+    void testRepeatedClearAndFromJsonReleasesResources()
+    {
+        const QString chimePath = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("../cues/test_loop_chime.wav");
+        QVERIFY(QFile::exists(chimePath));
+
+        QJsonArray sounds;
+        for (int i = 0; i < 50; ++i) {
+            QJsonObject tileObj;
+            tileObj[QStringLiteral("filePath")] = chimePath;
+            tileObj[QStringLiteral("displayName")] = QStringLiteral("Tile %1").arg(i);
+            sounds.append(tileObj);
+        }
+        QJsonObject tabObj;
+        tabObj[QStringLiteral("name")] = QStringLiteral("Bulk Tab");
+        tabObj[QStringLiteral("sounds")] = sounds;
+        QJsonArray tabsJson;
+        tabsJson.append(tabObj);
+
+#ifdef Q_OS_LINUX
+        auto countFds = []() {
+            return QDir(QStringLiteral("/proc/self/fd")).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).size();
+        };
+        const int baselineFds = countFds();
+#endif
+
+        SoundboardTabModel tabs;
+        for (int iter = 0; iter < 5; ++iter) {
+            QVERIFY(tabs.fromJson(tabsJson));
+            QCOMPARE(tabs.count(), 1);
+            SoundboardGridModel *grid = tabs.gridModelAt(0);
+            QVERIFY(grid != nullptr);
+            QCOMPARE(grid->count(), 50);
+
+            SoundTileController *t0 = grid->tileAt(0);
+            SoundTileController *t1 = grid->tileAt(1);
+            QVERIFY(t0 != nullptr && t1 != nullptr);
+            t0->play(false);
+            t1->play(false);
+            QVERIFY(t0->mediaPlayer() != nullptr);
+            QVERIFY(t1->mediaPlayer() != nullptr);
+
+            // Clearing synchronously releases active players before deleteLater() runs
+            tabs.clear();
+            QVERIFY(t0->mediaPlayer() == nullptr);
+            QVERIFY(t1->mediaPlayer() == nullptr);
+        }
+
+#ifdef Q_OS_LINUX
+        const int afterFds = countFds();
+        QVERIFY2(afterFds - baselineFds < 32,
+                 qPrintable(QStringLiteral("FD count grew across repeated fromJson imports: %1 -> %2").arg(baselineFds).arg(afterFds)));
+#endif
     }
 };
 

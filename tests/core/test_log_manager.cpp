@@ -263,6 +263,18 @@ private slots:
         reloaded.initialize(logDir.path(), false);
         QCOMPARE(reloaded.verboseLogging(), true);
     }
+
+    void testVerboseFilterRulesExcludeFrameSpam()
+    {
+        const QString rules = LogManager::verboseFilterRules();
+        QVERIFY(rules.contains(QStringLiteral("qt.rhi.general=true")));
+        QVERIFY(rules.contains(QStringLiteral("qt.qpa.wayland=true")));
+        QVERIFY(rules.contains(QStringLiteral("qt.scenegraph.general=true")));
+        QVERIFY(rules.contains(QStringLiteral("qt.multimedia.plugin=true")));
+        QVERIFY(rules.contains(QStringLiteral("qt.scenegraph.renderloop.debug=false")));
+        QVERIFY(rules.contains(QStringLiteral("qt.scenegraph.time.*.debug=false")));
+        QVERIFY(rules.contains(QStringLiteral("qt.qpa.wayland.backingstore.debug=false")));
+    }
 };
 
 QTEST_MAIN(TestLogManager)

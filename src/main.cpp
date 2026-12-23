@@ -9,6 +9,7 @@
 #include <QQuickWindow>
 #include <QQmlError>
 #include <QSGRendererInterface>
+#include <QSurfaceFormat>
 #include <QTimer>
 #include <QDebug>
 #include <QQuickStyle>
@@ -145,6 +146,19 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle("Basic");
     }
+
+    // Enforce 8-bit RGBA surface format so Wayland-EGL on NVIDIA drivers does not pick
+    // an incompatible 16-bit RGB565 EGLConfig (causing black windows on compositors like Hyprland).
+    QSurfaceFormat defaultFormat = QSurfaceFormat::defaultFormat();
+    if (defaultFormat.redBufferSize() < 8)
+        defaultFormat.setRedBufferSize(8);
+    if (defaultFormat.greenBufferSize() < 8)
+        defaultFormat.setGreenBufferSize(8);
+    if (defaultFormat.blueBufferSize() < 8)
+        defaultFormat.setBlueBufferSize(8);
+    if (defaultFormat.alphaBufferSize() < 8)
+        defaultFormat.setAlphaBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(defaultFormat);
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("CasterSoundboard");

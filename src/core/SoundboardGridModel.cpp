@@ -163,6 +163,7 @@ bool SoundboardGridModel::removeTile(int row)
 
     beginRemoveRows(QModelIndex(), row, row);
     SoundTileController *tile = m_tiles.takeAt(row);
+    tile->releaseResources();
     tile->deleteLater();
     endRemoveRows();
 
@@ -197,6 +198,15 @@ void SoundboardGridModel::clear()
     endResetModel();
 
     emit countChanged();
+}
+
+void SoundboardGridModel::releaseAllResources()
+{
+    for (SoundTileController *tile : m_tiles) {
+        if (tile) {
+            tile->releaseResources();
+        }
+    }
 }
 
 void SoundboardGridModel::setupTileConnections(SoundTileController *tile)

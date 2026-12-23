@@ -47,11 +47,62 @@ SoundTileController::SoundTileController(const QString &id, QObject *parent)
     : QObject(parent)
     , m_id(id.isEmpty() ? QUuid::createUuid().toString(QUuid::WithoutBraces) : id)
 {
+    m_fadeTimer.setInterval(25);
+    connect(&m_fadeTimer, &QTimer::timeout, this, &SoundTileController::updateFadeFactor);
+
+    m_idleReleaseTimer.setSingleShot(true);
+    m_idleReleaseTimer.setInterval(15000);
+    connect(&m_idleReleaseTimer, &QTimer::timeout, this, [this]() {
+        if (m_playbackState == QMediaPlayer::StoppedState && !(m_hasVideo && !m_videoOutput.isNull())) {
+            releasePlayer();
+        }
+    });
+}
+
+SoundTileController::~SoundTileController()
+{
+    releaseResources();
+}
+
+bool SoundTileController::isLikelyVideoFile(const QString &path)
+{
+    QString localPath = path.trimmed();
+    if (localPath.isEmpty())
+        return false;
+    if (localPath.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+        localPath = QUrl(localPath).toLocalFile();
+    } else {
+        const QUrl url = QUrl::fromUserInput(localPath);
+        if (url.isLocalFile()) {
+            localPath = url.toLocalFile();
+        }
+    }
+    const QString suffix = QFileInfo(localPath).suffix().toLower();
+    static const QStringList kVideoSuffixes = {
+        QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("webm"),
+        QStringLiteral("avi"), QStringLiteral("mov"), QStringLiteral("m4v"),
+        QStringLiteral("ogv"), QStringLiteral("wmv"), QStringLiteral("flv"),
+        QStringLiteral("ts")
+    };
+    return kVideoSuffixes.contains(suffix);
+}
+
+void SoundTileController::ensurePlayerInitialized()
+{
+    if (m_player)
+        return;
+
     m_player = new QMediaPlayer(this);
     m_audioOutput = new QAudioOutput(this);
+    if (m_hasExplicitAudioDevice && !m_audioDevice.isNull()) {
+        m_audioOutput->setDevice(m_audioDevice);
+    }
     m_player->setAudioOutput(m_audioOutput);
+    updateEffectiveVolume();
 
-    m_audioOutput->setVolume(static_cast<float>(m_volume));
+    if (!m_videoOutput.isNull()) {
+        m_player->setVideoOutput(m_videoOutput.data());
+    }
 
     connect(m_player, &QMediaPlayer::positionChanged, this, &SoundTileController::onPositionChanged);
     connect(m_player, &QMediaPlayer::durationChanged, this, &SoundTileController::onDurationChanged);
@@ -63,11 +114,49 @@ SoundTileController::SoundTileController(const QString &id, QObject *parent)
                                     .arg(m_displayName, m_filePath, errorString);
     });
 
-    m_fadeTimer.setInterval(25);
-    connect(&m_fadeTimer, &QTimer::timeout, this, &SoundTileController::updateFadeFactor);
+    if (!m_filePath.isEmpty()) {
+        const QUrl url = QUrl::fromUserInput(m_filePath);
+        if (url.isLocalFile() || !url.isValid()) {
+            m_player->setSource(QUrl::fromLocalFile(m_filePath));
+        } else {
+            m_player->setSource(url);
+        }
+    }
+
+    emit playerChanged();
 }
 
-SoundTileController::~SoundTileController()
+void SoundTileController::releasePlayer()
+{
+    m_idleReleaseTimer.stop();
+    m_fadeTimer.stop();
+    m_pendingSeekMs = -1;
+
+    const bool hadPlayer = (m_player != nullptr || m_audioOutput != nullptr);
+    if (m_player) {
+        m_player->disconnect(this);
+        m_player->stop();
+        m_player->setSource(QUrl());
+        m_player->setVideoOutput(nullptr);
+        m_player->setAudioOutput(nullptr);
+        delete m_player;
+        m_player = nullptr;
+    }
+    if (m_audioOutput) {
+        delete m_audioOutput;
+        m_audioOutput = nullptr;
+    }
+
+    if (m_playbackState != QMediaPlayer::StoppedState) {
+        m_playbackState = QMediaPlayer::StoppedState;
+        emit playbackStateChanged();
+    }
+    if (hadPlayer) {
+        emit playerChanged();
+    }
+}
+
+void SoundTileController::releaseResources()
 {
     if (m_lufsProcess) {
         m_lufsProcess->disconnect(this);
@@ -75,10 +164,19 @@ SoundTileController::~SoundTileController()
             m_lufsProcess->kill();
             m_lufsProcess->waitForFinished(500);
         }
+        delete m_lufsProcess;
+        m_lufsProcess = nullptr;
     }
-    if (m_player) {
-        m_player->stop();
+    if (m_isAnalyzingLoudness) {
+        m_isAnalyzingLoudness = false;
+        emit isAnalyzingLoudnessChanged();
     }
+    releasePlayer();
+}
+
+void SoundTileController::setIdleReleaseTimeoutMsForTesting(int ms)
+{
+    m_idleReleaseTimer.setInterval(qMax(10, ms));
 }
 
 void SoundTileController::setFilePath(const QString &path)
@@ -87,6 +185,8 @@ void SoundTileController::setFilePath(const QString &path)
         return;
 
     m_filePath = path;
+    releasePlayer();
+
     if (m_lufsProcess) {
         m_lufsProcess->disconnect(this);
         if (m_lufsProcess->state() != QProcess::NotRunning) {
@@ -106,21 +206,32 @@ void SoundTileController::setFilePath(const QString &path)
         emit loudnessGainChanged();
     }
 
+    if (m_positionMs != 0) {
+        m_positionMs = 0;
+        emit positionMsChanged();
+    }
+    if (m_durationMs != 0) {
+        m_durationMs = 0;
+        emit durationMsChanged();
+    }
+    m_pendingSeekMs = -1;
+
+    const bool videoLikely = isLikelyVideoFile(m_filePath);
+    if (m_hasVideo != videoLikely) {
+        m_hasVideo = videoLikely;
+        emit hasVideoChanged();
+    }
+
     if (m_displayName.isEmpty() || m_displayName == "<Drop File>") {
         autoDetectDisplayName(path);
     }
 
     updateWaveform();
 
-    if (!m_filePath.isEmpty()) {
-        QUrl url = QUrl::fromUserInput(m_filePath);
-        if (url.isLocalFile() || !url.isValid()) {
-            m_player->setSource(QUrl::fromLocalFile(m_filePath));
-        } else {
-            m_player->setSource(url);
-        }
-    } else {
-        m_player->setSource(QUrl());
+    // Only instantiate QMediaPlayer eagerly for video tiles that already have a VideoOutput attached,
+    // preserving instant video preview after load or dragging to another tab without holding FDs for audio tiles.
+    if (!m_filePath.isEmpty() && m_hasVideo && !m_videoOutput.isNull()) {
+        ensurePlayerInitialized();
     }
 
     emit filePathChanged();
@@ -190,6 +301,7 @@ void SoundTileController::updateWaveform()
         if (header.size() == 12 && header.startsWith("RIFF") && header.mid(8, 4) == "WAVE") {
             quint16 audioFormat = 0;
             quint16 numChannels = 0;
+            quint32 sampleRate = 0;
             quint16 blockAlign = 0;
             quint16 bitsPerSample = 0;
             qint64 dataOffset = 0;
@@ -206,6 +318,7 @@ void SoundTileController::updateWaveform()
                     if (fmtData.size() >= 16) {
                         audioFormat = *reinterpret_cast<const quint16*>(fmtData.constData());
                         numChannels = *reinterpret_cast<const quint16*>(fmtData.constData() + 2);
+                        sampleRate = *reinterpret_cast<const quint32*>(fmtData.constData() + 4);
                         blockAlign = *reinterpret_cast<const quint16*>(fmtData.constData() + 12);
                         bitsPerSample = *reinterpret_cast<const quint16*>(fmtData.constData() + 14);
                     }
@@ -251,6 +364,12 @@ void SoundTileController::updateWaveform()
                         points.append(norm);
                     }
                     m_envelopeLevels = computeTrueAmplitudeEnvelope(samples, totalSamples, channelStride);
+                    if (sampleRate > 0) {
+                        const qint64 detectedDurationMs = (static_cast<qint64>(totalSamples) * 1000) / static_cast<qint64>(sampleRate);
+                        if (detectedDurationMs > 0) {
+                            onDurationChanged(detectedDurationMs);
+                        }
+                    }
                     parsedDirect = true;
                 }
             }
@@ -259,53 +378,65 @@ void SoundTileController::updateWaveform()
     }
 
     // Fallback: If not PCM WAV (e.g. MP3, OGG, FLAC, M4A, video files with audio tracks, etc.), decode downsampled PCM via ffmpeg
-    if (!parsedDirect) {
-        QProcess proc;
-        QString ffmpegBin = "ffmpeg";
+    if (!parsedDirect && !localPath.isEmpty() && QFileInfo::exists(localPath)) {
+        QString ffmpegBin = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
         QStringList ffmpegArgs;
-        ffmpegArgs << "-v" << "error" << "-threads" << "4" << "-i" << localPath
-                   << "-vn" << "-ac" << "1" << "-ar" << "2000"
-                   << "-f" << "s16le" << "-";
+        ffmpegArgs << QStringLiteral("-v") << QStringLiteral("error")
+                   << QStringLiteral("-threads") << QStringLiteral("4")
+                   << QStringLiteral("-i") << localPath
+                   << QStringLiteral("-vn") << QStringLiteral("-ac") << QStringLiteral("1")
+                   << QStringLiteral("-ar") << QStringLiteral("2000")
+                   << QStringLiteral("-f") << QStringLiteral("s16le") << QStringLiteral("-");
 
-        if (QFile::exists("/.flatpak-info") && QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
-            const auto flatpakSpawn = QStandardPaths::findExecutable("flatpak-spawn");
+        if (ffmpegBin.isEmpty() && QFile::exists(QStringLiteral("/.flatpak-info"))) {
+            const auto flatpakSpawn = QStandardPaths::findExecutable(QStringLiteral("flatpak-spawn"));
             if (!flatpakSpawn.isEmpty()) {
                 ffmpegBin = flatpakSpawn;
-                ffmpegArgs.prepend("ffmpeg");
-                ffmpegArgs.prepend("--host");
+                ffmpegArgs.prepend(QStringLiteral("ffmpeg"));
+                ffmpegArgs.prepend(QStringLiteral("--host"));
             }
         }
-        proc.start(ffmpegBin, ffmpegArgs);
-        if (proc.waitForFinished(5000)) {
-            QByteArray pcmData = proc.readAllStandardOutput();
-            int totalSamples = pcmData.size() / 2;
-            if (totalSamples > 0) {
-                const qint16 *samples = reinterpret_cast<const qint16*>(pcmData.constData());
-                QVector<double> rawPeaks(numBins, 0.0);
-                double maxPeak = 0.0;
+        if (!ffmpegBin.isEmpty()) {
+            QProcess proc;
+            proc.start(ffmpegBin, ffmpegArgs);
+            if (proc.waitForFinished(5000)) {
+                QByteArray pcmData = proc.readAllStandardOutput();
+                int totalSamples = pcmData.size() / 2;
+                if (totalSamples > 0) {
+                    const qint16 *samples = reinterpret_cast<const qint16*>(pcmData.constData());
+                    QVector<double> rawPeaks(numBins, 0.0);
+                    double maxPeak = 0.0;
 
-                for (int b = 0; b < numBins; ++b) {
-                    int startSample = static_cast<int>((static_cast<qint64>(b) * totalSamples) / numBins);
-                    int endSample = static_cast<int>((static_cast<qint64>(b + 1) * totalSamples) / numBins);
-                    if (endSample <= startSample) endSample = startSample + 1;
-                    if (endSample > totalSamples) endSample = totalSamples;
+                    for (int b = 0; b < numBins; ++b) {
+                        int startSample = static_cast<int>((static_cast<qint64>(b) * totalSamples) / numBins);
+                        int endSample = static_cast<int>((static_cast<qint64>(b + 1) * totalSamples) / numBins);
+                        if (endSample <= startSample) endSample = startSample + 1;
+                        if (endSample > totalSamples) endSample = totalSamples;
 
-                    double peak = 0.0;
-                    int step = qMax(1, (endSample - startSample) / 128);
-                    for (int s = startSample; s < endSample; s += step) {
-                        double absVal = qAbs(static_cast<double>(samples[s]));
-                        if (absVal > peak) peak = absVal;
+                        double peak = 0.0;
+                        int step = qMax(1, (endSample - startSample) / 128);
+                        for (int s = startSample; s < endSample; s += step) {
+                            double absVal = qAbs(static_cast<double>(samples[s]));
+                            if (absVal > peak) peak = absVal;
+                        }
+                        rawPeaks[b] = peak;
+                        if (peak > maxPeak) maxPeak = peak;
                     }
-                    rawPeaks[b] = peak;
-                    if (peak > maxPeak) maxPeak = peak;
-                }
 
-                for (int b = 0; b < numBins; ++b) {
-                    double norm = (maxPeak > 0.0) ? (rawPeaks[b] / maxPeak) : 0.08;
-                    norm = qMax(0.08, qMin(1.0, norm));
-                    points.append(norm);
+                    for (int b = 0; b < numBins; ++b) {
+                        double norm = (maxPeak > 0.0) ? (rawPeaks[b] / maxPeak) : 0.08;
+                        norm = qMax(0.08, qMin(1.0, norm));
+                        points.append(norm);
+                    }
+                    m_envelopeLevels = computeTrueAmplitudeEnvelope(samples, totalSamples, 1);
+                    const qint64 detectedDurationMs = (static_cast<qint64>(totalSamples) * 1000) / 2000;
+                    if (detectedDurationMs > 0) {
+                        onDurationChanged(detectedDurationMs);
+                    }
                 }
-                m_envelopeLevels = computeTrueAmplitudeEnvelope(samples, totalSamples, 1);
+            } else {
+                proc.kill();
+                proc.waitForFinished(500);
             }
         }
     }
@@ -370,11 +501,15 @@ void SoundTileController::setMasterGain(qreal factor)
     updateEffectiveVolume();
 }
 
+qreal SoundTileController::effectiveVolume() const
+{
+    return qBound<qreal>(0.0, m_volume * m_duckingFactor * m_masterFactor * loudnessGain() * m_fadeFactor, 1.0);
+}
+
 void SoundTileController::updateEffectiveVolume()
 {
     if (m_audioOutput) {
-        const qreal effective = qBound<qreal>(0.0, m_volume * m_duckingFactor * m_masterFactor * loudnessGain() * m_fadeFactor, 1.0);
-        m_audioOutput->setVolume(static_cast<float>(effective));
+        m_audioOutput->setVolume(static_cast<float>(effectiveVolume()));
     }
 }
 
@@ -675,7 +810,7 @@ void SoundTileController::setColor(const QString &c)
 
 QAudioDevice SoundTileController::audioOutputDevice() const
 {
-    return m_audioOutput ? m_audioOutput->device() : QAudioDevice();
+    return m_audioOutput ? m_audioOutput->device() : m_audioDevice;
 }
 
 qreal SoundTileController::currentOutputAmplitude() const
@@ -701,6 +836,8 @@ qreal SoundTileController::currentOutputAmplitude() const
 
 void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)
 {
+    m_audioDevice = device;
+    m_hasExplicitAudioDevice = true;
     if (!m_audioOutput)
         return;
 
@@ -769,23 +906,44 @@ void SoundTileController::playDirect()
     if (m_filePath.isEmpty())
         return;
 
+    m_idleReleaseTimer.stop();
+
     // Refresh the bound audio output device immediately prior to playback so
     // "Default System Output" always tracks live desktop default sink changes.
     if (m_outputDeviceResolver) {
         setAudioOutputDevice(m_outputDeviceResolver());
     }
 
+    qint64 startPos = m_player
+                          ? m_player->position()
+                          : (m_pendingSeekMs >= 0 ? m_pendingSeekMs : m_positionMs);
     if (m_hasCueRegion) {
-        qint64 startPos = m_cueBeginMs;
-        if (m_player->position() < startPos || (m_cueEndMs > startPos && m_player->position() >= m_cueEndMs)) {
-            m_player->setPosition(startPos);
+        if (startPos < m_cueBeginMs || (m_cueEndMs > m_cueBeginMs && startPos >= m_cueEndMs)) {
+            startPos = m_cueBeginMs;
         }
     }
 
+    ensurePlayerInitialized();
+    if (!m_player)
+        return;
+
+    if (startPos > 0 || m_hasCueRegion || m_pendingSeekMs >= 0) {
+        const auto status = m_player->mediaStatus();
+        m_player->setPosition(startPos);
+        if (status == QMediaPlayer::LoadedMedia ||
+            status == QMediaPlayer::BufferedMedia ||
+            status == QMediaPlayer::EndOfMedia) {
+            m_pendingSeekMs = -1;
+        } else {
+            m_pendingSeekMs = startPos;
+        }
+        m_positionMs = startPos;
+    }
+
     if (m_fadeInMs > 0 || m_fadeOutMs > 0) {
-        const qint64 startMs = m_hasCueRegion ? m_cueBeginMs : 0;
-        const qint64 endMs = (m_hasCueRegion && m_cueEndMs > startMs) ? m_cueEndMs : m_durationMs;
-        m_fadeFactor = computeFadeGain(m_player->position(), startMs, endMs, m_fadeInMs, m_fadeOutMs);
+        const qint64 fadeStartMs = m_hasCueRegion ? m_cueBeginMs : 0;
+        const qint64 fadeEndMs = (m_hasCueRegion && m_cueEndMs > fadeStartMs) ? m_cueEndMs : m_durationMs;
+        m_fadeFactor = computeFadeGain(startPos, fadeStartMs, fadeEndMs, m_fadeInMs, m_fadeOutMs);
         updateEffectiveVolume();
         if (!m_fadeTimer.isActive()) {
             m_fadeTimer.start();
@@ -798,7 +956,9 @@ void SoundTileController::playDirect()
 void SoundTileController::pause()
 {
     m_fadeTimer.stop();
-    m_player->pause();
+    if (m_player) {
+        m_player->pause();
+    }
     if (m_stopCoordinator) {
         m_stopCoordinator(this);
     }
@@ -807,13 +967,26 @@ void SoundTileController::pause()
 void SoundTileController::stop()
 {
     m_fadeTimer.stop();
-    m_player->stop();
+    m_pendingSeekMs = -1;
+    if (m_player) {
+        m_player->stop();
+    }
     m_fadeFactor = 1.0;
     updateEffectiveVolume();
-    if (m_hasCueRegion) {
-        m_player->setPosition(m_cueBeginMs);
-    } else {
-        m_player->setPosition(0);
+    const qint64 resetPos = m_hasCueRegion ? m_cueBeginMs : 0;
+    if (m_player) {
+        m_player->setPosition(resetPos);
+    }
+    if (m_positionMs != resetPos) {
+        m_positionMs = resetPos;
+        emit positionMsChanged();
+    }
+    if (m_playbackState != QMediaPlayer::StoppedState) {
+        m_playbackState = QMediaPlayer::StoppedState;
+        emit playbackStateChanged();
+    }
+    if (m_player && !(m_hasVideo && !m_videoOutput.isNull())) {
+        m_idleReleaseTimer.start();
     }
     if (m_stopCoordinator) {
         m_stopCoordinator(this);
@@ -827,7 +1000,11 @@ void SoundTileController::seek(qint64 ms)
     } else {
         ms = qMax(qint64(0), ms);
     }
-    m_player->setPosition(ms);
+    if (m_player) {
+        m_player->setPosition(ms);
+    } else {
+        m_pendingSeekMs = ms;
+    }
     m_positionMs = ms;
     updateFadeFactor();
     emit positionMsChanged();
@@ -844,7 +1021,9 @@ void SoundTileController::onPositionChanged(qint64 pos)
     // Check cue boundary
     if (m_hasCueRegion && m_cueEndMs > m_cueBeginMs && pos >= m_cueEndMs) {
         if (m_isLooped) {
-            m_player->setPosition(m_cueBeginMs);
+            if (m_player) {
+                m_player->setPosition(m_cueBeginMs);
+            }
         } else {
             stop();
             emit playbackFinished();
@@ -854,8 +1033,13 @@ void SoundTileController::onPositionChanged(qint64 pos)
 
 void SoundTileController::onDurationChanged(qint64 dur)
 {
-    m_durationMs = dur;
-    emit durationMsChanged();
+    if (dur <= 0 && m_durationMs > 0 && m_player && m_player->mediaStatus() == QMediaPlayer::NoMedia) {
+        return;
+    }
+    if (m_durationMs != dur) {
+        m_durationMs = dur;
+        emit durationMsChanged();
+    }
 
     if (m_hasCueRegion && m_cueEndMs == 0 && dur > 0) {
         setCueEndMs(dur);
@@ -869,15 +1053,21 @@ void SoundTileController::onPlaybackStateChanged(QMediaPlayer::PlaybackState sta
 
     auto oldState = m_playbackState;
     m_playbackState = state;
-    if (state == QMediaPlayer::PlayingState && (m_fadeInMs > 0 || m_fadeOutMs > 0)) {
-        updateFadeFactor();
-        if (!m_fadeTimer.isActive()) {
-            m_fadeTimer.start();
+    if (state == QMediaPlayer::PlayingState) {
+        m_idleReleaseTimer.stop();
+        if (m_fadeInMs > 0 || m_fadeOutMs > 0) {
+            updateFadeFactor();
+            if (!m_fadeTimer.isActive()) {
+                m_fadeTimer.start();
+            }
         }
     } else {
         m_fadeTimer.stop();
         m_fadeFactor = 1.0;
         updateEffectiveVolume();
+        if (state == QMediaPlayer::StoppedState && m_player && !(m_hasVideo && !m_videoOutput.isNull())) {
+            m_idleReleaseTimer.start();
+        }
     }
     emit playbackStateChanged();
 
@@ -890,10 +1080,17 @@ void SoundTileController::onPlaybackStateChanged(QMediaPlayer::PlaybackState sta
 
 void SoundTileController::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
 {
+    if ((status == QMediaPlayer::LoadedMedia || status == QMediaPlayer::BufferedMedia) &&
+        m_pendingSeekMs >= 0 && m_player) {
+        m_player->setPosition(m_pendingSeekMs);
+        m_pendingSeekMs = -1;
+    }
     if (status == QMediaPlayer::EndOfMedia) {
         if (m_isLooped) {
             seek(m_hasCueRegion ? m_cueBeginMs : 0);
-            m_player->play();
+            if (m_player) {
+                m_player->play();
+            }
         } else {
             m_playbackState = QMediaPlayer::StoppedState;
             emit playbackStateChanged();
@@ -901,12 +1098,17 @@ void SoundTileController::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
             if (m_stopCoordinator) {
                 m_stopCoordinator(this);
             }
+            if (m_player && !(m_hasVideo && !m_videoOutput.isNull())) {
+                m_idleReleaseTimer.start();
+            }
         }
     }
 }
 
 void SoundTileController::onTracksChanged()
 {
+    if (!m_player)
+        return;
     bool videoDetected = m_player->videoTracks().size() > 0;
     if (m_hasVideo != videoDetected) {
         m_hasVideo = videoDetected;
@@ -989,14 +1191,20 @@ bool SoundTileController::fromJson(const QJsonObject &json)
 
 void SoundTileController::setVideoOutput(QObject *output)
 {
-    if (!m_player || m_player->videoOutput() == output)
+    if (m_videoOutput.data() == output)
         return;
 
-    m_player->setVideoOutput(output);
+    m_videoOutput = output;
+    if (output != nullptr && isLikelyVideoFile(m_filePath) && !m_filePath.isEmpty()) {
+        ensurePlayerInitialized();
+    }
+    if (m_player) {
+        m_player->setVideoOutput(output);
+    }
     emit videoOutputChanged();
 }
 
 QObject* SoundTileController::videoOutput() const
 {
-    return m_player ? m_player->videoOutput() : nullptr;
+    return m_videoOutput.data();
 }

@@ -29,12 +29,17 @@ rm -rf "${APPDIR}" "${BUILD_DIR}/build"
 mkdir -p "${BUILD_DIR}/build" "${APPDIR}" "${TOOLS_DIR}"
 
 # 1. Configure, compile, and install into AppDir using CMake
-pushd "${BUILD_DIR}/build" >/dev/null
-cmake -B . -S "${REPO_ROOT}" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DBUILD_TESTING=OFF \
-    -DCMAKE_INSTALL_PREFIX=/usr \
+CMAKE_ARGS=(
+    -DCMAKE_BUILD_TYPE=Release
+    -DBUILD_TESTING=OFF
+    -DCMAKE_INSTALL_PREFIX=/usr
     -DCASTER_VERSION="${VERSION}"
+)
+if [ -n "${Qt6_DIR:-}" ]; then
+    CMAKE_ARGS+=(-DCMAKE_PREFIX_PATH="${Qt6_DIR}")
+fi
+pushd "${BUILD_DIR}/build" >/dev/null
+cmake -B . -S "${REPO_ROOT}" "${CMAKE_ARGS[@]}"
 cmake --build . -j"$(nproc)"
 DESTDIR="${APPDIR}" cmake --install .
 strip "${APPDIR}/usr/bin/CasterSoundboard" || true
@@ -63,13 +68,30 @@ if command -v ffmpeg >/dev/null 2>&1; then
 fi
 
 # 4. Environment setup for linuxdeploy
-QMAKE_BIN="$(command -v qmake6 || command -v qmake || true)"
+QMAKE_BIN="${QMAKE:-}"
+if [ -z "${QMAKE_BIN}" ] && [ -n "${Qt6_DIR:-}" ]; then
+    if [ -x "${Qt6_DIR}/bin/qmake" ]; then
+        QMAKE_BIN="${Qt6_DIR}/bin/qmake"
+    elif [ -x "${Qt6_DIR}/bin/qmake6" ]; then
+        QMAKE_BIN="${Qt6_DIR}/bin/qmake6"
+    fi
+fi
+if [ -z "${QMAKE_BIN}" ]; then
+    QMAKE_BIN="$(command -v qmake6 || command -v qmake || true)"
+fi
 QT_PLUGINS_DIR=""
 QT_QML_DIR=""
+QT_LIBS_DIR=""
 if [ -n "${QMAKE_BIN}" ]; then
     export QMAKE="${QMAKE_BIN}"
+    QT_VERSION="$("${QMAKE_BIN}" -query QT_VERSION 2>/dev/null || echo "unknown")"
+    echo "Packaging AppImage with Qt ${QT_VERSION} (${QMAKE_BIN})"
     QT_PLUGINS_DIR="$("${QMAKE_BIN}" -query QT_INSTALL_PLUGINS 2>/dev/null || true)"
     QT_QML_DIR="$("${QMAKE_BIN}" -query QT_INSTALL_QML 2>/dev/null || true)"
+    QT_LIBS_DIR="$("${QMAKE_BIN}" -query QT_INSTALL_LIBS 2>/dev/null || true)"
+    if [ -n "${QT_LIBS_DIR}" ]; then
+        export LD_LIBRARY_PATH="${QT_LIBS_DIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    fi
 fi
 
 # Dynamically gather Wayland and offscreen platform plugins alongside default XCB
@@ -205,6 +227,33 @@ fi
 # Clean up broken GStreamer plugin so QtMultimedia reliably uses bundled FFmpeg
 rm -f "${APPDIR}/usr/plugins/multimedia/libgstreamermediaplugin.so"
 rm -f "${APPDIR}/usr/lib/libgst"*
+
+# Exclude host-ABI Wayland, OpenGL/EGL, GBM, DRM, and Vulkan libraries so the AppImage
+# uses the host system's compositor/driver stack instead of stale Ubuntu libs.
+rm -f \
+    "${APPDIR}/usr/lib/libwayland-client.so"* \
+    "${APPDIR}/usr/lib/libwayland-egl.so"* \
+    "${APPDIR}/usr/lib/libwayland-cursor.so"* \
+    "${APPDIR}/usr/lib/libwayland-server.so"* \
+    "${APPDIR}/usr/lib/libvulkan.so"* \
+    "${APPDIR}/usr/lib/libEGL"*.so* \
+    "${APPDIR}/usr/lib/libGL"*.so* \
+    "${APPDIR}/usr/lib/libOpenGL"*.so* \
+    "${APPDIR}/usr/lib/libgbm.so"* \
+    "${APPDIR}/usr/lib/libdrm"*.so*
+
+# Verify host-ABI Wayland and Vulkan libraries were not left bundled in AppDir
+for forbidden_pattern in \
+    "${APPDIR}/usr/lib/libwayland-client.so"* \
+    "${APPDIR}/usr/lib/libwayland-egl.so"* \
+    "${APPDIR}/usr/lib/libwayland-cursor.so"* \
+    "${APPDIR}/usr/lib/libvulkan.so"*
+do
+    if ls ${forbidden_pattern} >/dev/null 2>&1; then
+        echo "Error: Forbidden host-ABI library remained in AppDir: ${forbidden_pattern}" >&2
+        exit 1
+    fi
+done
 
 # Ensure .DirIcon exists as a valid file/symlink to satisfy appimagetool
 if [ -f "${APPDIR}/usr/share/icons/hicolor/256x256/apps/io.github.covarianttensor.CasterSoundboard.png" ]; then

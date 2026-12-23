@@ -51,6 +51,7 @@ public:
     Q_INVOKABLE bool removeTile(int row);
     Q_INVOKABLE bool moveTile(int fromRow, int toRow);
     Q_INVOKABLE void clear();
+    void releaseAllResources();
 
     QVector<SoundTileController*> tiles() const { return m_tiles; }
 

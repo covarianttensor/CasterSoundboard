@@ -2,8 +2,23 @@
 #include <QSignalSpy>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QDir>
+#include <QFileInfo>
+#include <QVector>
+#include <memory>
 #include <cmath>
 #include "SoundTileController.h"
+
+namespace {
+int countOpenFileDescriptors()
+{
+#ifdef Q_OS_LINUX
+    return QDir(QStringLiteral("/proc/self/fd")).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).size();
+#else
+    return 0;
+#endif
+}
+}
 
 class TestSoundTile : public QObject
 {
@@ -65,15 +80,29 @@ private slots:
         tile.setVolume(-0.5);
         QCOMPARE(tile.volume(), 0.0);
 
-        // Master gain scales audio output volume (and clamps to [0.0, 1.0])
+        // Master gain scales effective volume lazily (before QMediaPlayer creation) and clamps to [0.0, 1.0]
         tile.setVolume(0.8);
         tile.setMasterGain(0.5);
+        QVERIFY(tile.audioOutput() == nullptr);
+        QVERIFY(qAbs(tile.effectiveVolume() - 0.4) < 0.01);
+        tile.setMasterGain(0.0);
+        QVERIFY(qAbs(tile.effectiveVolume()) < 0.001);
+        tile.setMasterGain(1.5);
+        QVERIFY(qAbs(tile.effectiveVolume() - 0.8) < 0.01);
+
+        // Once playback starts, the lazily created QAudioOutput receives the exact effective volume
+        const QString chimePath = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("../cues/test_loop_chime.wav");
+        QVERIFY(QFile::exists(chimePath));
+        tile.setFilePath(chimePath);
+        tile.setMasterGain(0.5);
+        tile.play(false);
         QVERIFY(tile.audioOutput() != nullptr);
         QVERIFY(qAbs(tile.audioOutput()->volume() - 0.4f) < 0.01f);
         tile.setMasterGain(0.0);
         QVERIFY(qAbs(tile.audioOutput()->volume()) < 0.001f);
         tile.setMasterGain(1.5);
         QVERIFY(qAbs(tile.audioOutput()->volume() - 0.8f) < 0.01f);
+        tile.releaseResources();
     }
 
     void testCuePoints()
@@ -334,6 +363,57 @@ private slots:
             QCOMPARE(liveTile.isAnalyzingLoudness(), false);
             QVERIFY(liveTile.measuredLufs() > -60.0 && liveTile.measuredLufs() < 0.0);
         }
+    }
+
+    void testLazyPlayerLifecycleAndResourceRelease()
+    {
+        QVERIFY(SoundTileController::isLikelyVideoFile(QStringLiteral("/tmp/clip.mp4")));
+        QVERIFY(SoundTileController::isLikelyVideoFile(QStringLiteral("file:///tmp/clip.MKV")));
+        QVERIFY(SoundTileController::isLikelyVideoFile(QStringLiteral("/tmp/clip.webm")));
+        QVERIFY(!SoundTileController::isLikelyVideoFile(QStringLiteral("/tmp/sound.mp3")));
+        QVERIFY(!SoundTileController::isLikelyVideoFile(QStringLiteral("/tmp/sound.wav")));
+        QVERIFY(!SoundTileController::isLikelyVideoFile(QStringLiteral("/tmp/sound.ogg")));
+
+        const QString chimePath = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("../cues/test_loop_chime.wav");
+        QVERIFY(QFile::exists(chimePath));
+
+        const int fdBefore = countOpenFileDescriptors();
+        {
+            std::vector<std::unique_ptr<SoundTileController>> tiles;
+            tiles.reserve(120);
+            for (int i = 0; i < 120; ++i) {
+                auto t = std::make_unique<SoundTileController>();
+                t->setFilePath(chimePath);
+                QVERIFY(t->mediaPlayer() == nullptr);
+                QVERIFY(t->audioOutput() == nullptr);
+                QVERIFY(t->durationMs() > 0);
+                QCOMPARE(t->waveform().size(), 64);
+                tiles.push_back(std::move(t));
+            }
+            const int fdAfter = countOpenFileDescriptors();
+            QVERIFY2(fdAfter - fdBefore < 16,
+                     qPrintable(QStringLiteral("FD count grew too much for 120 lazy tiles: %1 -> %2").arg(fdBefore).arg(fdAfter)));
+        }
+
+        // Verify explicit releaseResources() tears down an active player synchronously
+        SoundTileController tile;
+        tile.setFilePath(chimePath);
+        QVERIFY(tile.mediaPlayer() == nullptr);
+        tile.play(false);
+        QVERIFY(tile.mediaPlayer() != nullptr);
+        QVERIFY(tile.audioOutput() != nullptr);
+        tile.releaseResources();
+        QVERIFY(tile.mediaPlayer() == nullptr);
+        QVERIFY(tile.audioOutput() == nullptr);
+        QCOMPARE(tile.playbackState(), QMediaPlayer::StoppedState);
+
+        // Verify automatic idle release after stop()
+        tile.setIdleReleaseTimeoutMsForTesting(50);
+        tile.play(false);
+        QVERIFY(tile.mediaPlayer() != nullptr);
+        tile.stop();
+        QTRY_VERIFY_WITH_TIMEOUT(tile.mediaPlayer() == nullptr, 2000);
+        QVERIFY(tile.audioOutput() == nullptr);
     }
 };
 

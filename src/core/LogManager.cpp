@@ -256,6 +256,25 @@ void LogManager::setCliVerboseOverride(bool enabled)
     applyFilterRules();
 }
 
+QString LogManager::verboseFilterRules()
+{
+    return QStringLiteral(
+        "qt.qpa.plugin=true\n"
+        "qt.qpa.gl=true\n"
+        "qt.qpa.screen=true\n"
+        "qt.qpa.wayland=true\n"
+        "qt.qpa.wayland.backingstore.debug=false\n"
+        "qt.qpa.wayland.input.debug=false\n"
+        "qt.qpa.input.*.debug=false\n"
+        "qt.rhi.general=true\n"
+        "qt.scenegraph.general=true\n"
+        "qt.scenegraph.renderloop.debug=false\n"
+        "qt.scenegraph.time.*.debug=false\n"
+        "qt.scenegraph.text.debug=false\n"
+        "qt.multimedia.plugin=true\n"
+        "qt.multimedia.ffmpeg.debug=false");
+}
+
 void LogManager::applyFilterRules() const
 {
     bool enableVerbose = false;
@@ -265,11 +284,7 @@ void LogManager::applyFilterRules() const
     }
 
     if (enableVerbose) {
-        QLoggingCategory::setFilterRules(QStringLiteral(
-            "qt.qpa.*=true\n"
-            "qt.rhi.*=true\n"
-            "qt.scenegraph.*=true\n"
-            "qt.multimedia.*=true"));
+        QLoggingCategory::setFilterRules(verboseFilterRules());
     } else {
         QLoggingCategory::setFilterRules(QString());
     }

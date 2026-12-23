@@ -9,6 +9,7 @@
 #include <QMediaPlayer>
 #include <QAudioOutput>
 #include <QAudioDevice>
+#include <QPointer>
 #include <QProcess>
 #include <QTimer>
 #include <functional>
@@ -36,7 +37,7 @@ class SoundTileController : public QObject
     Q_PROPERTY(QMediaPlayer::PlaybackState playbackState READ playbackState NOTIFY playbackStateChanged)
     Q_PROPERTY(qint64 positionMs READ positionMs NOTIFY positionMsChanged)
     Q_PROPERTY(qint64 durationMs READ durationMs NOTIFY durationMsChanged)
-    Q_PROPERTY(QObject* player READ playerObject CONSTANT)
+    Q_PROPERTY(QObject* player READ playerObject NOTIFY playerChanged)
     Q_PROPERTY(QObject* videoOutput READ videoOutput WRITE setVideoOutput NOTIFY videoOutputChanged)
     Q_PROPERTY(QVariantList waveform READ waveform NOTIFY waveformChanged)
     Q_PROPERTY(double measuredLufs READ measuredLufs NOTIFY measuredLufsChanged)
@@ -128,7 +129,11 @@ public:
         m_outputDeviceResolver = std::move(resolver);
     }
     QAudioDevice audioOutputDevice() const;
+    qreal effectiveVolume() const;
     qreal currentOutputAmplitude() const;
+    void releaseResources();
+    void setIdleReleaseTimeoutMsForTesting(int ms);
+    static bool isLikelyVideoFile(const QString &path);
 
     // Loudness normalization (LUFS)
     double measuredLufs() const { return m_measuredLufs; }
@@ -176,6 +181,7 @@ signals:
     void positionMsChanged();
     void durationMsChanged();
     void videoOutputChanged();
+    void playerChanged();
     void waveformChanged();
     void playbackFinished();
     void measuredLufsChanged();
@@ -188,6 +194,8 @@ private slots:
     void onTracksChanged();
 
 private:
+    void ensurePlayerInitialized();
+    void releasePlayer();
     void updateEffectiveVolume();
     void updateFadeFactor();
     void autoDetectDisplayName(const QString &path);
@@ -219,6 +227,11 @@ private:
 
     QMediaPlayer *m_player{nullptr};
     QAudioOutput *m_audioOutput{nullptr};
+    QAudioDevice m_audioDevice;
+    bool m_hasExplicitAudioDevice{false};
+    QPointer<QObject> m_videoOutput;
+    qint64 m_pendingSeekMs{-1};
+    QTimer m_idleReleaseTimer;
     qreal m_masterFactor{1.0};
     QProcess *m_lufsProcess{nullptr};
     double m_measuredLufs{std::numeric_limits<double>::quiet_NaN()};

@@ -67,6 +67,7 @@ public:
                                const QString &message,
                                const QDateTime &timestamp);
     static QString sanitizeMessageForTesting(const QString &message, const QString &homePath);
+    static QString verboseFilterRules();
 
 signals:
     void logDirectoryChanged();

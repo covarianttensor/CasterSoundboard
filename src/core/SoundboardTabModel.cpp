@@ -358,6 +358,7 @@ bool SoundboardTabModel::removeTab(int index)
     beginRemoveRows(QModelIndex(), index, index);
     SoundboardTabItem item = m_tabs.takeAt(index);
     if (item.gridModel) {
+        item.gridModel->releaseAllResources();
         item.gridModel->deleteLater();
     }
     endRemoveRows();
@@ -488,6 +489,7 @@ void SoundboardTabModel::clear()
     beginResetModel();
     for (const SoundboardTabItem &item : m_tabs) {
         if (item.gridModel) {
+            item.gridModel->releaseAllResources();
             item.gridModel->deleteLater();
         }
     }
