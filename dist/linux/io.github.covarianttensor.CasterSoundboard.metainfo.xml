@@ -58,6 +58,11 @@
   <url type="help">https://github.com/covarianttensor/CasterSoundboard/tree/main/docs</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.3.4" date="2026-12-22">
+      <description>
+        <p>Maintenance release fixing AppImage black-screen rendering on NVIDIA + Wayland compositors (upgrading the AppImage to Qt 6.8 LTS with an explicit 8-bit RGBA surface format and host graphics libraries), eliminating file-descriptor exhaustion crashes when importing or reloading large soundboards via lazy media player loading, adding automatic Wayland global shortcut re-syncing on Hyprland with locale-independent hotkey saving, and making verbose diagnostic logs much lighter.</p>
+      </description>
+    </release>
     <release version="2.3.3" date="2026-12-20">
       <description>
         <p>Maintenance release unifying application configuration and diagnostic log directories under CasterSoundboard and removing legacy organization strings from source code and the About view.</p>
