@@ -453,6 +453,47 @@ private slots:
         QVERIFY(t3.fromJson(legacyFrJson));
         QCOMPARE(t3.keySequence(), QKeySequence(Qt::ControlModifier | Qt::Key_Space));
     }
+
+    void testReplayAfterEndOfMediaAndIdleRelease()
+    {
+        const QString chimePath = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath("../cues/test_loop_chime.wav");
+        QVERIFY(QFile::exists(chimePath));
+
+        SoundTileController tile;
+        tile.setFilePath(chimePath);
+        tile.setVolume(0.0);
+        QCOMPARE(tile.triggerStyle(), SoundTileController::PlayPause);
+        QVERIFY(tile.durationMs() > 0);
+
+        QSignalSpy finishedSpy(&tile, &SoundTileController::playbackFinished);
+
+        // 1. First play runs to natural completion and resets position to 0
+        tile.trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 5000);
+        QCOMPARE(tile.playbackState(), QMediaPlayer::StoppedState);
+        QCOMPARE(tile.positionMs(), qint64(0));
+
+        // 2. Immediate replay (before idle release) without manual scrub
+        tile.trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 2, 5000);
+        QCOMPARE(tile.positionMs(), qint64(0));
+
+        // 3. Replay after idle player release without manual scrub
+        tile.setIdleReleaseTimeoutMsForTesting(50);
+        QTRY_VERIFY_WITH_TIMEOUT(tile.mediaPlayer() == nullptr, 2000);
+        tile.trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 3, 5000);
+        QCOMPARE(tile.positionMs(), qint64(0));
+
+        // 4. Replay after manually scrubbing to EOF rewinds and plays again
+        tile.seek(tile.durationMs());
+        QCOMPARE(tile.positionMs(), tile.durationMs());
+        tile.trigger();
+        QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 4, 5000);
+        QCOMPARE(tile.positionMs(), qint64(0));
+
+        tile.releaseResources();
+    }
 };
 
 QTEST_MAIN(TestSoundTile)

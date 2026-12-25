@@ -989,20 +989,31 @@ void SoundTileController::playDirect()
         setAudioOutputDevice(m_outputDeviceResolver());
     }
 
+    const bool hadPlayer = (m_player != nullptr);
+    const bool wasAtEndOfMedia = (m_player && m_player->mediaStatus() == QMediaPlayer::EndOfMedia);
     qint64 startPos = m_player
                           ? m_player->position()
                           : (m_pendingSeekMs >= 0 ? m_pendingSeekMs : m_positionMs);
-    if (m_hasCueRegion) {
-        if (startPos < m_cueBeginMs || (m_cueEndMs > m_cueBeginMs && startPos >= m_cueEndMs)) {
-            startPos = m_cueBeginMs;
-        }
+    const qint64 resetPos = m_hasCueRegion ? m_cueBeginMs : 0;
+    const bool atCueEnd = (m_hasCueRegion && m_cueEndMs > m_cueBeginMs && startPos >= m_cueEndMs);
+    const bool atTrackEnd = (m_durationMs > 0 &&
+                             (startPos >= m_durationMs ||
+                              (m_playbackState == QMediaPlayer::StoppedState &&
+                               m_pendingSeekMs < 0 &&
+                               startPos >= qMax(qint64(0), m_durationMs - 50))));
+    const bool beforeCueBegin = (m_hasCueRegion && startPos < m_cueBeginMs);
+    const bool needsRewind = wasAtEndOfMedia || atCueEnd || atTrackEnd || beforeCueBegin;
+    if (needsRewind) {
+        startPos = resetPos;
     }
 
     ensurePlayerInitialized();
     if (!m_player)
         return;
 
-    if (startPos > 0 || m_hasCueRegion || m_pendingSeekMs >= 0) {
+    const bool shouldSeek = (needsRewind || !hadPlayer || m_pendingSeekMs >= 0 || m_player->position() != startPos) &&
+                            (startPos > 0 || needsRewind || m_player->position() != 0);
+    if (shouldSeek) {
         const auto status = m_player->mediaStatus();
         m_player->setPosition(startPos);
         if (status == QMediaPlayer::LoadedMedia ||
@@ -1012,7 +1023,10 @@ void SoundTileController::playDirect()
         } else {
             m_pendingSeekMs = startPos;
         }
-        m_positionMs = startPos;
+        if (m_positionMs != startPos) {
+            m_positionMs = startPos;
+            emit positionMsChanged();
+        }
     }
 
     if (m_fadeInMs > 0 || m_fadeOutMs > 0) {
@@ -1167,7 +1181,16 @@ void SoundTileController::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
                 m_player->play();
             }
         } else {
+            const qint64 resetPos = m_hasCueRegion ? m_cueBeginMs : 0;
+            m_pendingSeekMs = -1;
             m_playbackState = QMediaPlayer::StoppedState;
+            if (m_player) {
+                m_player->setPosition(resetPos);
+            }
+            if (m_positionMs != resetPos) {
+                m_positionMs = resetPos;
+                emit positionMsChanged();
+            }
             emit playbackStateChanged();
             emit playbackFinished();
             if (m_stopCoordinator) {
