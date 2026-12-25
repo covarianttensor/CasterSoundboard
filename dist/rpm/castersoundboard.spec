@@ -1,5 +1,5 @@
 Name:           castersoundboard
-Version:        2.3.4
+Version:        2.3.5
 Release:        1%{?dist}
 Summary:        Touch-first live soundboard and audio routing tool for Linux
 
@@ -68,6 +68,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/icons/hicolor/scalable/apps/io.github.covarianttensor.CasterSoundboard.svg
 
 %changelog
+* Thu Dec 24 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.3.5-1
+- Release v2.3.5 (maintenance): fix end-of-track replay regression so completed sound tiles automatically rewind and replay cleanly
+
 * Tue Dec 22 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.3.4-1
 - Release v2.3.4 (maintenance): Qt 6.8 AppImage + 8-bit RGBA surface fix for NVIDIA/Wayland, lazy tile media players to prevent EMFILE crashes, Hyprland global shortcut auto-sync, portable hotkey serialization, and lighter verbose logs
 
