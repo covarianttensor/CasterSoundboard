@@ -1,7 +1,5 @@
-# Caster Soundboard
-
 <p align="center">
-  <img src="dist/linux/io.github.covarianttensor.CasterSoundboard.png" alt="Caster Soundboard Logo" width="128" height="128">
+  <img src="docs/img/social-preview.png" alt="Caster Soundboard — Touch-first soundboard & live PipeWire virtual mic mixer" width="100%">
 </p>
 
 <p align="center">
