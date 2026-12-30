@@ -472,10 +472,40 @@ jobs:
       - name: List Release Assets
         run: ls -la release-assets
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release-assets/*
-          generate_release_notes: true
+      - name: Upload Assets & Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ASSETS=(release-assets/*)
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "Error: no release assets found in release-assets/" >&2
+            exit 1
+          fi
+
+          # Inspect whether a release (draft or published) already exists for this tag.
+          RELEASE_STATE=$(gh release list -R "$GITHUB_REPOSITORY" --limit 30 --json tagName,isDraft \
+            | jq -r --arg tag "$TAG" 'first(.[] | select(.tagName == $tag) | (.isDraft | tostring)) // "missing"')
+
+          if [ "$RELEASE_STATE" = "missing" ]; then
+            # Create as a draft, upload all assets first, then publish once so release
+            # webhooks (e.g. SourceForge) receive every attached package immediately.
+            gh release create "$TAG" "${ASSETS[@]}" \
+              -R "$GITHUB_REPOSITORY" \
+              --draft \
+              --verify-tag \
+              --title "$TAG" \
+              --generate-notes
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
+          elif [ "$RELEASE_STATE" = "true" ]; then
+            # Preserve pre-written draft release notes, attach all assets, then publish.
+            gh release upload "$TAG" "${ASSETS[@]}" -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
+          else
+            # Release is already published (e.g. workflow re-run): update assets only.
+            gh release upload "$TAG" "${ASSETS[@]}" -R "$GITHUB_REPOSITORY" --clobber
+          fi
 
 
