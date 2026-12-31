@@ -9,8 +9,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-LGPL%20v3.0-blue.svg" alt="License: LGPL-3.0"></a>
   <img src="https://img.shields.io/badge/Qt-6.8%20%7C%20QML-41CD52.svg?logo=qt" alt="Qt 6">
-  <img src="https://img.shields.io/badge/Audio-PipeWire%20%2F%20PulseAudio-orange.svg" alt="Audio Backend">
-  <img src="https://img.shields.io/badge/Platform-Linux%20(Wayland%20%26%20X11)-informational.svg" alt="Platform">
+  <img src="https://img.shields.io/badge/Audio-PipeWire%20%2F%20PulseAudio%20%2F%20WASAPI-orange.svg" alt="Audio Backend">
+  <img src="https://img.shields.io/badge/Platform-Linux%20%26%20Windows%2010%2F11-informational.svg" alt="Platform">
   <a href="https://covarianttensor.github.io/flatpak-repo/"><img src="https://img.shields.io/badge/Flatpak-CovariantTensor%20Repo-4A90E2.svg?logo=flatpak&logoColor=white" alt="Flatpak Repo"></a>
   <a href="https://copr.fedorainfracloud.org/coprs/covarianttensor/castersoundboard/"><img src="https://copr.fedorainfracloud.org/coprs/covarianttensor/castersoundboard/package/castersoundboard/status_image/last_build.png" alt="Fedora COPR"></a>
   <a href="https://launchpad.net/~covarianttensor/+archive/ubuntu/castersoundboard"><img src="https://img.shields.io/badge/Ubuntu%20PPA-noble%20%26%20resolute-E95420.svg?logo=ubuntu&logoColor=white" alt="Ubuntu PPA"></a>
@@ -44,7 +44,7 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ![Instant Search Filter and Slim Mixer Bar](docs/img/screenshot_search_filter.png)
 
 ### Push-to-Talk (PTT) & Mic Automation
-> Kernel-level `/dev/uinput` virtual keyboard automation that automatically keys up Discord, OBS, or games during sound playback with configurable pre/post delay buffers.
+> Linux kernel-level `/dev/uinput` and Windows native `SendInput` virtual keyboard automation that automatically keys up Discord, OBS, or games during sound playback with configurable pre/post delay buffers.
 
 ![Push-to-Talk and Mic Automation Dialog](docs/img/screenshot_ptt_dialog.png)
 
@@ -76,7 +76,7 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 ![Preferences and Settings](docs/img/screenshot_preferences.png)
 
 ### Desktop System Tray & Background Servers
-> Native D-Bus (`StatusNotifierItem`) system tray integration with minimize/close-to-tray behavior alongside configurable Web Remote and MCP server controls.
+> Native Linux D-Bus (`StatusNotifierItem`) and Windows system tray (`Shell_NotifyIconW`) integration with minimize/close-to-tray behavior alongside configurable Web Remote and MCP server controls.
 
 ![Desktop System Tray and Background Servers](docs/img/screenshot_preferences_tray.png)
 
@@ -93,13 +93,14 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 - **Missing File Recovery**: Automatically flags broken audio paths with a top recovery banner, batch **Relocate Folder…** scanning, and per-tile **Locate…** buttons while keeping hotkeys, cues, and fades intact.
 - **Instant Search & Filter (`Ctrl+F`)**: Configurable search shortcut (`Ctrl+F` by default) to filter tiles in real time by name, hotkey, or filename within the active sound bank without interrupting playback.
 - **3-Channel Live Mixer & LED Audio Meters**: Independent `0%–150%` volume sliders, quick mute toggles, and responsive peak LED meters for **MIC**, **SFX**, and **MON** channels—both in the Audio Routing view and a persistent bottom mixer bar (**Compact 2-Row** or **Slim 1-Row** layout).
-- **Virtual Microphone (PipeWire / PulseAudio)**: Merges your hardware microphone with soundboard clips into a first-class virtual audio input recognized by Discord, OBS, Zoom, and WebRTC browsers.
+- **Virtual Microphone (PipeWire / PulseAudio / WASAPI)**: On **Linux**, automatically merges your hardware microphone with soundboard clips into a first-class virtual audio input recognized by Discord, OBS, Zoom, and WebRTC browsers. On **Windows 10/11**, supports Direct Output and **OBS Application Audio Capture** out of the box, plus automatic pairing with **VB-Cable**, **VoiceMeeter**, or **Virtual Audio Cable (VAC)** for dual-output headphone monitoring and software mic/SFX mixing.
 - **LUFS Auto-Loudness Normalization**: EBU R128 loudness measurement via `ffmpeg` and automatic gain normalization so clips play at consistent perceived volume across your project.
+- **Hardware & Software Video Decoding**: Automatic startup GPU video-decode probe with safe software fallback and a Preferences toggle for reliable video tile previews across GPUs and VMs.
 - **Waveform Sweeper, Cue Editing & Fades**: Visual audio waveform rendering with dual interactive drag handles for non-destructive intro/outro cue trimming, loop playback, and per-tile **Fade-In / Fade-Out** ramps (`0–10s`) with shaded waveform overlays.
 - **Sound Banks, Flexible Hotkeys & Shared Hotkey Modes**: Support for multiple tabs with customizable hotkey scopes (**Bank Mode** to reuse keys across tabs, or **All Tabs** mode), plus configurable **Shared Hotkey Behavior** (**First Match**, **Cycle Next**, **Play Random**, or **Play All**) when multiple tiles share one key.
-- **Wayland Global Shortcuts (XDG Portal)**: Native `org.freedesktop.portal.GlobalShortcuts` support for KDE Plasma, GNOME 48+, and Hyprland so you can trigger sounds, Panic Stop, and Ducking from any window or fullscreen game—including optional 12 reusable Active-Tab Bank Slots for `F13`–`F24` macro pads and automatic PTT key-conflict detection.
-- **Native System Tray & Close-to-Tray**: Persistent desktop tray icon via D-Bus (`StatusNotifierItem`) for quick show/hide, status visibility, and optional minimize-to-tray on window close.
-- **Push-to-Talk (PTT) & Mic Automation**: Kernel-level `/dev/uinput` virtual keyboard automation that automatically keys up Discord, OBS, or in-game PTT (or toggles mic mute) during sound playback with customizable pre/post delay buffers.
+- **Global Shortcuts (Wayland XDG Portal & Windows 10/11)**: Native `org.freedesktop.portal.GlobalShortcuts` support on Linux (KDE Plasma, GNOME 48+, Hyprland) — including 12 reusable Active-Tab Bank Slots for `F13`–`F24` macro pads and automatic PTT key-conflict detection — plus non-blocking Windows Global Hotkeys (`WH_KEYBOARD_LL`) active while unfocused or minimized (with a Preferences toggle; games running as Administrator require Caster to run elevated due to Windows UIPI).
+- **Native System Tray & Close-to-Tray**: Persistent desktop tray icon via Linux D-Bus (`StatusNotifierItem`) and native Windows system tray (`Shell_NotifyIconW`) for quick show/hide, status visibility, and optional minimize-to-tray on window close.
+- **Push-to-Talk (PTT) & Mic Automation**: Linux kernel-level `/dev/uinput` and Windows native `SendInput` virtual keyboard automation that automatically keys up Discord, OBS, or in-game PTT (or toggles mic mute) during sound playback with customizable pre/post delay buffers.
 - **Manual & Voice-Activated Audio Ducking**: Toggle manual ducking (`Ctrl+D`) or enable **Voice-Activated Auto-Ducking** in Preferences with a tunable microphone threshold (`-60` to `0 dB`), live mic dB readout, configurable release hold, smooth gain ramps, and live status indicators across the desktop app and Web Remote.
 - **Panic Button**: Instant stop-all shortcut (`Ctrl+Space`) to silence all active audio channels immediately and release any active PTT transmissions.
 - **Web Remote Control Surface**: Built-in HTTP/SSE server (`port 5052`) with live tile search (`Ctrl+F`), real-time playback halos, live **Voice Auto-Ducking** (`AUTO-DUCK`) & **PTT** indicators, and a collapsible 3-channel mixer drawer (**MIC**, **SFX**, **MON** mute & volume sliders) accessible from any smartphone or browser on your local network.
@@ -111,9 +112,19 @@ It features integrated **virtual microphone audio routing**, enabling you to pip
 
 ## Installation & Distribution
 
-Caster Soundboard supports multiple universal Linux packaging formats:
+Caster Soundboard supports Windows 10/11 and multiple universal Linux packaging formats:
 
-### 1. AppImage (Standalone Portable)
+### 1. Windows 10/11 (Portable `.zip`)
+Download `CasterSoundboard-*-win64-portable.zip` from [GitHub Releases](https://github.com/covarianttensor/CasterSoundboard/releases/latest), extract it to a folder of your choice, and launch `CasterSoundboard.exe` (includes the Qt 6.8 runtime and bundled `ffmpeg.exe`).
+
+- **SmartScreen Notice:** Unsigned community builds may trigger a Windows SmartScreen prompt on first launch — click **More info → Run anyway**.
+- **Virtual Mic Routing (Optional):** Direct Output and **OBS Application Audio Capture** work immediately with no extra drivers. For **Discord, Zoom, or VoIP** virtual microphone mixing with simultaneous headphone monitoring, install the free [VB-Cable](https://vb-audio.com/Cable/) (or VoiceMeeter / VAC), select it in **Audio Devices**, and choose `CABLE Output` as your input device in Discord/OBS.
+- **Build from Source on Windows:** With Visual Studio 2022 (MSVC), Qt 6.8+, CMake, and Ninja installed, run:
+  ```powershell
+  .\scripts\build-windows.ps1
+  ```
+
+### 2. AppImage (Standalone Portable)
 No installation required. Download the pre-built `.AppImage` from [GitHub Releases](https://github.com/covarianttensor/CasterSoundboard/releases/latest), make it executable, and run:
 ```bash
 chmod +x CasterSoundboard-*-x86_64.AppImage
@@ -125,7 +136,7 @@ To compile a standalone AppImage locally:
 ./scripts/build-appimage.sh
 ```
 
-### 2. Flatpak (Universal Linux — KDE Discover & GNOME Software)
+### 3. Flatpak (Universal Linux — KDE Discover & GNOME Software)
 
 #### Option A: Official CovariantTensor Flatpak Repository (Recommended — Automatic Updates)
 Add the independent **CovariantTensor Apps** Flatpak repository once to install and receive automatic updates directly inside **KDE Discover**, **GNOME Software**, or the terminal:
@@ -151,7 +162,7 @@ Or build from source using `flatpak-builder`:
 ./scripts/build-flatpak.sh
 ```
 
-### 3. Debian / Ubuntu (.deb & PPA)
+### 4. Debian / Ubuntu (.deb & PPA)
 
 #### Option A: Ubuntu PPA (Automatic updates on Ubuntu 24.04 LTS+)
 ```bash
@@ -171,7 +182,7 @@ To compile and package a `.deb` locally with CPack:
 ./scripts/build-deb.sh
 ```
 
-### 4. Fedora / RHEL / openSUSE (.rpm & COPR)
+### 5. Fedora / RHEL / openSUSE (.rpm & COPR)
 
 #### Option A: Fedora COPR (Automatic updates on Fedora 40+)
 ```bash
@@ -195,7 +206,7 @@ To compile and package an `.rpm` or Source RPM (`.src.rpm`) locally:
 ./scripts/build-srpm.sh
 ```
 
-### 5. Snap (Universal Linux / Ubuntu App Center)
+### 6. Snap (Universal Linux / Ubuntu App Center)
 Download the pre-built `.snap` package from [GitHub Releases](https://github.com/covarianttensor/CasterSoundboard/releases/latest) and install via `snap`:
 ```bash
 sudo snap install --dangerous castersoundboard_*.snap
@@ -206,7 +217,7 @@ To compile a Snap package locally with Snapcraft:
 ./scripts/build-snap.sh
 ```
 
-### 6. Arch Linux / Manjaro / CachyOS (.pkg.tar.zst)
+### 7. Arch Linux / Manjaro / CachyOS (.pkg.tar.zst)
 
 #### Option A: Pre-built Native Package
 Download the pre-built `.pkg.tar.zst` package from [GitHub Releases](https://github.com/covarianttensor/CasterSoundboard/releases/latest) and install via `pacman`:
@@ -226,7 +237,7 @@ cd dist/aur
 makepkg -si
 ```
 
-### 7. Void Linux (XBPS)
+### 8. Void Linux (XBPS)
 
 #### Option A: Pre-built Native Package
 Download the pre-built `.xbps` package (`castersoundboard-*.xbps`) from [GitHub Releases](https://github.com/covarianttensor/CasterSoundboard/releases/latest).
@@ -268,7 +279,7 @@ sudo xbps-install -R hostdir/binpkgs castersoundboard
 ./xbps-src xi castersoundboard
 ```
 
-### 8. NixOS / Nix Flakes
+### 9. NixOS / Nix Flakes
 
 #### Option A: Try Without Installing
 Run directly via Nix Flakes:
@@ -319,7 +330,7 @@ Add Caster Soundboard as a flake input (following your system `nixpkgs` to avoid
 }
 ```
 
-### 9. Native Build from Source (CMake)
+### 10. Native Build from Source (CMake)
 Build and install natively on any Linux distribution (Ubuntu, Debian, Fedora, Arch):
 
 #### Prerequisites
@@ -411,7 +422,7 @@ Caster Soundboard embeds a native Model Context Protocol (MCP) server on TCP por
 | `caster_set_ducking` | Enables or disables audio ducking attenuation for voiceover commentary. |
 | `caster_switch_tab` | Switches the active sound bank tab by index or tab name. |
 | `caster_set_volume` | Sets master soundboard playback volume (0.0 to 1.0). |
-| `caster_get_audio_routing` | Queries active PipeWire/PulseAudio endpoints, virtual mic status, and MIC/SFX/MON mixer levels & mute states. |
+| `caster_get_audio_routing` | Queries active PipeWire/PulseAudio/WASAPI endpoints, virtual mic status, and MIC/SFX/MON mixer levels & mute states. |
 | `caster_set_mixer` | Controls volume (0.0 to 1.5) and mute/unmute state independently for `mic`, `sfx`, or `monitor`. |
 | `caster_set_normalization` | Configures EBU R128 LUFS auto-normalization (`enabled`, `targetLufs` `-24` to `-6`) or triggers tile loudness analysis. |
 

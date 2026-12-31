@@ -172,7 +172,7 @@ Item {
                             font.pointSize: 18
                         }
                         Text {
-                            text: qsTr("Caster Soundboard %1 • Linux Touch-First Soundboard & Virtual Audio Router")
+                            text: qsTr("Caster Soundboard %1 • Linux & Windows Touch-First Soundboard & Virtual Audio Router")
                                   .arg((typeof projectController !== "undefined" && projectController.appVersion) ? ("v" + projectController.appVersion) : (Qt.application.version ? ("v" + Qt.application.version) : "v2.0"))
                             color: "#888888"
                             font.pointSize: 10
@@ -268,7 +268,7 @@ Item {
                             }
 
                             Text {
-                                text: qsTr("High-performance, touch-first soundboard and live audio routing tool for Linux (Wayland and X11). Built for streamers, podcasters, broadcasters, and tabletop gamers.")
+                                text: qsTr("High-performance, touch-first soundboard and live audio routing tool for Linux (Wayland & X11) and Windows 10/11. Built for streamers, podcasters, broadcasters, and tabletop gamers.")
                                 color: "#B0B5BD"
                                 font.pointSize: 9.5
                                 wrapMode: Text.WordWrap

@@ -585,7 +585,7 @@ Item {
                                             Text { id: trayB1; anchors.centerIn: parent; text: qsTr("Tray Icon"); color: "#6EE7B7"; font.bold: true; font.pointSize: 8 }
                                         }
                                         Text {
-                                            text: qsTr("Native D-Bus (StatusNotifierItem) tray menu for 1-click Show/Hide, Stop All, Ducking, and Hotkey Mute.")
+                                            text: qsTr("Native Linux D-Bus (StatusNotifierItem) and Windows system tray menu for 1-click Show/Hide, Stop All, Ducking, and Hotkey Mute.")
                                             color: "#9CA3AF"; font.pointSize: 8.5; wrapMode: Text.WordWrap; Layout.fillWidth: true
                                         }
                                     }
@@ -864,7 +864,7 @@ Item {
                     spacing: 14
                     visible: (root.activeCategory === "all" || root.activeCategory === "shortcuts") &&
                              (root.searchQuery.length === 0 ||
-                              "wayland global shortcuts xdg portal kde gnome hyprland f13 f24 bank slots macro pad ptt sync refresh".indexOf(root.searchQuery) !== -1)
+                              "wayland global shortcuts xdg portal kde gnome hyprland f13 f24 bank slots macro pad ptt sync refresh windows win32 hook uipi global hotkeys".indexOf(root.searchQuery) !== -1)
 
                     RowLayout {
                         spacing: 8
@@ -875,7 +875,7 @@ Item {
                             color: "#10B981"
                         }
                         Text {
-                            text: qsTr("Wayland Global Shortcuts (XDG Portal)")
+                            text: qsTr("Global Shortcuts (Wayland Portal & Windows)")
                             color: "#FFFFFF"
                             font.bold: true
                             font.pointSize: 14
@@ -890,7 +890,7 @@ Item {
                             Text {
                                 id: wlBadgeText
                                 anchors.centerIn: parent
-                                text: qsTr("KDE • GNOME 48+ • Hyprland")
+                                text: qsTr("Wayland • Windows 10/11")
                                 color: "#34D399"
                                 font.bold: true
                                 font.pointSize: 8
@@ -1263,6 +1263,54 @@ Item {
                             }
                         }
                     }
+
+                    // Card: Windows 10/11 Global Hotkeys
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: winHotkeysCol.implicitHeight + 24
+                        Layout.preferredHeight: implicitHeight
+                        radius: 8
+                        color: "#1E2226"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: winHotkeysCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 8
+
+                            Text {
+                                text: qsTr("WINDOWS 10/11 GLOBAL HOTKEYS")
+                                color: "#3B82F6"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            Text {
+                                text: qsTr("• Always-On Hook: Active automatically via a non-blocking Win32 keyboard hook (WH_KEYBOARD_LL) so tile hotkeys, Panic Stop, Ducking, and Mute Hotkeys work while unfocused or in games (toggle anytime in Preferences).")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: qsTr("• Loop Prevention: Synthetic Push-to-Talk keystrokes sent by Caster Soundboard are automatically filtered so they never re-trigger hotkeys.")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: qsTr("• UIPI / Administrator Games: Windows blocks non-elevated hooks from receiving keys while an Administrator window has focus—run Caster Soundboard as Administrator only if your game runs elevated.")
+                                color: "#FDE68A"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
                 }
 
                 // ========================================================
@@ -1535,7 +1583,7 @@ Item {
                                                 font.pointSize: 9
                                             }
                                             Text {
-                                                text: qsTr("In Discord/OBS, set Input Device to Caster Soundboard Mic.")
+                                                text: qsTr("In Discord/OBS, set Input Device to Caster Soundboard Mic (or your Virtual Cable Output on Windows).")
                                                 color: "#8E95A0"
                                                 font.pointSize: 8
                                                 wrapMode: Text.WordWrap
@@ -1955,6 +2003,55 @@ Item {
                         }
                     }
 
+                    // 2c. Windows 10/11 Audio Routing (WASAPI & Virtual Cable)
+                    Rectangle {
+                        visible: root.searchQuery === "" ||
+                                 "windows wasapi vb-cable voicemeeter vac virtual cable obs direct output".indexOf(root.searchQuery) !== -1
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: winAudioCol.implicitHeight + 24
+                        radius: 8
+                        color: "#1E2226"
+                        border.color: "#33373B"
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: winAudioCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 8
+
+                            Text {
+                                text: qsTr("WINDOWS 10/11 AUDIO ROUTING (WASAPI & VIRTUAL CABLE)")
+                                color: "#3B82F6"
+                                font.bold: true
+                                font.pointSize: 9
+                                font.letterSpacing: 1.0
+                            }
+
+                            Text {
+                                text: qsTr("• Direct Output & OBS (Zero Extra Drivers): Playback to your headphones or speakers and OBS Application Audio Capture work out of the box.")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: qsTr("• Virtual Mic Mixing (Discord / VoIP): Install free VB-Cable (vb-audio.com/Cable/), VoiceMeeter, or VAC. Caster auto-detects paired Input/Output virtual cables, mixes your physical mic + soundboard clips into the cable's Input, and monitors soundboard clips in your headphones simultaneously.")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            Text {
+                                text: qsTr("• Copy Device Name: Use the Copy button next to the paired Virtual Cable Output name in Audio Devices to quickly match the exact recording device name in Discord, Zoom, or OBS.")
+                                color: "#CCCCCC"
+                                font.pointSize: 8.5
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+
                     // 3. Discord & VoIP Configuration Checklist Card
                     Rectangle {
                         Layout.fillWidth: true
@@ -1996,7 +2093,7 @@ Item {
                                         }
                                     }
                                     Text {
-                                        text: qsTr("In Discord Settings → Voice & Video, set Input Device to Caster Soundboard Mic (do not leave on 'Default').")
+                                        text: qsTr("In Discord Settings → Voice & Video, set Input Device to Caster Soundboard Mic (or your Virtual Cable Output on Windows — do not leave on 'Default').")
                                         color: "#CCCCCC"
                                         font.pointSize: 8.5
                                         wrapMode: Text.WordWrap
@@ -2434,7 +2531,7 @@ Item {
                             spacing: 12
 
                             Text {
-                                text: qsTr("Timing & Linux Driver Settings")
+                                text: qsTr("Timing & OS Driver Settings")
                                 color: "#FFFFFF"
                                 font.bold: true
                                 font.pointSize: 10.5
@@ -2525,6 +2622,42 @@ Item {
                                     text: qsTr("Run once in terminal, then log out and back in. Check status anytime in the About view (PTT Automation Driver: ✓ Ready).")
                                     color: "#7E8590"
                                     font.pointSize: 8
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 1
+                                color: "#2C3035"
+                            }
+
+                            // Windows SendInput note
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                RowLayout {
+                                    spacing: 6
+                                    Text { text: "🪟"; font.pixelSize: 12 }
+                                    Text {
+                                        text: qsTr("Windows Native SendInput")
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                        font.pointSize: 9
+                                    }
+                                    Text {
+                                        text: qsTr("(Zero extra driver setup or permissions required)")
+                                        color: "#7E8590"
+                                        font.pointSize: 8
+                                    }
+                                }
+
+                                Text {
+                                    text: qsTr("On Windows 10/11, Push-to-Talk uses native SendInput virtual keystrokes automatically. To trigger PTT inside a game running as Administrator, run Caster Soundboard as Administrator too (Windows UIPI).")
+                                    color: "#CCCCCC"
+                                    font.pointSize: 8.5
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
                                 }
                             }
                         }
