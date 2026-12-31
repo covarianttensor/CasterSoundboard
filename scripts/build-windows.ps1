@@ -138,6 +138,39 @@ finally {
     }
 }
 
+# Bundle LGPL-3.0 / GPL-3.0 / Third-Party compliance notices & exact FFmpeg build info
+Copy-Item -Force (Join-Path $RepoRoot "LICENSE") (Join-Path $DistPath "LICENSE.txt")
+Copy-Item -Force (Join-Path $RepoRoot "COPYING.GPLv3") (Join-Path $DistPath "COPYING.GPLv3.txt")
+Copy-Item -Force (Join-Path $RepoRoot "dist\windows\THIRD-PARTY-NOTICES.txt") (Join-Path $DistPath "THIRD-PARTY-NOTICES.txt")
+
+$FfmpegExe = Join-Path $DistPath "ffmpeg.exe"
+$FfmpegVersionOutput = (& $FfmpegExe -version 2>&1) | Out-String
+$BuildInfoContent = @(
+    "Bundled FFmpeg Build Provenance",
+    "===============================",
+    "Download URL: $FfmpegUrl",
+    "",
+    'Verbatim ffmpeg.exe -version output:',
+    "--------------------------------------",
+    $FfmpegVersionOutput.TrimEnd()
+) -join "`r`n"
+Set-Content -Path (Join-Path $DistPath "FFMPEG-BUILD-INFO.txt") -Value $BuildInfoContent -Encoding UTF8
+
+$ComplianceFiles = @(
+    "LICENSE.txt",
+    "COPYING.GPLv3.txt",
+    "THIRD-PARTY-NOTICES.txt",
+    "FFMPEG-LICENSE-LGPL.txt",
+    "FFMPEG-BUILD-INFO.txt"
+)
+foreach ($cf in $ComplianceFiles) {
+    $cfPath = Join-Path $DistPath $cf
+    if (-not (Test-Path $cfPath)) {
+        throw "Missing required license compliance file: $cfPath"
+    }
+}
+Write-Host "Bundled all $($ComplianceFiles.Count) LGPL/third-party compliance files"
+
 # Create portable zip archive
 $ZipOut = Join-Path $RepoRoot "CasterSoundboard-$Version-win64-portable.zip"
 if (Test-Path $ZipOut) {

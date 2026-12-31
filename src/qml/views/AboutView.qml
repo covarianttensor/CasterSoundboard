@@ -1073,6 +1073,116 @@ Item {
                         }
                     }
                 }
+
+                // 7. Open-Source Licenses & Third-Party Notices Card
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: licensesCardCol.implicitHeight + 32
+                    color: "#1E2023"
+                    radius: 10
+                    border.color: "#2C3035"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: licensesCardCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        RowLayout {
+                            spacing: 8
+                            Text { text: "⚖️"; font.pixelSize: 18 }
+                            Text {
+                                text: qsTr("Open-Source Licenses & Third-Party Notices")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 11
+                            }
+                            Rectangle {
+                                color: "#2B1B4A"
+                                border.color: "#8E2DE2"
+                                border.width: 1
+                                radius: 4
+                                implicitWidth: lgplBadgeText.implicitWidth + 10
+                                implicitHeight: 18
+                                Text {
+                                    id: lgplBadgeText
+                                    anchors.centerIn: parent
+                                    text: "LGPL-3.0"
+                                    color: "#E0C3FC"
+                                    font.bold: true
+                                    font.pointSize: 7.5
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("• Caster Soundboard — GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later).\n• Qt 6 — LGPL-3.0 (dynamically linked unmodified runtime libraries).\n• FFmpeg — LGPL-3.0 shared libraries & ffmpeg CLI (compiled without GPL or nonfree components).")
+                            color: "#D1D5DB"
+                            font.pointSize: 8.8
+                            lineHeight: 1.35
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: qsTr("Full license texts (LICENSE.txt, COPYING.GPLv3.txt, FFMPEG-LICENSE-LGPL.txt), build flags (FFMPEG-BUILD-INFO.txt), and source offers are bundled in THIRD-PARTY-NOTICES.txt with Windows portable releases and in the project repository.")
+                            color: "#8E95A0"
+                            font.pointSize: 8.2
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        RowLayout {
+                            spacing: 10
+                            Layout.topMargin: 2
+
+                            Button {
+                                id: ffmpegSiteBtn
+                                implicitHeight: 30
+                                background: Rectangle {
+                                    color: ffmpegSiteBtn.hovered ? "#2D3436" : "#24282E"
+                                    radius: 6
+                                    border.color: "#3A3F47"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    text: qsTr("FFmpeg (ffmpeg.org)")
+                                    color: "#00D2FF"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    leftPadding: 10
+                                    rightPadding: 10
+                                }
+                                onClicked: Qt.openUrlExternally("https://ffmpeg.org/")
+                            }
+
+                            Button {
+                                id: qtLicenseBtn
+                                implicitHeight: 30
+                                background: Rectangle {
+                                    color: qtLicenseBtn.hovered ? "#2D3436" : "#24282E"
+                                    radius: 6
+                                    border.color: "#3A3F47"
+                                    border.width: 1
+                                }
+                                contentItem: Text {
+                                    text: qsTr("Qt Licensing")
+                                    color: "#6EE7B7"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    leftPadding: 10
+                                    rightPadding: 10
+                                }
+                                onClicked: Qt.openUrlExternally("https://www.qt.io/licensing/")
+                            }
+                        }
+                    }
+                }
             }
         }
     }

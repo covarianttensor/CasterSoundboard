@@ -1,0 +1,94 @@
+Caster Soundboard — Third-Party Notices & License Compliance
+================================================================
+
+This package bundles Caster Soundboard together with dynamically linked
+open-source libraries and utilities. License texts referenced below are
+distributed alongside this file in the same directory:
+
+  - LICENSE.txt             GNU Lesser General Public License v3.0 (LGPL-3.0)
+  - COPYING.GPLv3.txt       GNU General Public License v3.0 (GPL-3.0)
+  - FFMPEG-LICENSE-LGPL.txt FFmpeg LGPL v3.0 license text
+  - FFMPEG-BUILD-INFO.txt   Exact ffmpeg.exe -version output & build URL
+
+--------------------------------------------------------------------------------
+1. Caster Soundboard
+--------------------------------------------------------------------------------
+License:   GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)
+Copyright: Caster Soundboard contributors
+Website:   https://github.com/covarianttensor/CasterSoundboard
+Source:    https://github.com/covarianttensor/CasterSoundboard
+
+The full text of LGPL-3.0 is provided in LICENSE.txt, and the accompanying
+GPL-3.0 text incorporated by reference is provided in COPYING.GPLv3.txt.
+
+--------------------------------------------------------------------------------
+2. Qt 6 (Qt 6.8 LTS)
+--------------------------------------------------------------------------------
+License:   GNU Lesser General Public License v3.0 (LGPL-3.0)
+Copyright: The Qt Company Ltd. and other contributors
+Website:   https://www.qt.io/licensing/
+Source:    https://download.qt.io/official_releases/qt/6.8/
+           https://code.qt.io/
+
+Unmodified Qt 6 runtime libraries (Qt6*.dll) and QML/platform/multimedia
+plugins are dynamically linked with Caster Soundboard and may be replaced
+with compatible user-modified versions as permitted by LGPL-3.0.
+
+--------------------------------------------------------------------------------
+3. FFmpeg (LGPL-3.0 Shared Build)
+--------------------------------------------------------------------------------
+Version:   n7.1.5-12-g1fdbca85aa-20260731 (or see FFMPEG-BUILD-INFO.txt)
+License:   GNU Lesser General Public License v3.0 (LGPL-3.0)
+Copyright: The FFmpeg developers
+Website:   https://ffmpeg.org/
+Source:    https://git.ffmpeg.org/ffmpeg.git  (branch n7.1.5, commit 1fdbca85aa)
+Recipes:   https://github.com/BtbN/FFmpeg-Builds  (release autobuild-2026-07-31-14-10)
+
+This distribution includes the unmodified LGPL shared build of FFmpeg
+compiled with --enable-version3 --enable-shared and WITHOUT --enable-gpl or
+--enable-nonfree. Included binaries:
+  - ffmpeg.exe (invoked as a separate subprocess)
+  - avcodec-61.dll, avformat-61.dll, avutil-59.dll, avdevice-61.dll,
+    avfilter-10.dll, swscale-8.dll, swresample-5.dll
+
+These shared DLLs are dynamically loaded and may be replaced with compatible
+user-built LGPL versions. See FFMPEG-BUILD-INFO.txt for the verbatim
+`ffmpeg.exe -version` configuration flags and download URL used for this
+package, and FFMPEG-LICENSE-LGPL.txt + COPYING.GPLv3.txt for full license
+texts.
+
+The BtbN LGPL shared build also incorporates permissive and LGPL-licensed
+third-party codec/media libraries (such as dav1d, libopus, libvorbis,
+libvpx, libaom, libmp3lame, libopenh264, libwebp, zlib, freetype, harfbuzz,
+and libsoxr). Their exact inclusion flags are recorded in
+FFMPEG-BUILD-INFO.txt, and their respective build recipes and license
+notices are maintained in https://github.com/BtbN/FFmpeg-Builds.
+
+Patent notice: Software license compliance under LGPL-3.0 covers copyright
+only and does not grant patent licenses for third-party media codecs. See
+https://www.ffmpeg.org/legal.html for details.
+
+--------------------------------------------------------------------------------
+4. Microsoft Visual C++ Redistributable Runtime
+--------------------------------------------------------------------------------
+Where Visual C++ runtime DLLs are deployed alongside the executable, they
+are redistributed in accordance with the Microsoft Visual Studio License
+Terms.
+
+--------------------------------------------------------------------------------
+5. Corresponding Source Offer (LGPL-3.0 Section 6)
+--------------------------------------------------------------------------------
+The complete source code for Caster Soundboard, along with pinned upstream
+version references and build scripts for Qt 6 and FFmpeg, is publicly
+available at:
+
+  https://github.com/covarianttensor/CasterSoundboard
+
+If any upstream archive listed above becomes unavailable, the Corresponding
+Source for the exact binaries distributed in this package will be made
+available upon request via:
+
+  https://github.com/covarianttensor/CasterSoundboard/issues
+
+for at least three (3) years from the date of distribution, at no charge
+beyond the cost of physical conveyance if applicable.
