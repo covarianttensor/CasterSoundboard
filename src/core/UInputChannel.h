@@ -29,6 +29,8 @@ public:
         DirectEvdev // nativeScanCode is raw evdev code
     };
 
+    static constexpr quintptr kSyntheticInputExtraInfo = 0x43415354u; // "CAST"
+
     static int keyCodeFromName(const QString &name);
     static QString nameFromKeyCode(int code);
     static QString nameFromQtKey(int qtKey, quint32 nativeScanCode = 0, ScanCodeConvention convention = ScanCodeConvention::Auto);

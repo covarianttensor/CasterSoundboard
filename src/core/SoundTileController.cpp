@@ -11,6 +11,15 @@
 #include <QtMath>
 #include <QDebug>
 #include <cmath>
+#ifdef Q_OS_WIN
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 QString findFfmpegExecutable()
@@ -415,6 +424,11 @@ void SoundTileController::updateWaveform()
         }
         if (!ffmpegBin.isEmpty()) {
             QProcess proc;
+#ifdef Q_OS_WIN
+            proc.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
+                args->flags |= CREATE_NO_WINDOW;
+            });
+#endif
             proc.start(ffmpegBin, ffmpegArgs);
             if (proc.waitForFinished(5000)) {
                 QByteArray pcmData = proc.readAllStandardOutput();
@@ -809,6 +823,11 @@ void SoundTileController::analyzeLoudness()
         }
     });
 
+#ifdef Q_OS_WIN
+    proc->setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
+        args->flags |= CREATE_NO_WINDOW;
+    });
+#endif
     proc->start(ffmpegBin, ffmpegArgs);
 }
 

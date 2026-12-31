@@ -88,6 +88,9 @@ private:
     void registerTray();
     void unregisterTray();
     void bumpMenuRevision();
+#ifdef Q_OS_WIN
+    void updateWin32Tooltip();
+#endif
 
     bool m_trayEnabled{true};
     bool m_closeToTray{false};
@@ -105,6 +108,13 @@ private:
     QDBusServiceWatcher *m_watcher{nullptr};
     QObject *m_sniAdaptor{nullptr};
     QObject *m_menuAdaptor{nullptr};
+#endif
+
+#ifdef Q_OS_WIN
+    void *m_winHwnd{nullptr};
+    void *m_winIcon{nullptr};
+    quint32 m_taskbarCreatedMsg{0};
+    bool m_winIconAdded{false};
 #endif
 };
 

@@ -9,6 +9,15 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QSysInfo>
+#ifdef Q_OS_WIN
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 bool isFlatpakSandbox()
@@ -47,6 +56,11 @@ bool runDiagnosticCommand(const QString &program,
 
     QProcess proc;
     proc.setProcessChannelMode(QProcess::MergedChannels);
+#ifdef Q_OS_WIN
+    proc.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments *args) {
+        args->flags |= CREATE_NO_WINDOW;
+    });
+#endif
     proc.start(execPath, finalArgs);
     if (!proc.waitForStarted(timeoutMs)) {
         return false;

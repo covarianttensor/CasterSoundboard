@@ -2,13 +2,24 @@
 #include <QSignalSpy>
 #include <QImage>
 #include <QSettings>
+#include <QTemporaryDir>
+#include "TestSettingsIsolation.h"
 #include "SystemTrayController.h"
 
 class TestSystemTray : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_settingsDir.isValid());
+        isolateTestSettings(m_settingsDir.path());
+    }
+
     void testImageArgb32BigEndianConversion()
     {
         QImage img(2, 1, QImage::Format_ARGB32);

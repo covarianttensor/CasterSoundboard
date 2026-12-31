@@ -246,10 +246,31 @@ Item {
                             spacing: 12
                             CheckBox {
                                 id: autoStartCheck
+                                leftPadding: 0
+                                rightPadding: 0
                                 checked: typeof oscController !== "undefined" ? oscController.autoStart : false
                                 onToggled: {
                                     if (typeof oscController !== "undefined") {
                                         oscController.autoStart = checked;
+                                    }
+                                }
+                                indicator: Rectangle {
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    x: autoStartCheck.leftPadding
+                                    y: autoStartCheck.height / 2 - height / 2
+                                    radius: 4
+                                    color: autoStartCheck.checked ? "#8E2DE2" : "#181A1D"
+                                    border.color: autoStartCheck.checked ? "#A855F7" : (autoStartCheck.hovered ? "#6B7280" : "#454B54")
+                                    border.width: 1.5
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "✓"
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                        font.pixelSize: 12
+                                        visible: autoStartCheck.checked
                                     }
                                 }
                             }
@@ -275,10 +296,31 @@ Item {
                             spacing: 12
                             CheckBox {
                                 id: feedbackCheck
+                                leftPadding: 0
+                                rightPadding: 0
                                 checked: typeof oscController !== "undefined" ? oscController.feedbackEnabled : true
                                 onToggled: {
                                     if (typeof oscController !== "undefined") {
                                         oscController.feedbackEnabled = checked;
+                                    }
+                                }
+                                indicator: Rectangle {
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    x: feedbackCheck.leftPadding
+                                    y: feedbackCheck.height / 2 - height / 2
+                                    radius: 4
+                                    color: feedbackCheck.checked ? "#8E2DE2" : "#181A1D"
+                                    border.color: feedbackCheck.checked ? "#A855F7" : (feedbackCheck.hovered ? "#6B7280" : "#454B54")
+                                    border.width: 1.5
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "✓"
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                        font.pixelSize: 12
+                                        visible: feedbackCheck.checked
                                     }
                                 }
                             }

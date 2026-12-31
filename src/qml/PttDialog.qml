@@ -540,11 +540,32 @@ Dialog {
                         id: modePttRadio
                         text: qsTr("Push-To-Talk (Hold Key)")
                         ButtonGroup.group: modeGroup
+                        leftPadding: 0
+                        spacing: 8
+                        indicator: Rectangle {
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            x: modePttRadio.leftPadding
+                            y: modePttRadio.height / 2 - height / 2
+                            radius: 9
+                            color: "#181A1D"
+                            border.color: modePttRadio.checked ? "#A855F7" : (modePttRadio.hovered ? "#6B7280" : "#454B54")
+                            border.width: 1.5
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: "#8E2DE2"
+                                visible: modePttRadio.checked
+                            }
+                        }
                         contentItem: Text {
                             text: parent.text
                             color: parent.checked ? "#FFFFFF" : "#AAAAAA"
                             font.bold: parent.checked
-                            leftPadding: parent.indicator.width + 4
+                            leftPadding: parent.indicator.width + 6
                             verticalAlignment: Text.AlignVCenter
                         }
                         onToggled: root.saveCurrentProfile()
@@ -554,11 +575,32 @@ Dialog {
                         id: modeMuteRadio
                         text: qsTr("Mic Mute Toggle")
                         ButtonGroup.group: modeGroup
+                        leftPadding: 0
+                        spacing: 8
+                        indicator: Rectangle {
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            x: modeMuteRadio.leftPadding
+                            y: modeMuteRadio.height / 2 - height / 2
+                            radius: 9
+                            color: "#181A1D"
+                            border.color: modeMuteRadio.checked ? "#A855F7" : (modeMuteRadio.hovered ? "#6B7280" : "#454B54")
+                            border.width: 1.5
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: "#8E2DE2"
+                                visible: modeMuteRadio.checked
+                            }
+                        }
                         contentItem: Text {
                             text: parent.text
                             color: parent.checked ? "#FFFFFF" : "#AAAAAA"
                             font.bold: parent.checked
-                            leftPadding: parent.indicator.width + 4
+                            leftPadding: parent.indicator.width + 6
                             verticalAlignment: Text.AlignVCenter
                         }
                         onToggled: root.saveCurrentProfile()
@@ -568,11 +610,32 @@ Dialog {
                         id: modeNoneRadio
                         text: qsTr("Disabled")
                         ButtonGroup.group: modeGroup
+                        leftPadding: 0
+                        spacing: 8
+                        indicator: Rectangle {
+                            implicitWidth: 18
+                            implicitHeight: 18
+                            x: modeNoneRadio.leftPadding
+                            y: modeNoneRadio.height / 2 - height / 2
+                            radius: 9
+                            color: "#181A1D"
+                            border.color: modeNoneRadio.checked ? "#A855F7" : (modeNoneRadio.hovered ? "#6B7280" : "#454B54")
+                            border.width: 1.5
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: "#8E2DE2"
+                                visible: modeNoneRadio.checked
+                            }
+                        }
                         contentItem: Text {
                             text: parent.text
                             color: parent.checked ? "#FFFFFF" : "#AAAAAA"
                             font.bold: parent.checked
-                            leftPadding: parent.indicator.width + 4
+                            leftPadding: parent.indicator.width + 6
                             verticalAlignment: Text.AlignVCenter
                         }
                         onToggled: root.saveCurrentProfile()
@@ -794,9 +857,11 @@ Dialog {
                         }
 
                         Text {
-                            text: (projectController && projectController.pttController && projectController.pttController.uinputAvailable)
-                                  ? qsTr("Linux uinput virtual keyboard ready for Push-to-Talk.")
-                                  : qsTr("uinput device not accessible. Key injection requires user access to /dev/uinput.")
+                            text: (projectController && projectController.pttController && projectController.pttController.uinputStatus.length > 0)
+                                  ? projectController.pttController.uinputStatus
+                                  : ((projectController && projectController.pttController && projectController.pttController.uinputAvailable)
+                                     ? qsTr("Linux uinput virtual keyboard ready for Push-to-Talk.")
+                                     : qsTr("uinput device not accessible. Key injection requires user access to /dev/uinput."))
                             color: (projectController && projectController.pttController && projectController.pttController.uinputAvailable) ? "#2ECC71" : "#F39C12"
                             font.pointSize: 8
                             Layout.fillWidth: true

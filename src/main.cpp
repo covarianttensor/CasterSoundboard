@@ -21,6 +21,7 @@
 #include "SoundboardProjectController.h"
 #include "HotkeyManager.h"
 #include "WaylandGlobalShortcuts.h"
+#include "Win32GlobalHotkeys.h"
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -299,6 +300,7 @@ int main(int argc, char *argv[])
     qmlRegisterType<SoundboardProjectController>("CasterCore", 1, 0, "SoundboardProjectController");
     qmlRegisterType<HotkeyManager>("CasterCore", 1, 0, "HotkeyManager");
     qmlRegisterType<WaylandGlobalShortcuts>("CasterCore", 1, 0, "WaylandGlobalShortcuts");
+    qmlRegisterType<Win32GlobalHotkeys>("CasterCore", 1, 0, "Win32GlobalHotkeys");
     qmlRegisterType<SoundboardTabModel>("CasterCore", 1, 0, "SoundboardTabModel");
     qmlRegisterType<SoundboardGridModel>("CasterCore", 1, 0, "SoundboardGridModel");
     qmlRegisterType<SoundTileController>("CasterCore", 1, 0, "SoundTileController");
@@ -319,6 +321,9 @@ int main(int argc, char *argv[])
                              shortcutId,
                              waylandGlobalShortcuts.triggerDescriptionForId(shortcutId));
                      });
+
+    Win32GlobalHotkeys win32GlobalHotkeys;
+    win32GlobalHotkeys.setHotkeyManager(&hotkeyManager);
 
     OscServerController oscController;
     oscController.setProjectController(&projectController);
@@ -470,6 +475,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("projectController", &projectController);
     engine.rootContext()->setContextProperty("hotkeyManager", &hotkeyManager);
     engine.rootContext()->setContextProperty("waylandGlobalShortcuts", &waylandGlobalShortcuts);
+    engine.rootContext()->setContextProperty("win32GlobalHotkeys", &win32GlobalHotkeys);
     engine.rootContext()->setContextProperty("oscController", &oscController);
     engine.rootContext()->setContextProperty("audioRoutingController", &audioRoutingController);
     engine.rootContext()->setContextProperty("audioMeterController", &audioMeterController);
@@ -507,6 +513,9 @@ int main(int argc, char *argv[])
     QTimer::singleShot(0, &waylandGlobalShortcuts, &WaylandGlobalShortcuts::initialize);
 
     const bool skipTrayDbus = headless || parser.isSet(screenshotOption);
+    QTimer::singleShot(0, &win32GlobalHotkeys, [&win32GlobalHotkeys, skipTrayDbus]() {
+        win32GlobalHotkeys.initialize(skipTrayDbus);
+    });
     QTimer::singleShot(0, &systemTrayController, [&systemTrayController, skipTrayDbus, startMinimized, &engine]() {
         systemTrayController.initialize(skipTrayDbus);
         if (startMinimized && !systemTrayController.isAvailable() && !engine.rootObjects().isEmpty()) {

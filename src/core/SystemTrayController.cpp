@@ -4,6 +4,19 @@
 #include <QGuiApplication>
 #include <QSettings>
 #include <QDebug>
+#include <QMetaObject>
+
+#ifdef Q_OS_WIN
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#include <cwchar>
+#endif
 
 #ifdef CASTER_HAS_QTDBUS
 #include <QDBusAbstractAdaptor>
@@ -382,6 +395,148 @@ private:
 };
 #endif // CASTER_HAS_QTDBUS
 
+#ifdef Q_OS_WIN
+namespace {
+
+constexpr UINT kWinTrayCallbackMsg = WM_APP + 101;
+constexpr UINT kWinTrayIconId = 1;
+constexpr const wchar_t *kWinTrayWindowClass = L"CasterSoundboardTrayWnd";
+
+QString formatWinTrayTooltip(const SystemTrayController *controller)
+{
+    if (!controller) {
+        return QStringLiteral("Caster Soundboard");
+    }
+    const QString ducking = controller->isDuckingActive()
+        ? QStringLiteral("Ducking: ON")
+        : QStringLiteral("Ducking: OFF");
+    const QString hotkeys = controller->isHotkeysMuted()
+        ? QStringLiteral("Hotkeys: Muted")
+        : QStringLiteral("Hotkeys: Active");
+    return QStringLiteral("Caster Soundboard | %1 | %2").arg(ducking, hotkeys);
+}
+
+void fillWinNotifyData(NOTIFYICONDATAW &nid, HWND hwnd, HICON icon, const QString &tooltip)
+{
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(NOTIFYICONDATAW);
+    nid.hWnd = hwnd;
+    nid.uID = kWinTrayIconId;
+    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    nid.uCallbackMessage = kWinTrayCallbackMsg;
+    nid.hIcon = icon;
+    const std::wstring wtip = tooltip.left(127).toStdWString();
+    wcsncpy_s(nid.szTip, wtip.c_str(), _TRUNCATE);
+}
+
+LRESULT CALLBACK winTrayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+    auto *controller = reinterpret_cast<SystemTrayController *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (msg == WM_NCCREATE) {
+        auto *cs = reinterpret_cast<CREATESTRUCTW *>(lParam);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
+        return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+    if (controller) {
+        static const UINT s_taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
+        if (msg == s_taskbarCreatedMsg && controller->trayEnabled() && controller->isAvailable()) {
+            HANDLE loaded = LoadImageW(GetModuleHandleW(nullptr),
+                                       L"IDI_ICON1",
+                                       IMAGE_ICON,
+                                       GetSystemMetrics(SM_CXSMICON),
+                                       GetSystemMetrics(SM_CYSMICON),
+                                       LR_DEFAULTCOLOR | LR_SHARED);
+            HICON icon = loaded
+                ? static_cast<HICON>(loaded)
+                : LoadIconW(nullptr, IDI_APPLICATION);
+            NOTIFYICONDATAW nid{};
+            fillWinNotifyData(nid, hwnd, icon, formatWinTrayTooltip(controller));
+            Shell_NotifyIconW(NIM_ADD, &nid);
+            return 0;
+        }
+
+        if (msg == kWinTrayCallbackMsg) {
+            switch (lParam) {
+            case WM_LBUTTONUP:
+            case WM_LBUTTONDBLCLK:
+                QMetaObject::invokeMethod(controller, "activateRequested", Qt::QueuedConnection);
+                return 0;
+            case WM_MBUTTONUP:
+                QMetaObject::invokeMethod(controller, "toggleMuteHotkeysRequested", Qt::QueuedConnection);
+                return 0;
+            case WM_RBUTTONUP:
+            case WM_CONTEXTMENU: {
+                HMENU menu = CreatePopupMenu();
+                if (!menu) {
+                    return 0;
+                }
+                const wchar_t *showHideLabel = controller->isWindowVisible()
+                    ? L"Hide Window"
+                    : L"Show Window";
+                AppendMenuW(menu, MF_STRING, SystemTrayController::MenuShowHide, showHideLabel);
+                AppendMenuW(menu, MF_STRING, SystemTrayController::MenuStopAll, L"Stop All Sounds (Panic)");
+                AppendMenuW(menu,
+                            MF_STRING | (controller->isDuckingActive() ? MF_CHECKED : MF_UNCHECKED),
+                            SystemTrayController::MenuToggleDucking,
+                            L"Audio Ducking");
+                AppendMenuW(menu,
+                            MF_STRING | (controller->isHotkeysMuted() ? MF_CHECKED : MF_UNCHECKED),
+                            SystemTrayController::MenuMuteHotkeys,
+                            L"Mute Hotkeys");
+                AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+                AppendMenuW(menu, MF_STRING, SystemTrayController::MenuQuit, L"Quit Caster Soundboard");
+
+                POINT pt{};
+                GetCursorPos(&pt);
+                SetForegroundWindow(hwnd);
+                const UINT cmd = TrackPopupMenu(menu,
+                                                TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
+                                                pt.x,
+                                                pt.y,
+                                                0,
+                                                hwnd,
+                                                nullptr);
+                PostMessageW(hwnd, WM_NULL, 0, 0);
+                DestroyMenu(menu);
+
+                if (cmd > 0) {
+                    controller->handleMenuEvent(static_cast<int>(cmd));
+                }
+                return 0;
+            }
+            default:
+                break;
+            }
+        }
+    }
+
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+bool ensureWinTrayWindowClassRegistered()
+{
+    static bool s_registered = false;
+    if (s_registered) {
+        return true;
+    }
+
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(WNDCLASSEXW);
+    wc.lpfnWndProc = &winTrayWndProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = kWinTrayWindowClass;
+
+    if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
+        s_registered = true;
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+#endif // Q_OS_WIN
+
 SystemTrayController::SystemTrayController(QObject *parent)
     : QObject(parent)
 {
@@ -444,6 +599,9 @@ void SystemTrayController::setIsWindowVisible(bool visible)
     m_isWindowVisible = visible;
     emit stateChanged();
     bumpMenuRevision();
+#ifdef Q_OS_WIN
+    updateWin32Tooltip();
+#endif
 }
 
 void SystemTrayController::setIsDuckingActive(bool active)
@@ -454,6 +612,9 @@ void SystemTrayController::setIsDuckingActive(bool active)
     m_isDuckingActive = active;
     emit stateChanged();
     bumpMenuRevision();
+#ifdef Q_OS_WIN
+    updateWin32Tooltip();
+#endif
 }
 
 void SystemTrayController::setIsHotkeysMuted(bool muted)
@@ -464,6 +625,9 @@ void SystemTrayController::setIsHotkeysMuted(bool muted)
     m_isHotkeysMuted = muted;
     emit stateChanged();
     bumpMenuRevision();
+#ifdef Q_OS_WIN
+    updateWin32Tooltip();
+#endif
 }
 
 void SystemTrayController::bumpMenuRevision()
@@ -552,12 +716,18 @@ void SystemTrayController::initialize(bool headless)
     if (m_trayEnabled) {
         registerTray();
     }
+#elif defined(Q_OS_WIN)
+    if (m_trayEnabled) {
+        registerTray();
+    }
 #endif
 }
 
 void SystemTrayController::shutdown()
 {
 #ifdef CASTER_HAS_QTDBUS
+    unregisterTray();
+#elif defined(Q_OS_WIN)
     unregisterTray();
 #endif
 }
@@ -646,8 +816,81 @@ void SystemTrayController::registerTray()
         m_isAvailable = ok;
         emit availabilityChanged();
     }
+#elif defined(Q_OS_WIN)
+    if (m_headless || !m_trayEnabled) {
+        return;
+    }
+    if (!ensureWinTrayWindowClassRegistered()) {
+        qWarning() << "[SystemTray] Failed to register Win32 tray window class (err=" << GetLastError() << ")";
+        return;
+    }
+    if (m_taskbarCreatedMsg == 0) {
+        m_taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
+    }
+    if (!m_winHwnd) {
+        // Use a hidden top-level window (nullptr parent, NOT HWND_MESSAGE) so we receive TaskbarCreated.
+        HWND hwnd = CreateWindowExW(
+            0,
+            kWinTrayWindowClass,
+            L"CasterSoundboardTray",
+            WS_OVERLAPPED,
+            0, 0, 0, 0,
+            nullptr,
+            nullptr,
+            GetModuleHandleW(nullptr),
+            this);
+        if (!hwnd) {
+            qWarning() << "[SystemTray] Failed to create Win32 tray helper window (err=" << GetLastError() << ")";
+            return;
+        }
+        m_winHwnd = hwnd;
+    }
+    if (!m_winIcon) {
+        HANDLE loaded = LoadImageW(GetModuleHandleW(nullptr),
+                                   L"IDI_ICON1",
+                                   IMAGE_ICON,
+                                   GetSystemMetrics(SM_CXSMICON),
+                                   GetSystemMetrics(SM_CYSMICON),
+                                   LR_DEFAULTCOLOR);
+        if (loaded) {
+            m_winIcon = loaded;
+        } else {
+            m_winIcon = LoadIconW(nullptr, IDI_APPLICATION);
+        }
+    }
+    if (!m_winIconAdded) {
+        NOTIFYICONDATAW nid{};
+        fillWinNotifyData(nid,
+                          static_cast<HWND>(m_winHwnd),
+                          static_cast<HICON>(m_winIcon),
+                          formatWinTrayTooltip(this));
+        const BOOL ok = Shell_NotifyIconW(NIM_ADD, &nid);
+        if (!ok) {
+            qWarning() << "[SystemTray] Shell_NotifyIconW(NIM_ADD) failed (err=" << GetLastError() << ")";
+        }
+        m_winIconAdded = (ok != FALSE);
+        if (m_isAvailable != m_winIconAdded) {
+            m_isAvailable = m_winIconAdded;
+            emit availabilityChanged();
+        }
+    }
 #endif
 }
+
+#ifdef Q_OS_WIN
+void SystemTrayController::updateWin32Tooltip()
+{
+    if (!m_winIconAdded || !m_winHwnd) {
+        return;
+    }
+    NOTIFYICONDATAW nid{};
+    fillWinNotifyData(nid,
+                      static_cast<HWND>(m_winHwnd),
+                      static_cast<HICON>(m_winIcon),
+                      formatWinTrayTooltip(this));
+    Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+#endif
 
 void SystemTrayController::unregisterTray()
 {
@@ -663,6 +906,27 @@ void SystemTrayController::unregisterTray()
             bus.unregisterService(m_serviceName);
             m_serviceName.clear();
         }
+    }
+    if (m_isAvailable) {
+        m_isAvailable = false;
+        emit availabilityChanged();
+    }
+#elif defined(Q_OS_WIN)
+    if (m_winIconAdded && m_winHwnd) {
+        NOTIFYICONDATAW nid{};
+        nid.cbSize = sizeof(NOTIFYICONDATAW);
+        nid.hWnd = static_cast<HWND>(m_winHwnd);
+        nid.uID = kWinTrayIconId;
+        Shell_NotifyIconW(NIM_DELETE, &nid);
+        m_winIconAdded = false;
+    }
+    if (m_winIcon) {
+        DestroyIcon(static_cast<HICON>(m_winIcon));
+        m_winIcon = nullptr;
+    }
+    if (m_winHwnd) {
+        DestroyWindow(static_cast<HWND>(m_winHwnd));
+        m_winHwnd = nullptr;
     }
     if (m_isAvailable) {
         m_isAvailable = false;

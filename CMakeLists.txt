@@ -78,6 +78,8 @@ set(CORE_SOURCES
     src/core/HotkeyManager.cpp
     src/core/WaylandGlobalShortcuts.h
     src/core/WaylandGlobalShortcuts.cpp
+    src/core/Win32GlobalHotkeys.h
+    src/core/Win32GlobalHotkeys.cpp
     src/core/SystemTrayController.h
     src/core/SystemTrayController.cpp
     src/core/SystemDiagnostics.h
@@ -142,7 +144,7 @@ if(TARGET Qt6::DBus)
 endif()
 
 if(WIN32)
-    target_link_libraries(CasterCore PRIVATE dxgi d3d11)
+    target_link_libraries(CasterCore PRIVATE dxgi d3d11 shell32 user32)
 endif()
 
 # -------------------------------------------------------------
@@ -267,7 +269,7 @@ if(BUILD_TESTING)
         add_dependencies(${test_name} generate_version_header)
         add_test(NAME ${test_name} COMMAND ${test_name})
         set_tests_properties(${test_name} PROPERTIES
-            ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test_config/${test_name}"
+            ENVIRONMENT "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test_config/${test_name};CASTER_DISABLE_SYNTHETIC_INPUT=1"
         )
     endfunction()
 

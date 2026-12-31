@@ -68,7 +68,10 @@ Item {
         var muteStr = (typeof hotkeyManager !== "undefined" && hotkeyManager.isMuted) ? "Muted" : "Active";
         lines.push("- **Hotkeys:** " + scopeStr + " · " + muteStr);
 
-        if (typeof waylandGlobalShortcuts !== "undefined") {
+        if (Qt.platform.os === "windows") {
+            var winHkStr = (typeof win32GlobalHotkeys !== "undefined") ? win32GlobalHotkeys.statusText : "Unavailable";
+            lines.push("- **Windows Global Hotkeys:** " + winHkStr);
+        } else if (typeof waylandGlobalShortcuts !== "undefined") {
             var wlLine = waylandGlobalShortcuts.statusText
                          + " · " + waylandGlobalShortcuts.boundShortcutCount + " registered"
                          + " · Bank Slots: " + (waylandGlobalShortcuts.exposeBankSlots ? "On" : "Off")
@@ -79,8 +82,10 @@ Item {
         }
 
         var pttCount = (typeof projectController !== "undefined" && projectController.pttController) ? projectController.pttController.count : 0;
-        var uinputStr = (typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputAvailable) ? "Ready (/dev/uinput)" : "Fallback / User Mode";
-        lines.push("- **PTT:** " + pttCount + " profile(s) · uinput Driver: " + uinputStr);
+        var pttDriverStr = (typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputStatus && projectController.pttController.uinputStatus.length > 0)
+                           ? projectController.pttController.uinputStatus
+                           : ((typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputAvailable) ? "Ready (/dev/uinput)" : "Fallback / User Mode");
+        lines.push("- **PTT:** " + pttCount + " profile(s) · Driver: " + pttDriverStr);
 
         var projPath = "Unsaved Project (Memory)";
         if (typeof projectController !== "undefined" && projectController.filePath.length > 0) {
@@ -578,9 +583,11 @@ Item {
                             }
                             InfoRow {
                                 label: qsTr("PTT Automation Driver:")
-                                value: (typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputAvailable)
-                                       ? qsTr("✓ Ready (/dev/uinput virtual keyboard)")
-                                       : qsTr("Simulated / User-mode key injector")
+                                value: (typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputStatus && projectController.pttController.uinputStatus.length > 0)
+                                       ? ((projectController.pttController.uinputAvailable ? "✓ " : "") + projectController.pttController.uinputStatus)
+                                       : ((typeof projectController !== "undefined" && projectController.pttController && projectController.pttController.uinputAvailable)
+                                          ? qsTr("✓ Ready (/dev/uinput virtual keyboard)")
+                                          : qsTr("Simulated / User-mode key injector"))
                             }
                             InfoRow {
                                 label: qsTr("Voice-Over Ducking:")

@@ -4,8 +4,10 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include "TestSettingsIsolation.h"
 #include "HotkeyManager.h"
 #include "WaylandGlobalShortcuts.h"
+#include "Win32GlobalHotkeys.h"
 #include "SoundTileController.h"
 #include "SoundboardProjectController.h"
 #include "SoundboardGridModel.h"
@@ -21,9 +23,8 @@ private:
 private slots:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_settingsDir.isValid());
-        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+        isolateTestSettings(m_settingsDir.path());
     }
 
     void init()
@@ -719,6 +720,59 @@ private slots:
         for (const QString &id : unhotkeyedIds) {
             QVERIFY2(!specIds.contains(id), qPrintable(QStringLiteral("Unexpected un-hotkeyed tile beyond cap: ") + id));
         }
+    }
+
+    void testWin32GlobalHotkeysConversionsAndDispatch()
+    {
+        // VK <-> Qt key round-trips
+        QCOMPARE(Win32GlobalHotkeys::vkToQtKey('A'), static_cast<int>(Qt::Key_A));
+        QCOMPARE(Win32GlobalHotkeys::qtKeyToVk(Qt::Key_A), static_cast<quint32>('A'));
+        QCOMPARE(Win32GlobalHotkeys::vkToQtKey(0x70), static_cast<int>(Qt::Key_F1));
+        QCOMPARE(Win32GlobalHotkeys::qtKeyToVk(Qt::Key_F1), 0x70u);
+        QCOMPARE(Win32GlobalHotkeys::vkToQtKey(0x7C), static_cast<int>(Qt::Key_F13));
+        QCOMPARE(Win32GlobalHotkeys::qtKeyToVk(Qt::Key_F13), 0x7Cu);
+        QCOMPARE(Win32GlobalHotkeys::vkToQtKey(0x20), static_cast<int>(Qt::Key_Space));
+        QCOMPARE(Win32GlobalHotkeys::qtKeyToVk(Qt::Key_Space), 0x20u);
+
+        // QKeySequence <-> packed combo round-trip
+        const QKeySequence ctrlShiftF13(QStringLiteral("Ctrl+Shift+F13"));
+        const quint64 packed = Win32GlobalHotkeys::keySequenceToWin32Combo(ctrlShiftF13);
+        QVERIFY(packed != 0);
+        QCOMPARE(packed, Win32GlobalHotkeys::packCombo(0x7Cu, Win32GlobalHotkeys::kModCtrl | Win32GlobalHotkeys::kModShift));
+        QCOMPARE(Win32GlobalHotkeys::win32ComboToKeySequence(0x7Cu, Win32GlobalHotkeys::kModCtrl | Win32GlobalHotkeys::kModShift), ctrlShiftF13);
+        QCOMPARE(Win32GlobalHotkeys::keySequenceToWin32Combo(QKeySequence()), quint64(0));
+
+        // HotkeyManager::handleGlobalKeySequence dispatches tile & unmutes via muteHotkeysHotkey
+        SoundboardProjectController project;
+        SoundboardGridModel *grid = project.tabModel()->gridModelAt(0);
+        SoundTileController *tile = grid->appendTile();
+        tile->setFilePath(QStringLiteral("/dummy/win_global.wav"));
+        tile->setHotkey(QStringLiteral("F13"));
+        project.setMuteHotkeysHotkey(QStringLiteral("Ctrl+M"));
+
+        HotkeyManager manager;
+        manager.monitorProject(&project);
+        QVERIFY(manager.activeGlobalKeySequences().contains(QKeySequence(QStringLiteral("F13"))));
+        QVERIFY(manager.activeGlobalKeySequences().contains(QKeySequence(QStringLiteral("Ctrl+M"))));
+
+        QSignalSpy tileSpy(&manager, &HotkeyManager::hotkeyTriggered);
+        QVERIFY(manager.handleGlobalKeySequence(QKeySequence(QStringLiteral("F13"))));
+        QCOMPARE(tileSpy.count(), 1);
+
+        // Mute via global hotkey blocks tiles, but pressing mute hotkey again unmutes
+        QVERIFY(manager.handleGlobalKeySequence(QKeySequence(QStringLiteral("Ctrl+M"))));
+        QCOMPARE(manager.isMuted(), true);
+        QVERIFY(!manager.handleGlobalKeySequence(QKeySequence(QStringLiteral("F13"))));
+        QCOMPARE(tileSpy.count(), 1);
+        QVERIFY(manager.handleGlobalKeySequence(QKeySequence(QStringLiteral("Ctrl+M"))));
+        QCOMPARE(manager.isMuted(), false);
+        QVERIFY(manager.handleGlobalKeySequence(QKeySequence(QStringLiteral("F13"))));
+        QCOMPARE(tileSpy.count(), 2);
+
+        // Win32GlobalHotkeys tracks watched combos from HotkeyManager
+        Win32GlobalHotkeys hook;
+        hook.setHotkeyManager(&manager);
+        QVERIFY(hook.registeredCount() >= 2);
     }
 };
 

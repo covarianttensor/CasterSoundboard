@@ -3,6 +3,7 @@
 #include <QStandardPaths>
 #include <QDataStream>
 #include <QSettings>
+#include "TestSettingsIsolation.h"
 #include "SoundboardProjectController.h"
 #include "SystemDiagnostics.h"
 #include "VideoDecodeConfig.h"
@@ -21,9 +22,8 @@ private:
 private slots:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_settingsDir.isValid());
-        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+        isolateTestSettings(m_settingsDir.path());
     }
 
     void init()

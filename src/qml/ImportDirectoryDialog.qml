@@ -255,13 +255,34 @@ Dialog {
             id: recursiveCheck
             checked: true
             Layout.fillWidth: true
+            leftPadding: 0
+            spacing: 8
             text: qsTr("Include subdirectories (recursive scan)")
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: recursiveCheck.leftPadding
+                y: recursiveCheck.height / 2 - height / 2
+                radius: 4
+                color: recursiveCheck.checked ? "#8E2DE2" : "#181A1D"
+                border.color: recursiveCheck.checked ? "#A855F7" : (recursiveCheck.hovered ? "#6B7280" : "#454B54")
+                border.width: 1.5
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "✓"
+                    color: "#FFFFFF"
+                    font.bold: true
+                    font.pixelSize: 12
+                    visible: recursiveCheck.checked
+                }
+            }
             contentItem: Text {
                 text: recursiveCheck.text
                 color: "#E2E8F0"
                 font.pointSize: 9.5
                 verticalAlignment: Text.AlignVCenter
-                leftPadding: recursiveCheck.indicator.width + 8
+                leftPadding: recursiveCheck.indicator.width + recursiveCheck.spacing
             }
             onCheckedChanged: root.updateFileCount()
         }

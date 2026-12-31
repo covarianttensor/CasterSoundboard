@@ -12,6 +12,14 @@
 #include <unistd.h>
 #include <linux/uinput.h>
 #include <linux/input-event-codes.h>
+#elif defined(Q_OS_WIN)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 
 namespace {
@@ -163,6 +171,133 @@ void UInputChannel::initKeyMaps()
     addKey("KEY_F22", KEY_F22);
     addKey("KEY_F23", KEY_F23);
     addKey("KEY_F24", KEY_F24);
+#elif defined(Q_OS_WIN)
+    auto addKey = [](const QString &name, int vkCode) {
+        s_nameToCode.insert(name, vkCode);
+        if (!s_codeToName.contains(vkCode)) {
+            s_codeToName.insert(vkCode, name);
+        }
+    };
+
+    addKey("KEY_ESC", VK_ESCAPE);
+    addKey("KEY_1", '1');
+    addKey("KEY_2", '2');
+    addKey("KEY_3", '3');
+    addKey("KEY_4", '4');
+    addKey("KEY_5", '5');
+    addKey("KEY_6", '6');
+    addKey("KEY_7", '7');
+    addKey("KEY_8", '8');
+    addKey("KEY_9", '9');
+    addKey("KEY_0", '0');
+    addKey("KEY_MINUS", VK_OEM_MINUS);
+    addKey("KEY_EQUAL", VK_OEM_PLUS);
+    addKey("KEY_BACKSPACE", VK_BACK);
+    addKey("KEY_TAB", VK_TAB);
+    addKey("KEY_Q", 'Q');
+    addKey("KEY_W", 'W');
+    addKey("KEY_E", 'E');
+    addKey("KEY_R", 'R');
+    addKey("KEY_T", 'T');
+    addKey("KEY_Y", 'Y');
+    addKey("KEY_U", 'U');
+    addKey("KEY_I", 'I');
+    addKey("KEY_O", 'O');
+    addKey("KEY_P", 'P');
+    addKey("KEY_LEFTBRACE", VK_OEM_4);
+    addKey("KEY_RIGHTBRACE", VK_OEM_6);
+    addKey("KEY_ENTER", VK_RETURN);
+    addKey("KEY_LEFTCTRL", VK_LCONTROL);
+    addKey("KEY_A", 'A');
+    addKey("KEY_S", 'S');
+    addKey("KEY_D", 'D');
+    addKey("KEY_F", 'F');
+    addKey("KEY_G", 'G');
+    addKey("KEY_H", 'H');
+    addKey("KEY_J", 'J');
+    addKey("KEY_K", 'K');
+    addKey("KEY_L", 'L');
+    addKey("KEY_SEMICOLON", VK_OEM_1);
+    addKey("KEY_APOSTROPHE", VK_OEM_7);
+    addKey("KEY_GRAVE", VK_OEM_3);
+    addKey("KEY_LEFTSHIFT", VK_LSHIFT);
+    addKey("KEY_BACKSLASH", VK_OEM_5);
+    addKey("KEY_Z", 'Z');
+    addKey("KEY_X", 'X');
+    addKey("KEY_C", 'C');
+    addKey("KEY_V", 'V');
+    addKey("KEY_B", 'B');
+    addKey("KEY_N", 'N');
+    addKey("KEY_M", 'M');
+    addKey("KEY_COMMA", VK_OEM_COMMA);
+    addKey("KEY_DOT", VK_OEM_PERIOD);
+    addKey("KEY_SLASH", VK_OEM_2);
+    addKey("KEY_RIGHTSHIFT", VK_RSHIFT);
+    addKey("KEY_LEFTALT", VK_LMENU);
+    addKey("KEY_SPACE", VK_SPACE);
+    addKey("KEY_CAPSLOCK", VK_CAPITAL);
+
+    addKey("KEY_F1", VK_F1);
+    addKey("KEY_F2", VK_F2);
+    addKey("KEY_F3", VK_F3);
+    addKey("KEY_F4", VK_F4);
+    addKey("KEY_F5", VK_F5);
+    addKey("KEY_F6", VK_F6);
+    addKey("KEY_F7", VK_F7);
+    addKey("KEY_F8", VK_F8);
+    addKey("KEY_F9", VK_F9);
+    addKey("KEY_F10", VK_F10);
+    addKey("KEY_F11", VK_F11);
+    addKey("KEY_F12", VK_F12);
+
+    addKey("KEY_RIGHTCTRL", VK_RCONTROL);
+    addKey("KEY_RIGHTALT", VK_RMENU);
+    addKey("KEY_HOME", VK_HOME);
+    addKey("KEY_UP", VK_UP);
+    addKey("KEY_PAGEUP", VK_PRIOR);
+    addKey("KEY_LEFT", VK_LEFT);
+    addKey("KEY_RIGHT", VK_RIGHT);
+    addKey("KEY_END", VK_END);
+    addKey("KEY_DOWN", VK_DOWN);
+    addKey("KEY_PAGEDOWN", VK_NEXT);
+    addKey("KEY_INSERT", VK_INSERT);
+    addKey("KEY_DELETE", VK_DELETE);
+    addKey("KEY_MUTE", VK_VOLUME_MUTE);
+    addKey("KEY_NUMLOCK", VK_NUMLOCK);
+    addKey("KEY_SCROLLLOCK", VK_SCROLL);
+    addKey("KEY_PAUSE", VK_PAUSE);
+    addKey("KEY_LEFTMETA", VK_LWIN);
+    addKey("KEY_RIGHTMETA", VK_RWIN);
+
+    addKey("KEY_KP0", VK_NUMPAD0);
+    addKey("KEY_KP1", VK_NUMPAD1);
+    addKey("KEY_KP2", VK_NUMPAD2);
+    addKey("KEY_KP3", VK_NUMPAD3);
+    addKey("KEY_KP4", VK_NUMPAD4);
+    addKey("KEY_KP5", VK_NUMPAD5);
+    addKey("KEY_KP6", VK_NUMPAD6);
+    addKey("KEY_KP7", VK_NUMPAD7);
+    addKey("KEY_KP8", VK_NUMPAD8);
+    addKey("KEY_KP9", VK_NUMPAD9);
+    addKey("KEY_KPDOT", VK_DECIMAL);
+    addKey("KEY_KPENTER", VK_RETURN);
+    addKey("KEY_KPPLUS", VK_ADD);
+    addKey("KEY_KPMINUS", VK_SUBTRACT);
+    addKey("KEY_KPASTERISK", VK_MULTIPLY);
+    addKey("KEY_KPSLASH", VK_DIVIDE);
+
+    addKey("KEY_F13", VK_F13);
+    addKey("KEY_F14", VK_F14);
+    addKey("KEY_F15", VK_F15);
+    addKey("KEY_F16", VK_F16);
+    addKey("KEY_F17", VK_F17);
+    addKey("KEY_F18", VK_F18);
+    addKey("KEY_F19", VK_F19);
+    addKey("KEY_F20", VK_F20);
+    addKey("KEY_F21", VK_F21);
+    addKey("KEY_F22", VK_F22);
+    addKey("KEY_F23", VK_F23);
+    addKey("KEY_F24", VK_F24);
 #endif
 
     s_mapsInitialized = true;
@@ -214,10 +349,31 @@ QString UInputChannel::nameFromQtKey(int qtKey, quint32 nativeScanCode, ScanCode
     initKeyMaps();
 
     if (nativeScanCode > 0) {
+#ifdef Q_OS_WIN
+        if (convention == ScanCodeConvention::Auto) {
+            const UINT vkEx = MapVirtualKeyW(static_cast<UINT>(nativeScanCode), MAPVK_VSC_TO_VK_EX);
+            if (vkEx > 0 && s_codeToName.contains(static_cast<int>(vkEx))) {
+                // Only rely on scan code mapping directly for modifier/numpad disambiguation
+                // and keys that map unambiguously to a known KEY_* entry.
+                if (vkEx == VK_LSHIFT || vkEx == VK_RSHIFT ||
+                    vkEx == VK_LCONTROL || vkEx == VK_RCONTROL ||
+                    vkEx == VK_LMENU || vkEx == VK_RMENU ||
+                    (vkEx >= VK_NUMPAD0 && vkEx <= VK_DIVIDE)) {
+                    return s_codeToName.value(static_cast<int>(vkEx));
+                }
+            }
+        } else {
+            int evdevCode = evdevCodeFromScanCode(nativeScanCode, convention);
+            if (s_codeToName.contains(evdevCode)) {
+                return s_codeToName.value(evdevCode);
+            }
+        }
+#else
         int evdevCode = evdevCodeFromScanCode(nativeScanCode, convention);
         if (s_codeToName.contains(evdevCode)) {
             return s_codeToName.value(evdevCode);
         }
+#endif
     }
 
     switch (qtKey) {
@@ -377,6 +533,10 @@ bool UInputChannel::openDevice()
     m_isAvailable = true;
     m_statusMessage = tr("Linux uinput virtual keyboard active.");
     return true;
+#elif defined(Q_OS_WIN)
+    m_isAvailable = true;
+    m_statusMessage = tr("Windows SendInput virtual keyboard active.");
+    return true;
 #else
     m_isAvailable = false;
     m_statusMessage = tr("uinput is only supported on Linux.");
@@ -437,6 +597,35 @@ void UInputChannel::sendKeyDown(const QString &keyName)
     } else {
         qWarning().noquote() << QString("[PTT] Virtual key DOWN failed: unknown key '%1'").arg(keyName);
     }
+#elif defined(Q_OS_WIN)
+    const int vk = keyCodeFromName(keyName);
+    if (vk <= 0) {
+        qWarning().noquote() << QString("[PTT] Virtual key DOWN failed: unknown key '%1'").arg(keyName);
+        return;
+    }
+    if (qEnvironmentVariableIsSet("CASTER_DISABLE_SYNTHETIC_INPUT") ||
+        (QCoreApplication::instance() && QGuiApplication::platformName() == QLatin1String("offscreen"))) {
+        qInfo().noquote() << QString("[PTT] Virtual key DOWN (suppressed): %1 (VK 0x%2)").arg(keyName).arg(vk, 0, 16);
+        return;
+    }
+    INPUT input{};
+    input.type = INPUT_KEYBOARD;
+    input.ki.wVk = static_cast<WORD>(vk);
+    input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC));
+    input.ki.dwFlags = 0;
+    if (vk == VK_RCONTROL || vk == VK_RMENU || vk == VK_INSERT || vk == VK_DELETE ||
+        vk == VK_HOME || vk == VK_END || vk == VK_PRIOR || vk == VK_NEXT ||
+        vk == VK_LEFT || vk == VK_RIGHT || vk == VK_UP || vk == VK_DOWN ||
+        vk == VK_DIVIDE || vk == VK_LWIN || vk == VK_RWIN || vk == VK_NUMLOCK) {
+        input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    input.ki.dwExtraInfo = static_cast<ULONG_PTR>(kSyntheticInputExtraInfo);
+    const UINT sent = SendInput(1, &input, sizeof(INPUT));
+    if (sent == 1) {
+        qInfo().noquote() << QString("[PTT] Virtual key DOWN: %1 (VK 0x%2)").arg(keyName).arg(vk, 0, 16);
+    } else {
+        qWarning().noquote() << QString("[PTT] SendInput DOWN failed for %1 (err=%2)").arg(keyName).arg(GetLastError());
+    }
 #else
     Q_UNUSED(keyName);
 #endif
@@ -450,6 +639,34 @@ void UInputChannel::sendKeyUp(const QString &keyName)
         qInfo().noquote() << QString("[PTT] Virtual key UP: %1 (Linux code %2)").arg(keyName).arg(code);
         emitRawEvent(EV_KEY, code, 0);
         syncEvent();
+    }
+#elif defined(Q_OS_WIN)
+    const int vk = keyCodeFromName(keyName);
+    if (vk <= 0) {
+        return;
+    }
+    if (qEnvironmentVariableIsSet("CASTER_DISABLE_SYNTHETIC_INPUT") ||
+        (QCoreApplication::instance() && QGuiApplication::platformName() == QLatin1String("offscreen"))) {
+        qInfo().noquote() << QString("[PTT] Virtual key UP (suppressed): %1 (VK 0x%2)").arg(keyName).arg(vk, 0, 16);
+        return;
+    }
+    INPUT input{};
+    input.type = INPUT_KEYBOARD;
+    input.ki.wVk = static_cast<WORD>(vk);
+    input.ki.wScan = static_cast<WORD>(MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC));
+    input.ki.dwFlags = KEYEVENTF_KEYUP;
+    if (vk == VK_RCONTROL || vk == VK_RMENU || vk == VK_INSERT || vk == VK_DELETE ||
+        vk == VK_HOME || vk == VK_END || vk == VK_PRIOR || vk == VK_NEXT ||
+        vk == VK_LEFT || vk == VK_RIGHT || vk == VK_UP || vk == VK_DOWN ||
+        vk == VK_DIVIDE || vk == VK_LWIN || vk == VK_RWIN || vk == VK_NUMLOCK) {
+        input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    input.ki.dwExtraInfo = static_cast<ULONG_PTR>(kSyntheticInputExtraInfo);
+    const UINT sent = SendInput(1, &input, sizeof(INPUT));
+    if (sent == 1) {
+        qInfo().noquote() << QString("[PTT] Virtual key UP: %1 (VK 0x%2)").arg(keyName).arg(vk, 0, 16);
+    } else {
+        qWarning().noquote() << QString("[PTT] SendInput UP failed for %1 (err=%2)").arg(keyName).arg(GetLastError());
     }
 #else
     Q_UNUSED(keyName);

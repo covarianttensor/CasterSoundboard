@@ -1490,8 +1490,118 @@ Item {
                 }
             }
 
+                // Windows Global Hotkeys (WH_KEYBOARD_LL)
+                Rectangle {
+                    id: win32HotkeysCard
+                    visible: Qt.platform.os === "windows"
+                    Layout.fillWidth: true
+                    implicitHeight: win32HotkeysCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: (typeof win32GlobalHotkeys !== "undefined" && win32GlobalHotkeys.isActive) ? "#2E4F44" : "#33373B"
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: win32HotkeysCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("Windows Global Hotkeys")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+
+                            Rectangle {
+                                property bool active: typeof win32GlobalHotkeys !== "undefined" && win32GlobalHotkeys.isActive
+                                implicitHeight: 22
+                                implicitWidth: win32StatusText.implicitWidth + 16
+                                radius: 11
+                                color: active ? "#14352A" : "#282C32"
+                                border.color: active ? "#10B981" : "#454B54"
+                                border.width: 1
+
+                                Text {
+                                    id: win32StatusText
+                                    anchors.centerIn: parent
+                                    text: typeof win32GlobalHotkeys !== "undefined" ? win32GlobalHotkeys.statusText : qsTr("Unavailable")
+                                    color: parent.active ? "#34D399" : "#9CA3AF"
+                                    font.bold: true
+                                    font.pointSize: 8.5
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        CheckBox {
+                            id: win32HotkeysEnabledCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: win32HotkeysEnabledCb
+                                property: "checked"
+                                value: typeof win32GlobalHotkeys !== "undefined" ? win32GlobalHotkeys.enabled : true
+                            }
+                            onToggled: {
+                                if (typeof win32GlobalHotkeys !== "undefined") {
+                                    win32GlobalHotkeys.enabled = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: win32HotkeysEnabledCb.leftPadding
+                                y: win32HotkeysEnabledCb.height / 2 - height / 2
+                                radius: 4
+                                color: win32HotkeysEnabledCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: win32HotkeysEnabledCb.checked ? "#A855F7" : (win32HotkeysEnabledCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: win32HotkeysEnabledCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: win32HotkeysEnabledCb.indicator.width + win32HotkeysEnabledCb.spacing
+                                text: qsTr("Enable global hotkeys while Caster Soundboard is unfocused or minimized")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            text: qsTr("Uses a non-blocking Windows keyboard hook so keys continue passing through to your game or app while triggering sound tiles, Panic Stop, Ducking, and Mute Hotkeys. Synthetic Push-to-Talk keys are automatically filtered to prevent feedback loops. Note: Windows UIPI blocks global hooks inside apps running as Administrator unless Caster Soundboard is also run elevated.")
+                            color: "#8E96A0"
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
                 // Wayland Global Shortcuts (XDG Desktop Portal)
                 Rectangle {
+                    visible: Qt.platform.os !== "windows"
                     Layout.fillWidth: true
                     implicitHeight: waylandShortcutsCol.implicitHeight + 32
                     Layout.preferredHeight: implicitHeight
@@ -2448,15 +2558,49 @@ Item {
 
                         // Auto-start Checkbox
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: 8
                             CheckBox {
                                 id: autoStartWebCb
+                                Layout.fillWidth: true
+                                leftPadding: 0
+                                rightPadding: 0
+                                topPadding: 2
+                                bottomPadding: 2
+                                spacing: 10
                                 text: qsTr("Automatically start Web Remote Server on application startup")
                                 checked: typeof webRemoteController !== "undefined" ? webRemoteController.autoStart : false
                                 onToggled: {
                                     if (typeof webRemoteController !== "undefined") {
                                         webRemoteController.autoStart = checked;
                                     }
+                                }
+                                indicator: Rectangle {
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    x: autoStartWebCb.leftPadding
+                                    y: autoStartWebCb.height / 2 - height / 2
+                                    radius: 4
+                                    color: autoStartWebCb.checked ? "#8E2DE2" : "#181A1D"
+                                    border.color: autoStartWebCb.checked ? "#A855F7" : (autoStartWebCb.hovered ? "#6B7280" : "#454B54")
+                                    border.width: 1.5
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "✓"
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                        font.pixelSize: 12
+                                        visible: autoStartWebCb.checked
+                                    }
+                                }
+                                contentItem: Text {
+                                    leftPadding: autoStartWebCb.indicator.width + autoStartWebCb.spacing
+                                    text: autoStartWebCb.text
+                                    color: "#CCCCCC"
+                                    font.pointSize: 9.5
+                                    wrapMode: Text.WordWrap
+                                    verticalAlignment: Text.AlignVCenter
                                 }
                             }
                         }
@@ -2666,15 +2810,49 @@ Item {
 
                         // Auto-start Checkbox
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: 8
                             CheckBox {
                                 id: autoStartMcpCb
+                                Layout.fillWidth: true
+                                leftPadding: 0
+                                rightPadding: 0
+                                topPadding: 2
+                                bottomPadding: 2
+                                spacing: 10
                                 text: qsTr("Automatically start MCP Server on application startup")
                                 checked: typeof mcpServerController !== "undefined" ? mcpServerController.autoStart : false
                                 onToggled: {
                                     if (typeof mcpServerController !== "undefined") {
                                         mcpServerController.autoStart = checked;
                                     }
+                                }
+                                indicator: Rectangle {
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    x: autoStartMcpCb.leftPadding
+                                    y: autoStartMcpCb.height / 2 - height / 2
+                                    radius: 4
+                                    color: autoStartMcpCb.checked ? "#8E2DE2" : "#181A1D"
+                                    border.color: autoStartMcpCb.checked ? "#A855F7" : (autoStartMcpCb.hovered ? "#6B7280" : "#454B54")
+                                    border.width: 1.5
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "✓"
+                                        color: "#FFFFFF"
+                                        font.bold: true
+                                        font.pixelSize: 12
+                                        visible: autoStartMcpCb.checked
+                                    }
+                                }
+                                contentItem: Text {
+                                    leftPadding: autoStartMcpCb.indicator.width + autoStartMcpCb.spacing
+                                    text: autoStartMcpCb.text
+                                    color: "#CCCCCC"
+                                    font.pointSize: 9.5
+                                    wrapMode: Text.WordWrap
+                                    verticalAlignment: Text.AlignVCenter
                                 }
                             }
                         }
@@ -2729,7 +2907,9 @@ Item {
                         }
 
                         Text {
-                            text: qsTr("Expose quick controls (Show/Hide Window, Stop All, Ducking, Mute Hotkeys) in your desktop panel via native StatusNotifierItem D-Bus.")
+                            text: Qt.platform.os === "windows"
+                                  ? qsTr("Expose quick controls (Show/Hide Window, Stop All, Ducking, Mute Hotkeys) in your native Windows system tray.")
+                                  : qsTr("Expose quick controls (Show/Hide Window, Stop All, Ducking, Mute Hotkeys) in your desktop panel via native StatusNotifierItem D-Bus.")
                             color: "#AAAAAA"
                             font.pointSize: 9.5
                             wrapMode: Text.WordWrap

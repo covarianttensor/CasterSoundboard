@@ -352,6 +352,23 @@ private slots:
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy.takeFirst().at(0).toBool(), false);
     }
+
+    void testWindowsSendInputBackend()
+    {
+#ifndef Q_OS_WIN
+        QSKIP("Windows SendInput test is Windows-only.");
+#else
+        QCOMPARE(UInputChannel::keyCodeFromName(QStringLiteral("KEY_V")), static_cast<int>('V'));
+        QCOMPARE(UInputChannel::keyCodeFromName(QStringLiteral("KEY_SPACE")), 0x20);
+        QCOMPARE(UInputChannel::keyCodeFromName(QStringLiteral("KEY_F13")), 0x7C);
+        QCOMPARE(UInputChannel::nameFromQtKey(Qt::Key_V, 0), QStringLiteral("KEY_V"));
+        QCOMPARE(UInputChannel::nameFromQtKey(Qt::Key_Period, 0), QStringLiteral("KEY_DOT"));
+
+        PttController controller;
+        QCOMPARE(controller.isUInputAvailable(), true);
+        QVERIFY(controller.uinputStatusMessage().contains(QStringLiteral("Windows SendInput")));
+#endif
+    }
 };
 
 QTEST_MAIN(TestPtt)

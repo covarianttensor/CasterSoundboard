@@ -1,10 +1,12 @@
 #include <QTest>
 #include <QSignalSpy>
 #include <QTemporaryFile>
+#include <QTemporaryDir>
 #include <QSettings>
 #include <QtEndian>
 #include <cmath>
 
+#include "TestSettingsIsolation.h"
 #include "AudioMeterController.h"
 #include "AudioRoutingController.h"
 #include "SoundboardProjectController.h"
@@ -64,7 +66,16 @@ class TestAudioMeter : public QObject
 {
     Q_OBJECT
 
+private:
+    QTemporaryDir m_settingsDir;
+
 private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_settingsDir.isValid());
+        isolateTestSettings(m_settingsDir.path());
+    }
+
     void testDspMathHelpers()
     {
         QCOMPARE(AudioMeterController::linearToDb(0.0), -60.0);

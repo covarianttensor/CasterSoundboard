@@ -9,6 +9,7 @@
 #include <QTemporaryDir>
 #include <QUrl>
 
+#include "TestSettingsIsolation.h"
 #include "LogManager.h"
 
 class TestLogManager : public QObject
@@ -29,9 +30,8 @@ private:
 private slots:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_settingsDir.isValid());
-        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+        isolateTestSettings(m_settingsDir.path());
     }
 
     void init()

@@ -39,6 +39,12 @@ public:
     // In-app key dispatch (returns true if an assigned hotkey matched and triggered)
     Q_INVOKABLE bool handleKeyEvent(QKeyEvent *event);
 
+    // System-wide key sequence dispatch (e.g. Win32 global hotkeys hook)
+    Q_INVOKABLE bool handleGlobalKeySequence(const QKeySequence &seq);
+
+    // Returns all currently active tile, tab, and action key sequences
+    QList<QKeySequence> activeGlobalKeySequences() const;
+
     // XDG GlobalShortcuts portal dispatch (Wayland system-wide hotkeys)
     Q_INVOKABLE bool handlePortalShortcut(const QString &shortcutId, const QString &triggerDescription = QString());
 
@@ -58,6 +64,7 @@ signals:
     void tabHotkeyTriggered(int tabIndex);
     void stopAllTriggered();
     void duckingTriggered();
+    void keyMapChanged();
 
 private slots:
     void onTileHotkeyChanged();
@@ -66,6 +73,7 @@ private slots:
 
 private:
     void rebuildMap();
+    bool dispatchKeySequence(const QKeySequence &seq, bool allowPortalDedup);
     void recordPortalTrigger(const QString &actionKey);
     bool wasRecentlyTriggeredByPortal(const QString &actionKey) const;
 
@@ -81,6 +89,7 @@ private:
     QMap<QKeySequence, int> m_defaultTabKeyMap;
     QKeySequence m_stopAllSeq;
     QKeySequence m_duckingSeq;
+    QKeySequence m_muteHotkeysSeq;
     QElapsedTimer m_portalTimer;
     QMap<QString, qint64> m_recentPortalTriggersMs;
 };

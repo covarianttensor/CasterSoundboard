@@ -1284,14 +1284,35 @@ Dialog {
 
                         CheckBox {
                             id: cueCheck
+                            leftPadding: 0
+                            spacing: 10
                             checked: tile ? tile.hasCueRegion : false
                             text: qsTr("Enable Cue Region (In / Out Trimming)")
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: cueCheck.leftPadding
+                                y: cueCheck.height / 2 - height / 2
+                                radius: 4
+                                color: cueCheck.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: cueCheck.checked ? "#A855F7" : (cueCheck.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: cueCheck.checked
+                                }
+                            }
                             contentItem: Text {
-                                text: parent.text
+                                text: cueCheck.text
                                 color: "#FFFFFF"
                                 font.bold: true
                                 font.pointSize: 10
-                                leftPadding: 28
+                                leftPadding: cueCheck.indicator.width + cueCheck.spacing
                                 verticalAlignment: Text.AlignVCenter
                             }
                             onToggled: {

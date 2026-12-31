@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QTcpSocket>
 
+#include "TestSettingsIsolation.h"
 #include "McpServerController.h"
 #include "SoundboardProjectController.h"
 #include "AudioRoutingController.h"
@@ -25,9 +26,8 @@ private:
 private slots:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_settingsDir.isValid());
-        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+        isolateTestSettings(m_settingsDir.path());
         m_project = new SoundboardProjectController(this);
         m_routing = new AudioRoutingController(this);
         m_mcp = new McpServerController(this);

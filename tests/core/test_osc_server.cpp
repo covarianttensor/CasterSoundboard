@@ -7,6 +7,7 @@
 #include <QtEndian>
 #include <cstring>
 
+#include "TestSettingsIsolation.h"
 #include "OscServerController.h"
 #include "SoundboardProjectController.h"
 #include "SoundboardTabModel.h"
@@ -40,9 +41,8 @@ private:
 private slots:
     void initTestCase()
     {
-        QStandardPaths::setTestModeEnabled(true);
         QVERIFY(m_settingsDir.isValid());
-        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
+        isolateTestSettings(m_settingsDir.path());
         QSettings s("CasterSoundboard", "OscSettings");
         s.clear();
     }

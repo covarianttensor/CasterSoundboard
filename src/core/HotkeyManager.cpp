@@ -117,6 +117,8 @@ void HotkeyManager::clear()
     m_defaultTabKeyMap.clear();
     m_stopAllSeq = QKeySequence();
     m_duckingSeq = QKeySequence();
+    m_muteHotkeysSeq = QKeySequence();
+    emit keyMapChanged();
 }
 
 void HotkeyManager::rescanProject()
@@ -188,6 +190,7 @@ void HotkeyManager::monitorProject(SoundboardProjectController *project)
     });
     connect(m_monitoredProject, &SoundboardProjectController::stopAllHotkeyChanged, this, &HotkeyManager::rebuildMap);
     connect(m_monitoredProject, &SoundboardProjectController::duckingHotkeyChanged, this, &HotkeyManager::rebuildMap);
+    connect(m_monitoredProject, &SoundboardProjectController::muteHotkeysHotkeyChanged, this, &HotkeyManager::rebuildMap);
 
     if (auto *tabModel = m_monitoredProject->tabModel()) {
         connect(tabModel, &QAbstractItemModel::rowsInserted, this, &HotkeyManager::rescanProject);
@@ -242,6 +245,7 @@ void HotkeyManager::rebuildMap()
     m_defaultTabKeyMap.clear();
     m_stopAllSeq = QKeySequence();
     m_duckingSeq = QKeySequence();
+    m_muteHotkeysSeq = QKeySequence();
 
     if (m_monitoredProject) {
         if (!m_monitoredProject->stopAllHotkey().trimmed().isEmpty()) {
@@ -249,6 +253,9 @@ void HotkeyManager::rebuildMap()
         }
         if (!m_monitoredProject->duckingHotkey().trimmed().isEmpty()) {
             m_duckingSeq = SoundTileController::parseHotkeyString(m_monitoredProject->duckingHotkey());
+        }
+        if (!m_monitoredProject->muteHotkeysHotkey().trimmed().isEmpty()) {
+            m_muteHotkeysSeq = SoundTileController::parseHotkeyString(m_monitoredProject->muteHotkeysHotkey());
         }
     }
 
@@ -271,6 +278,152 @@ void HotkeyManager::rebuildMap()
             }
         }
     }
+
+    emit keyMapChanged();
+}
+
+QList<QKeySequence> HotkeyManager::activeGlobalKeySequences() const
+{
+    QList<QKeySequence> list;
+    auto addUnique = [&list](const QKeySequence &seq) {
+        if (!seq.isEmpty() && !list.contains(seq)) {
+            list.append(seq);
+        }
+    };
+
+    for (auto it = m_customTabKeyMap.constBegin(); it != m_customTabKeyMap.constEnd(); ++it) {
+        addUnique(it.key());
+    }
+    addUnique(m_stopAllSeq);
+    addUnique(m_duckingSeq);
+    addUnique(m_muteHotkeysSeq);
+    for (auto it = m_keyMap.constBegin(); it != m_keyMap.constEnd(); ++it) {
+        addUnique(it.key());
+    }
+    for (auto it = m_defaultTabKeyMap.constBegin(); it != m_defaultTabKeyMap.constEnd(); ++it) {
+        addUnique(it.key());
+    }
+    return list;
+}
+
+bool HotkeyManager::dispatchKeySequence(const QKeySequence &seq, bool allowPortalDedup)
+{
+    if (seq.isEmpty() || isCapturingKey())
+        return false;
+
+    // Allow toggling mute globally even while hotkeys are muted
+    if (!allowPortalDedup && !m_muteHotkeysSeq.isEmpty() && seq == m_muteHotkeysSeq) {
+        toggleMute();
+        return true;
+    }
+
+    if (m_isMuted)
+        return false;
+
+    // 1. Custom tab hotkey (highest priority for tab navigation)
+    if (m_customTabKeyMap.contains(seq)) {
+        int tabIdx = m_customTabKeyMap.value(seq);
+        if (allowPortalDedup && wasRecentlyTriggeredByPortal(QStringLiteral("switch_tab_%1").arg(tabIdx + 1))) {
+            return true;
+        }
+        if (m_monitoredProject && m_monitoredProject->tabModel()) {
+            m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
+            emit tabHotkeyTriggered(tabIdx);
+            return true;
+        }
+    }
+
+    // 2. Global production actions: Stop All Sounds (Panic) & Audio Ducking
+    if (!m_stopAllSeq.isEmpty() && seq == m_stopAllSeq) {
+        if (allowPortalDedup && wasRecentlyTriggeredByPortal(QStringLiteral("stop_all"))) {
+            return true;
+        }
+        if (m_monitoredProject) {
+            m_monitoredProject->stopAllSounds();
+        }
+        emit stopAllTriggered();
+        return true;
+    }
+
+    if (!m_duckingSeq.isEmpty() && seq == m_duckingSeq) {
+        if (allowPortalDedup && wasRecentlyTriggeredByPortal(QStringLiteral("toggle_ducking"))) {
+            return true;
+        }
+        if (m_monitoredProject) {
+            m_monitoredProject->toggleAudioDucking();
+        }
+        emit duckingTriggered();
+        return true;
+    }
+
+    // 3. Sound tile hotkey
+    if (m_keyMap.contains(seq)) {
+        const QList<SoundTileController*> &rawList = m_keyMap.value(seq);
+        QList<SoundTileController*> candidates;
+        candidates.reserve(rawList.size());
+        for (SoundTileController *t : rawList) {
+            if (t) {
+                candidates.append(t);
+            }
+        }
+        if (!candidates.isEmpty()) {
+            const int mode = sharedHotkeyMode();
+            if (mode == SoundboardProjectController::PlayAll) {
+                for (SoundTileController *tile : candidates) {
+                    if (allowPortalDedup && wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + tile->id())) {
+                        continue;
+                    }
+                    tile->trigger();
+                    emit hotkeyTriggered(tile);
+                }
+                return true;
+            }
+
+            SoundTileController *chosen = candidates.first();
+            if (candidates.size() > 1) {
+                if (mode == SoundboardProjectController::CycleNext) {
+                    int cursor = m_cycleCursor.value(seq, 0) % candidates.size();
+                    chosen = candidates.at(cursor);
+                    m_cycleCursor.insert(seq, (cursor + 1) % candidates.size());
+                } else if (mode == SoundboardProjectController::PlayRandom) {
+                    int prev = m_lastRandomIndex.value(seq, -1);
+                    int pick = QRandomGenerator::global()->bounded(candidates.size());
+                    if (pick == prev) {
+                        pick = (pick + 1 + QRandomGenerator::global()->bounded(candidates.size() - 1)) % candidates.size();
+                    }
+                    m_lastRandomIndex.insert(seq, pick);
+                    chosen = candidates.at(pick);
+                }
+            }
+
+            if (allowPortalDedup && wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + chosen->id())) {
+                return true;
+            }
+            chosen->trigger();
+            emit hotkeyTriggered(chosen);
+            return true;
+        }
+    }
+
+    // 4. Default tab hotkey (Alt+1..Alt+9)
+    if (m_defaultTabKeyMap.contains(seq)) {
+        int tabIdx = m_defaultTabKeyMap.value(seq);
+        if (allowPortalDedup && wasRecentlyTriggeredByPortal(QStringLiteral("switch_tab_%1").arg(tabIdx + 1))) {
+            return true;
+        }
+        if (m_monitoredProject && m_monitoredProject->tabModel()) {
+            m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
+            emit tabHotkeyTriggered(tabIdx);
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool HotkeyManager::handleGlobalKeySequence(const QKeySequence &seq)
+{
+    return dispatchKeySequence(seq, false);
 }
 
 bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
@@ -305,113 +458,9 @@ bool HotkeyManager::handleKeyEvent(QKeyEvent *event)
     Qt::KeyboardModifiers modifiers = event->modifiers();
     QKeySequence seq(key | modifiers);
 
-    // 1. Custom tab hotkey (highest priority for tab navigation)
-    if (m_customTabKeyMap.contains(seq)) {
-        int tabIdx = m_customTabKeyMap.value(seq);
-        if (wasRecentlyTriggeredByPortal(QStringLiteral("switch_tab_%1").arg(tabIdx + 1))) {
-            event->accept();
-            return true;
-        }
-        if (m_monitoredProject && m_monitoredProject->tabModel()) {
-            m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
-            emit tabHotkeyTriggered(tabIdx);
-            event->accept();
-            return true;
-        }
-    }
-
-    // 2. Global production actions: Stop All Sounds (Panic) & Audio Ducking
-    if (!m_stopAllSeq.isEmpty() && seq == m_stopAllSeq) {
-        if (wasRecentlyTriggeredByPortal(QStringLiteral("stop_all"))) {
-            event->accept();
-            return true;
-        }
-        if (m_monitoredProject) {
-            m_monitoredProject->stopAllSounds();
-        }
-        emit stopAllTriggered();
+    if (dispatchKeySequence(seq, true)) {
         event->accept();
         return true;
-    }
-
-    if (!m_duckingSeq.isEmpty() && seq == m_duckingSeq) {
-        if (wasRecentlyTriggeredByPortal(QStringLiteral("toggle_ducking"))) {
-            event->accept();
-            return true;
-        }
-        if (m_monitoredProject) {
-            m_monitoredProject->toggleAudioDucking();
-        }
-        emit duckingTriggered();
-        event->accept();
-        return true;
-    }
-
-    // 3. Sound tile hotkey
-    if (m_keyMap.contains(seq)) {
-        const QList<SoundTileController*> &rawList = m_keyMap.value(seq);
-        QList<SoundTileController*> candidates;
-        candidates.reserve(rawList.size());
-        for (SoundTileController *t : rawList) {
-            if (t) {
-                candidates.append(t);
-            }
-        }
-        if (!candidates.isEmpty()) {
-            const int mode = sharedHotkeyMode();
-            if (mode == SoundboardProjectController::PlayAll) {
-                for (SoundTileController *tile : candidates) {
-                    if (wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + tile->id())) {
-                        continue;
-                    }
-                    tile->trigger();
-                    emit hotkeyTriggered(tile);
-                }
-                event->accept();
-                return true;
-            }
-
-            SoundTileController *chosen = candidates.first();
-            if (candidates.size() > 1) {
-                if (mode == SoundboardProjectController::CycleNext) {
-                    int cursor = m_cycleCursor.value(seq, 0) % candidates.size();
-                    chosen = candidates.at(cursor);
-                    m_cycleCursor.insert(seq, (cursor + 1) % candidates.size());
-                } else if (mode == SoundboardProjectController::PlayRandom) {
-                    int prev = m_lastRandomIndex.value(seq, -1);
-                    int pick = QRandomGenerator::global()->bounded(candidates.size());
-                    if (pick == prev) {
-                        pick = (pick + 1 + QRandomGenerator::global()->bounded(candidates.size() - 1)) % candidates.size();
-                    }
-                    m_lastRandomIndex.insert(seq, pick);
-                    chosen = candidates.at(pick);
-                }
-            }
-
-            if (wasRecentlyTriggeredByPortal(QStringLiteral("tile_") + chosen->id())) {
-                event->accept();
-                return true;
-            }
-            chosen->trigger();
-            emit hotkeyTriggered(chosen);
-            event->accept();
-            return true;
-        }
-    }
-
-    // 4. Default tab hotkey (Alt+1..Alt+9)
-    if (m_defaultTabKeyMap.contains(seq)) {
-        int tabIdx = m_defaultTabKeyMap.value(seq);
-        if (wasRecentlyTriggeredByPortal(QStringLiteral("switch_tab_%1").arg(tabIdx + 1))) {
-            event->accept();
-            return true;
-        }
-        if (m_monitoredProject && m_monitoredProject->tabModel()) {
-            m_monitoredProject->tabModel()->setCurrentIndex(tabIdx);
-            emit tabHotkeyTriggered(tabIdx);
-            event->accept();
-            return true;
-        }
     }
 
     return false;
