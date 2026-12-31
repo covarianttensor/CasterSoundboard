@@ -1339,7 +1339,7 @@ Dialog {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 140
                         visible: (tile && tile.filePath && tile.filePath.length > 0)
-                        opacity: cueCheck.checked ? 1.0 : (cueWaveHover.hovered ? 0.8 : 0.45)
+                        opacity: (cueCheck.checked || (tile && (tile.fadeInMs > 0 || tile.fadeOutMs > 0))) ? 1.0 : (cueWaveHover.hovered ? 0.8 : 0.45)
                         enabled: cueCheck.checked
 
                         Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -1553,7 +1553,8 @@ Dialog {
                                         Canvas {
                                             id: fadeRampCanvas
                                             anchors.fill: parent
-                                            visible: tile && (tile.fadeInMs > 0 || tile.fadeOutMs > 0) && cueWaveformBox.duration > 0
+                                            z: 5
+                                            visible: tile && cueWaveformBox.duration > 0
 
                                             onPaint: {
                                                 var ctx = getContext("2d");
@@ -1568,13 +1569,13 @@ Dialog {
 
                                                 if (tile.fadeInMs > 0) {
                                                     var inFrac = Math.min(1.0, tile.fadeInMs / regionMs);
-                                                    var inW = Math.max(4, w * inFrac);
+                                                    var inW = Math.max(10, w * inFrac);
                                                     ctx.beginPath();
                                                     ctx.moveTo(0, h);
                                                     ctx.lineTo(0, 0);
                                                     ctx.lineTo(inW, 0);
                                                     ctx.closePath();
-                                                    ctx.fillStyle = "rgba(0, 210, 255, 0.24)";
+                                                    ctx.fillStyle = "rgba(0, 210, 255, 0.28)";
                                                     ctx.fill();
 
                                                     ctx.beginPath();
@@ -1587,14 +1588,14 @@ Dialog {
 
                                                 if (tile.fadeOutMs > 0) {
                                                     var outFrac = Math.min(1.0, tile.fadeOutMs / regionMs);
-                                                    var outW = Math.max(4, w * outFrac);
+                                                    var outW = Math.max(10, w * outFrac);
                                                     var outX = Math.max(0, w - outW);
                                                     ctx.beginPath();
                                                     ctx.moveTo(outX, 0);
                                                     ctx.lineTo(w, 0);
                                                     ctx.lineTo(w, h);
                                                     ctx.closePath();
-                                                    ctx.fillStyle = "rgba(245, 158, 11, 0.26)";
+                                                    ctx.fillStyle = "rgba(245, 158, 11, 0.30)";
                                                     ctx.fill();
 
                                                     ctx.beginPath();
@@ -1608,6 +1609,8 @@ Dialog {
 
                                             onWidthChanged: requestPaint()
                                             onHeightChanged: requestPaint()
+                                            onVisibleChanged: if (visible) requestPaint()
+                                            onAvailableChanged: if (available) requestPaint()
                                             Component.onCompleted: requestPaint()
                                         }
                                     }
@@ -1971,11 +1974,13 @@ Dialog {
                     if (cueInField && !cueInField.activeFocus && tile) {
                         cueInField.text = root.formatPreciseTime(tile.cueBeginMs);
                     }
+                    if (fadeRampCanvas) fadeRampCanvas.requestPaint();
                 }
                 function onCueEndMsChanged() {
                     if (cueOutField && !cueOutField.activeFocus && tile) {
                         cueOutField.text = root.formatPreciseTime(tile.cueEndMs > 0 ? tile.cueEndMs : tile.durationMs);
                     }
+                    if (fadeRampCanvas) fadeRampCanvas.requestPaint();
                 }
                 function onWaveformChanged() {
                     if (cueWaveformBase) cueWaveformBase.requestPaint();
@@ -1984,6 +1989,7 @@ Dialog {
                 function onDurationMsChanged() {
                     if (cueWaveformBase) cueWaveformBase.requestPaint();
                     if (cueWaveformActive) cueWaveformActive.requestPaint();
+                    if (fadeRampCanvas) fadeRampCanvas.requestPaint();
                     if (cueOutField && !cueOutField.activeFocus && tile && tile.cueEndMs === 0) {
                         cueOutField.text = root.formatPreciseTime(tile.durationMs);
                     }
@@ -2042,9 +2048,9 @@ Dialog {
                             id: fadeInSlider
                             Layout.fillWidth: true
                             from: 0
-                            to: 5000
+                            to: 10000
                             stepSize: 100
-                            value: tile ? Math.min(5000, tile.fadeInMs) : 0
+                            value: tile ? Math.min(10000, tile.fadeInMs) : 0
                             onMoved: {
                                 if (tile) tile.fadeInMs = Math.round(value);
                             }
@@ -2086,9 +2092,9 @@ Dialog {
                             id: fadeOutSlider
                             Layout.fillWidth: true
                             from: 0
-                            to: 5000
+                            to: 10000
                             stepSize: 100
-                            value: tile ? Math.min(5000, tile.fadeOutMs) : 0
+                            value: tile ? Math.min(10000, tile.fadeOutMs) : 0
                             onMoved: {
                                 if (tile) tile.fadeOutMs = Math.round(value);
                             }
