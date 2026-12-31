@@ -1,5 +1,5 @@
 Name:           castersoundboard
-Version:        2.3.5
+Version:        2.4.0
 Release:        1%{?dist}
 Summary:        Touch-first live soundboard and audio routing tool for Linux
 
@@ -68,6 +68,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/icons/hicolor/scalable/apps/io.github.covarianttensor.CasterSoundboard.svg
 
 %changelog
+* Thu Dec 31 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.4.0-1
+- Release v2.4.0: full Windows 10/11 port (WASAPI, virtual cable auto-detection, mic passthrough, dual-output monitoring, Win32 global hotkeys, SendInput PTT, native tray, GPU/software video decode toggle), fade waveform ramp fix, cross-platform docs, and LGPL/third-party notices
+
 * Thu Dec 24 2026 Oscar Cerna <covarianttensor@gmail.com> - 2.3.5-1
 - Release v2.3.5 (maintenance): fix end-of-track replay regression so completed sound tiles automatically rewind and replay cleanly
 

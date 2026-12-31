@@ -58,6 +58,11 @@
   <url type="help">https://github.com/covarianttensor/CasterSoundboard/tree/main/docs</url>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="2.4.0" date="2026-12-31">
+      <description>
+        <p>Major cross-platform release adding full Windows 10/11 support (portable MSVC + Qt 6.8 + LGPL FFmpeg zip) with native WASAPI audio, automatic VB-Cable/VoiceMeeter/VAC virtual cable detection and dual-output headphone monitoring with mic passthrough, Win32 global hotkeys, SendInput Push-to-Talk, native Windows system tray, automatic GPU/software video decoding probe and Preferences toggle, fade-in/out waveform ramp fixes, updated cross-platform documentation, and bundled LGPL-3.0/GPL-3.0 third-party license notices.</p>
+      </description>
+    </release>
     <release version="2.3.5" date="2026-12-24">
       <description>
         <p>Maintenance release fixing a playback regression where non-looped sound tiles could not be replayed after finishing until manually scrubbed back to the start.</p>
