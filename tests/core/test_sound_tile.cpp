@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QVector>
+#include <QMediaDevices>
 #include <memory>
 #include <cmath>
 #include "SoundTileController.h"
@@ -493,6 +494,35 @@ private slots:
         QCOMPARE(tile.positionMs(), qint64(0));
 
         tile.releaseResources();
+    }
+
+    void testDualOutputMonitorAndRoutingGains()
+    {
+        SoundTileController tile;
+        QCOMPARE(tile.primaryRoutingGain(), 1.0);
+        QCOMPARE(tile.monitorRoutingGain(), 1.0);
+        QVERIFY(!tile.hasActiveMonitorPlayer());
+
+        // Clamping bounds (0.0 .. 1.5)
+        tile.setRoutingGains(-0.5, 2.2);
+        QCOMPARE(tile.primaryRoutingGain(), 0.0);
+        QCOMPARE(tile.monitorRoutingGain(), 1.5);
+
+        tile.setRoutingGains(0.6, 0.8);
+        QCOMPARE(tile.primaryRoutingGain(), 0.6);
+        QCOMPARE(tile.monitorRoutingGain(), 0.8);
+
+        // Null monitor device never allocates a monitor player
+        tile.setMonitorOutputDevice(QAudioDevice());
+        QVERIFY(!tile.hasActiveMonitorPlayer());
+
+        // Matching primary and monitor devices never allocates a duplicate monitor player
+        const QAudioDevice defOut = QMediaDevices::defaultAudioOutput();
+        if (!defOut.isNull()) {
+            tile.setAudioOutputDevice(defOut);
+            tile.setMonitorOutputDevice(defOut);
+            QVERIFY(!tile.hasActiveMonitorPlayer());
+        }
     }
 };
 

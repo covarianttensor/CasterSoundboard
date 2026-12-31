@@ -362,6 +362,28 @@ void SoundboardProjectController::setManagedRoutingSinkName(const QString &sinkN
     emit managedRoutingSinkNameChanged();
 }
 
+void SoundboardProjectController::setManagedMonitorDeviceName(const QString &deviceName)
+{
+    if (m_managedMonitorDeviceName == deviceName)
+        return;
+    m_managedMonitorDeviceName = deviceName;
+    applyOutputDeviceToAllTiles();
+    emit managedMonitorDeviceNameChanged();
+}
+
+void SoundboardProjectController::setManagedRoutingGains(qreal primaryGain, qreal monitorGain)
+{
+    const qreal clampedPrimary = qBound<qreal>(0.0, primaryGain, 1.5);
+    const qreal clampedMonitor = qBound<qreal>(0.0, monitorGain, 1.5);
+    if (qFuzzyCompare(m_managedPrimaryGain + 1.0, clampedPrimary + 1.0) &&
+        qFuzzyCompare(m_managedMonitorGain + 1.0, clampedMonitor + 1.0)) {
+        return;
+    }
+    m_managedPrimaryGain = clampedPrimary;
+    m_managedMonitorGain = clampedMonitor;
+    applyOutputDeviceToAllTiles();
+}
+
 QStringList SoundboardProjectController::availableAudioOutputs() const
 {
     QStringList list;
@@ -1144,6 +1166,27 @@ QAudioDevice SoundboardProjectController::currentAudioOutputDevice() const
     return QMediaDevices::defaultAudioOutput();
 }
 
+QAudioDevice SoundboardProjectController::currentMonitorOutputDevice() const
+{
+    if (m_managedMonitorDeviceName.isEmpty()) {
+        return QAudioDevice();
+    }
+
+    const QAudioDevice primary = currentAudioOutputDevice();
+    const auto devices = QMediaDevices::audioOutputs();
+    for (const auto &dev : devices) {
+        if (dev.description() == m_managedMonitorDeviceName ||
+            QString::fromUtf8(dev.id()) == m_managedMonitorDeviceName) {
+            if (!primary.isNull() && dev.id() == primary.id()) {
+                return QAudioDevice();
+            }
+            return dev;
+        }
+    }
+
+    return QAudioDevice();
+}
+
 void SoundboardProjectController::connectGridModel(SoundboardGridModel *grid)
 {
     if (!grid)
@@ -1198,6 +1241,7 @@ void SoundboardProjectController::connectGridModel(SoundboardGridModel *grid)
 void SoundboardProjectController::applyOutputDeviceToAllTiles()
 {
     QAudioDevice targetDevice = currentAudioOutputDevice();
+    QAudioDevice monitorDevice = currentMonitorOutputDevice();
 
     for (int t = 0; t < m_tabModel->count(); ++t) {
         SoundboardGridModel *grid = m_tabModel->gridModelAt(t);
@@ -1205,6 +1249,8 @@ void SoundboardProjectController::applyOutputDeviceToAllTiles()
             for (SoundTileController *tile : grid->tiles()) {
                 if (tile) {
                     tile->setAudioOutputDevice(targetDevice);
+                    tile->setMonitorOutputDevice(monitorDevice);
+                    tile->setRoutingGains(m_managedPrimaryGain, m_managedMonitorGain);
                 }
             }
         }
@@ -1233,6 +1279,9 @@ void SoundboardProjectController::setupPttCoordination()
             });
             tile->setOutputDeviceResolver([this]() {
                 return currentAudioOutputDevice();
+            });
+            tile->setMonitorDeviceResolver([this]() {
+                return currentMonitorOutputDevice();
             });
             connect(tile, &SoundTileController::isFileMissingChanged,
                     this, &SoundboardProjectController::refreshMissingFiles, Qt::UniqueConnection);

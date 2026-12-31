@@ -44,6 +44,7 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(bool compactListView READ compactListView WRITE setCompactListView NOTIFY compactListViewChanged)
     Q_PROPERTY(QString outputDeviceName READ outputDeviceName WRITE setOutputDeviceName NOTIFY outputDeviceNameChanged)
     Q_PROPERTY(QString managedRoutingSinkName READ managedRoutingSinkName NOTIFY managedRoutingSinkNameChanged)
+    Q_PROPERTY(QString managedMonitorDeviceName READ managedMonitorDeviceName NOTIFY managedMonitorDeviceNameChanged)
     Q_PROPERTY(QStringList availableAudioOutputs READ availableAudioOutputs NOTIFY availableAudioOutputsChanged)
     Q_PROPERTY(int hotkeyScope READ hotkeyScope WRITE setHotkeyScope NOTIFY hotkeyScopeChanged)
     Q_PROPERTY(int sharedHotkeyMode READ sharedHotkeyMode WRITE setSharedHotkeyMode NOTIFY sharedHotkeyModeChanged)
@@ -165,6 +166,11 @@ public:
     QString managedRoutingSinkName() const { return m_managedRoutingSinkName; }
     void setManagedRoutingSinkName(const QString &sinkName);
 
+    QString managedMonitorDeviceName() const { return m_managedMonitorDeviceName; }
+    void setManagedMonitorDeviceName(const QString &deviceName);
+
+    void setManagedRoutingGains(qreal primaryGain, qreal monitorGain);
+
     int hotkeyScope() const { return m_hotkeyScope; }
     void setHotkeyScope(int scope);
 
@@ -206,6 +212,7 @@ public:
 
     QStringList availableAudioOutputs() const;
     QAudioDevice currentAudioOutputDevice() const;
+    QAudioDevice currentMonitorOutputDevice() const;
     Q_INVOKABLE void refreshAudioDevices();
     Q_INVOKABLE void copyToClipboard(const QString &text);
     Q_INVOKABLE QVariantMap systemDiagnostics(bool forceRefresh = false) const;
@@ -275,6 +282,7 @@ signals:
     void compactListViewChanged();
     void outputDeviceNameChanged();
     void managedRoutingSinkNameChanged();
+    void managedMonitorDeviceNameChanged();
     void availableAudioOutputsChanged();
     void hotkeyScopeChanged();
     void sharedHotkeyModeChanged();
@@ -342,6 +350,9 @@ private:
     QList<QPointer<SoundTileController>> m_lufsActive;
     QString m_outputDeviceName;
     QString m_managedRoutingSinkName;
+    QString m_managedMonitorDeviceName;
+    qreal m_managedPrimaryGain{1.0};
+    qreal m_managedMonitorGain{1.0};
     int m_hotkeyScope{TabScoped};
     int m_sharedHotkeyMode{FirstMatch};
     QString m_stopAllHotkey{"Ctrl+Space"};

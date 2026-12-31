@@ -1032,14 +1032,105 @@ Item {
                                         }
 
                                         Text {
-                                            text: qsTr("In receiving app (Discord, OBS, Zoom), set Input Device to:")
+                                            text: Qt.platform.os === "windows"
+                                                  ? (typeof audioRoutingController !== "undefined" && audioRoutingController.virtualCableDetected
+                                                     ? qsTr("Virtual cable output (and paired Discord/OBS input):")
+                                                     : qsTr("Optional virtual cable for Discord/VoIP mixing:"))
+                                                  : qsTr("In receiving app (Discord, OBS, Zoom), set Input Device to:")
                                             color: "#888888"
                                             font.pointSize: 8.5
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
                                         }
 
+                                        // Windows with virtual cable detected: selector + read-only paired mic + Copy
+                                        ColumnLayout {
+                                            visible: Qt.platform.os === "windows" && typeof audioRoutingController !== "undefined" && audioRoutingController.virtualCableDetected
+                                            Layout.fillWidth: true
+                                            spacing: 6
+
+                                            DarkComboBox {
+                                                id: winCableCombo
+                                                Layout.fillWidth: true
+                                                model: typeof audioRoutingController !== "undefined" ? audioRoutingController.virtualCableOutputs : []
+                                                Binding {
+                                                    target: winCableCombo
+                                                    property: "currentIndex"
+                                                    value: {
+                                                        if (typeof audioRoutingController === "undefined" || !audioRoutingController.selectedVirtualCableOutput)
+                                                            return 0;
+                                                        var idx = winCableCombo.model.indexOf(audioRoutingController.selectedVirtualCableOutput);
+                                                        return idx >= 0 ? idx : 0;
+                                                    }
+                                                }
+                                                onActivated: (index) => {
+                                                    if (typeof audioRoutingController !== "undefined") {
+                                                        audioRoutingController.selectedVirtualCableOutput = winCableCombo.textAt(index);
+                                                    }
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 6
+
+                                                DarkTextField {
+                                                    id: winCableInField
+                                                    Layout.fillWidth: true
+                                                    readOnly: true
+                                                    text: typeof audioRoutingController !== "undefined" ? audioRoutingController.detectedVirtualCableInput : ""
+                                                    placeholderText: qsTr("CABLE Output (VB-Audio Virtual Cable)")
+                                                }
+
+                                                Button {
+                                                    text: qsTr("Copy")
+                                                    implicitHeight: 40
+                                                    implicitWidth: 54
+                                                    onClicked: {
+                                                        winCableInField.selectAll();
+                                                        winCableInField.copy();
+                                                    }
+                                                    contentItem: Text {
+                                                        text: parent.text
+                                                        color: "#FFFFFF"
+                                                        font.bold: true
+                                                        font.pointSize: 9
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
+                                                    background: Rectangle {
+                                                        color: parent.down ? "#4E545F" : (parent.hovered ? "#3E434D" : "#2E333B")
+                                                        radius: 6
+                                                        border.color: "#454B54"
+                                                        border.width: 1
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Windows without virtual cable: helpful optional VB-Cable notice
+                                        Rectangle {
+                                            visible: Qt.platform.os === "windows" && (typeof audioRoutingController === "undefined" || !audioRoutingController.virtualCableDetected)
+                                            Layout.fillWidth: true
+                                            implicitHeight: winNoCableText.implicitHeight + 16
+                                            radius: 6
+                                            color: "#1B222C"
+                                            border.color: "#2B3B52"
+                                            border.width: 1
+
+                                            Text {
+                                                id: winNoCableText
+                                                anchors.fill: parent
+                                                anchors.margins: 8
+                                                text: qsTr("Direct Output and OBS Application Audio Capture work without a virtual cable. For Discord/VoIP virtual mic mixing, install free VB-Cable (vb-audio.com/Cable/) and click Refresh.")
+                                                color: "#A7B8CF"
+                                                font.pointSize: 8.5
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
                                         RowLayout {
+                                            visible: Qt.platform.os !== "windows"
                                             Layout.fillWidth: true
                                             spacing: 6
 
@@ -1973,7 +2064,13 @@ Item {
                                     }
                                 }
                                 Text {
-                                    text: qsTr("<b>Select Input Device:</b> In Discord <i>Settings → Voice & Video</i>, change <b>Input Device</b> to <b>\"" + (typeof audioRoutingController !== "undefined" ? audioRoutingController.virtualMicName : "Caster Soundboard Mic") + "\"</b> (do not leave on 'Default').")
+                                    text: qsTr("<b>Select Input Device:</b> In Discord <i>Settings → Voice & Video</i>, change <b>Input Device</b> to <b>\"" + (
+                                              Qt.platform.os === "windows"
+                                              ? ((typeof audioRoutingController !== "undefined" && audioRoutingController.virtualCableDetected && audioRoutingController.detectedVirtualCableInput.length > 0)
+                                                 ? audioRoutingController.detectedVirtualCableInput
+                                                 : "CABLE Output (VB-Audio Virtual Cable)")
+                                              : (typeof audioRoutingController !== "undefined" ? audioRoutingController.virtualMicName : "Caster Soundboard Mic")
+                                          ) + "\"</b> (do not leave on 'Default').")
                                     color: "#E2E8F0"
                                     font.pointSize: 9.5
                                     textFormat: Text.RichText
@@ -2245,8 +2342,9 @@ Item {
                                     }
                                 }
 
-                                // Checkbox 3: Set as system default input
+                                // Checkbox 3: Set as system default input (Linux only)
                                 RowLayout {
+                                    visible: Qt.platform.os !== "windows"
                                     spacing: 12
                                     Layout.fillWidth: true
                                     DarkCheckBox {
@@ -2291,13 +2389,15 @@ Item {
                             }
 
                             Rectangle {
+                                visible: Qt.platform.os !== "windows"
                                 Layout.fillWidth: true
                                 height: 1
                                 color: "#33373B"
                             }
 
-                            // --- SUBSECTION 2: Device Recovery & Troubleshooting ---
+                            // --- SUBSECTION 2: Device Recovery & Troubleshooting (Linux only) ---
                             ColumnLayout {
+                                visible: Qt.platform.os !== "windows"
                                 Layout.fillWidth: true
                                 spacing: 12
 

@@ -41,6 +41,7 @@ AudioDeviceController::AudioDeviceController(QObject *parent) : QObject(parent),
         preferences.monitorOutput = s.value("monitorOutput").toString(); preferences.mix = s.value("mix", true).toBool();
         preferences.monitor = s.value("monitor", true).toBool(); preferences.defaultInput = s.value("defaultInput", false).toBool();
         preferences.virtualMicName = s.value("virtualMicName", "Virtual_Microphone").toString();
+        preferences.virtualCableOutput = s.value("virtualCableOutput").toString();
         preferences.micMixVolume = qBound(0.0, s.value("micMixVolume", 1.0).toDouble(), 1.5);
         preferences.sfxToMicVolume = qBound(0.0, s.value("sfxToMicVolume", 1.0).toDouble(), 1.5);
         preferences.monitorVolume = qBound(0.0, s.value("monitorVolume", 1.0).toDouble(), 1.5);
@@ -132,6 +133,7 @@ QString AudioDeviceController::save() {
     s.setValue("monitorOutput", preferences.monitorOutput); s.setValue("mix", preferences.mix);
     s.setValue("monitor", preferences.monitor); s.setValue("defaultInput", preferences.defaultInput);
     s.setValue("virtualMicName", preferences.virtualMicName);
+    s.setValue("virtualCableOutput", preferences.virtualCableOutput);
     s.setValue("micMixVolume", preferences.micMixVolume);
     s.setValue("sfxToMicVolume", preferences.sfxToMicVolume);
     s.setValue("monitorVolume", preferences.monitorVolume);

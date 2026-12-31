@@ -152,11 +152,58 @@ void SoundTileController::ensurePlayerInitialized()
     emit playerChanged();
 }
 
+void SoundTileController::ensureMonitorPlayerInitialized()
+{
+    if (!m_hasMonitorOutputDevice || m_monitorAudioDevice.isNull() || m_filePath.isEmpty()) {
+        releaseMonitorPlayer();
+        return;
+    }
+    // Never spin up a duplicate player if monitor targets the same device as primary
+    if (m_hasExplicitAudioDevice && !m_audioDevice.isNull() && m_monitorAudioDevice.id() == m_audioDevice.id()) {
+        releaseMonitorPlayer();
+        return;
+    }
+    if (m_monitorPlayer) {
+        return;
+    }
+
+    m_monitorPlayer = new QMediaPlayer(this);
+    m_monitorAudioOutput = new QAudioOutput(this);
+    m_monitorAudioOutput->setDevice(m_monitorAudioDevice);
+    m_monitorPlayer->setAudioOutput(m_monitorAudioOutput);
+    updateEffectiveVolume();
+
+    const QUrl url = QUrl::fromUserInput(m_filePath);
+    if (url.isLocalFile() || !url.isValid()) {
+        m_monitorPlayer->setSource(QUrl::fromLocalFile(m_filePath));
+    } else {
+        m_monitorPlayer->setSource(url);
+    }
+}
+
+void SoundTileController::releaseMonitorPlayer()
+{
+    if (m_monitorPlayer) {
+        m_monitorPlayer->disconnect(this);
+        m_monitorPlayer->stop();
+        m_monitorPlayer->setSource(QUrl());
+        m_monitorPlayer->setAudioOutput(nullptr);
+        delete m_monitorPlayer;
+        m_monitorPlayer = nullptr;
+    }
+    if (m_monitorAudioOutput) {
+        delete m_monitorAudioOutput;
+        m_monitorAudioOutput = nullptr;
+    }
+}
+
 void SoundTileController::releasePlayer()
 {
     m_idleReleaseTimer.stop();
     m_fadeTimer.stop();
     m_pendingSeekMs = -1;
+
+    releaseMonitorPlayer();
 
     const bool hadPlayer = (m_player != nullptr || m_audioOutput != nullptr);
     if (m_player) {
@@ -614,8 +661,12 @@ qreal SoundTileController::effectiveVolume() const
 
 void SoundTileController::updateEffectiveVolume()
 {
+    const qreal base = effectiveVolume();
     if (m_audioOutput) {
-        m_audioOutput->setVolume(static_cast<float>(effectiveVolume()));
+        m_audioOutput->setVolume(static_cast<float>(qBound<qreal>(0.0, base * m_primaryOutputGain, 1.0)));
+    }
+    if (m_monitorAudioOutput) {
+        m_monitorAudioOutput->setVolume(static_cast<float>(qBound<qreal>(0.0, base * m_monitorOutputGain, 1.0)));
     }
 }
 
@@ -961,6 +1012,53 @@ void SoundTileController::setAudioOutputDevice(const QAudioDevice &device)
         m_player->setAudioOutput(nullptr);
         m_player->setAudioOutput(m_audioOutput);
     }
+
+    if (m_hasMonitorOutputDevice && !m_monitorAudioDevice.isNull() &&
+        !device.isNull() && m_monitorAudioDevice.id() == device.id()) {
+        releaseMonitorPlayer();
+    }
+}
+
+void SoundTileController::setMonitorOutputDevice(const QAudioDevice &device)
+{
+    if (device.isNull()) {
+        m_monitorAudioDevice = QAudioDevice();
+        m_hasMonitorOutputDevice = false;
+        releaseMonitorPlayer();
+        return;
+    }
+
+    const bool sameAsPrimary = m_hasExplicitAudioDevice && !m_audioDevice.isNull() &&
+                               device.id() == m_audioDevice.id();
+    m_monitorAudioDevice = device;
+    m_hasMonitorOutputDevice = true;
+
+    if (sameAsPrimary) {
+        releaseMonitorPlayer();
+        return;
+    }
+
+    if (m_monitorAudioOutput) {
+        const bool changed = (m_monitorAudioOutput->device().id() != device.id());
+        m_monitorAudioOutput->setDevice(device);
+        if (changed && m_monitorPlayer && m_monitorPlayer->playbackState() == QMediaPlayer::StoppedState) {
+            m_monitorPlayer->setAudioOutput(nullptr);
+            m_monitorPlayer->setAudioOutput(m_monitorAudioOutput);
+        }
+    }
+}
+
+void SoundTileController::setRoutingGains(qreal primaryGain, qreal monitorGain)
+{
+    const qreal clampedPrimary = qBound<qreal>(0.0, primaryGain, 1.5);
+    const qreal clampedMonitor = qBound<qreal>(0.0, monitorGain, 1.5);
+    if (qFuzzyCompare(m_primaryOutputGain + 1.0, clampedPrimary + 1.0) &&
+        qFuzzyCompare(m_monitorOutputGain + 1.0, clampedMonitor + 1.0)) {
+        return;
+    }
+    m_primaryOutputGain = clampedPrimary;
+    m_monitorOutputGain = clampedMonitor;
+    updateEffectiveVolume();
 }
 
 void SoundTileController::trigger()
@@ -1024,6 +1122,9 @@ void SoundTileController::playDirect()
     if (m_outputDeviceResolver) {
         setAudioOutputDevice(m_outputDeviceResolver());
     }
+    if (m_monitorDeviceResolver) {
+        setMonitorOutputDevice(m_monitorDeviceResolver());
+    }
 
     const bool hadPlayer = (m_player != nullptr);
     const bool wasAtEndOfMedia = (m_player && m_player->mediaStatus() == QMediaPlayer::EndOfMedia);
@@ -1076,6 +1177,14 @@ void SoundTileController::playDirect()
     }
 
     m_player->play();
+
+    ensureMonitorPlayerInitialized();
+    if (m_monitorPlayer) {
+        if (startPos > 0 || needsRewind || m_monitorPlayer->position() != startPos) {
+            m_monitorPlayer->setPosition(startPos);
+        }
+        m_monitorPlayer->play();
+    }
 }
 
 void SoundTileController::pause()
@@ -1083,6 +1192,9 @@ void SoundTileController::pause()
     m_fadeTimer.stop();
     if (m_player) {
         m_player->pause();
+    }
+    if (m_monitorPlayer) {
+        m_monitorPlayer->pause();
     }
     if (m_stopCoordinator) {
         m_stopCoordinator(this);
@@ -1096,11 +1208,17 @@ void SoundTileController::stop()
     if (m_player) {
         m_player->stop();
     }
+    if (m_monitorPlayer) {
+        m_monitorPlayer->stop();
+    }
     m_fadeFactor = 1.0;
     updateEffectiveVolume();
     const qint64 resetPos = m_hasCueRegion ? m_cueBeginMs : 0;
     if (m_player) {
         m_player->setPosition(resetPos);
+    }
+    if (m_monitorPlayer) {
+        m_monitorPlayer->setPosition(resetPos);
     }
     if (m_positionMs != resetPos) {
         m_positionMs = resetPos;
@@ -1130,6 +1248,9 @@ void SoundTileController::seek(qint64 ms)
     } else {
         m_pendingSeekMs = ms;
     }
+    if (m_monitorPlayer) {
+        m_monitorPlayer->setPosition(ms);
+    }
     m_positionMs = ms;
     updateFadeFactor();
     emit positionMsChanged();
@@ -1148,6 +1269,9 @@ void SoundTileController::onPositionChanged(qint64 pos)
         if (m_isLooped) {
             if (m_player) {
                 m_player->setPosition(m_cueBeginMs);
+            }
+            if (m_monitorPlayer) {
+                m_monitorPlayer->setPosition(m_cueBeginMs);
             }
         } else {
             stop();
@@ -1216,12 +1340,19 @@ void SoundTileController::onMediaStatusChanged(QMediaPlayer::MediaStatus status)
             if (m_player) {
                 m_player->play();
             }
+            if (m_monitorPlayer) {
+                m_monitorPlayer->play();
+            }
         } else {
             const qint64 resetPos = m_hasCueRegion ? m_cueBeginMs : 0;
             m_pendingSeekMs = -1;
             m_playbackState = QMediaPlayer::StoppedState;
             if (m_player) {
                 m_player->setPosition(resetPos);
+            }
+            if (m_monitorPlayer) {
+                m_monitorPlayer->stop();
+                m_monitorPlayer->setPosition(resetPos);
             }
             if (m_positionMs != resetPos) {
                 m_positionMs = resetPos;

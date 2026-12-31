@@ -1,5 +1,9 @@
 #include "AudioRoutingController.h"
 #include "SoundboardProjectController.h"
+#include "VirtualCableDetector.h"
+#include "WindowsMicPassthrough.h"
+#include <QAudioDevice>
+#include <QMediaDevices>
 #include <QRegularExpression>
 #include <QDateTime>
 #include <QDebug>
@@ -35,6 +39,18 @@ AudioRoutingController::AudioRoutingController(QObject *parent)
     if (!prefs.virtualMicName.isEmpty()) {
         m_virtualMicName = QString(prefs.virtualMicName).replace('_', ' ');
     }
+
+#ifdef Q_OS_WIN
+    m_winMicPassthrough = new Audio::WindowsMicPassthrough(this);
+    connect(m_winMicPassthrough, &Audio::WindowsMicPassthrough::activeChanged,
+            this, &AudioRoutingController::routingChanged);
+    connect(m_winMicPassthrough, &Audio::WindowsMicPassthrough::errorOccurred,
+            this, [this](const QString &msg) {
+                m_diagnosticsLog.prepend(tr("[%1] Mic passthrough error: %2\n")
+                                             .arg(QDateTime::currentDateTime().toString("hh:mm:ss"), msg));
+                emit diagnosticsLogChanged();
+            });
+#endif
 
     m_mixerDebounceTimer.setSingleShot(true);
     m_mixerDebounceTimer.setInterval(60);
@@ -202,6 +218,51 @@ void AudioRoutingController::setVirtualMicName(const QString &name)
     emit configurationChanged();
 }
 
+QString AudioRoutingController::detectedVirtualCableOutput() const
+{
+    if (m_virtualCablePairs.isEmpty()) {
+        return QString();
+    }
+    if (!m_selectedVirtualCableOutput.isEmpty()) {
+        for (const auto &pair : m_virtualCablePairs) {
+            if (pair.outputLabel == m_selectedVirtualCableOutput ||
+                pair.outputId == m_selectedVirtualCableOutput) {
+                return pair.outputLabel;
+            }
+        }
+    }
+    return m_virtualCablePairs.first().outputLabel;
+}
+
+QString AudioRoutingController::detectedVirtualCableInput() const
+{
+    if (m_virtualCablePairs.isEmpty()) {
+        return QString();
+    }
+    const QString target = detectedVirtualCableOutput();
+    for (const auto &pair : m_virtualCablePairs) {
+        if (pair.outputLabel == target) {
+            return pair.inputLabel;
+        }
+    }
+    return m_virtualCablePairs.first().inputLabel;
+}
+
+void AudioRoutingController::setSelectedVirtualCableOutput(const QString &outputLabel)
+{
+    if (m_selectedVirtualCableOutput == outputLabel) {
+        return;
+    }
+    m_selectedVirtualCableOutput = outputLabel;
+    emit configurationChanged();
+    emit devicesChanged();
+}
+
+bool AudioRoutingController::micPassthroughActive() const
+{
+    return m_winMicPassthrough && m_winMicPassthrough->isActive();
+}
+
 void AudioRoutingController::setSelectedRecoveryDevice(const QString &dev)
 {
     if (m_selectedRecoveryDevice == dev)
@@ -256,6 +317,13 @@ Audio::Configuration AudioRoutingController::buildConfiguration() const
         sanitized = "Virtual_Microphone";
     }
     config.virtualMicName = sanitized;
+
+    if (!m_selectedVirtualCableOutput.isEmpty()) {
+        config.virtualCableOutput = endpointIdForLabel(m_selectedVirtualCableOutput, false);
+        if (config.virtualCableOutput.isEmpty()) {
+            config.virtualCableOutput = m_selectedVirtualCableOutput;
+        }
+    }
     return config;
 }
 
@@ -264,6 +332,89 @@ void AudioRoutingController::dispatchMixerUpdate()
     if (!m_audioController)
         return;
     m_audioController->request(Audio::AudioDeviceController::UpdateMixer, buildConfiguration());
+#ifdef Q_OS_WIN
+    syncWindowsRoutingBridge();
+#endif
+}
+
+void AudioRoutingController::syncWindowsRoutingBridge()
+{
+#ifdef Q_OS_WIN
+    const bool active = isRouting();
+    const Audio::Configuration cfg = buildConfiguration();
+    const bool cableMode = active && !cfg.virtualCableOutput.isEmpty() && virtualCableDetected();
+
+    if (!cableMode) {
+        if (m_winMicPassthrough) {
+            m_winMicPassthrough->stop();
+        }
+        if (m_project) {
+            m_project->setManagedMonitorDeviceName(QString());
+            m_project->setManagedRoutingGains(1.0, 1.0);
+        }
+        if (m_dualMonitorActive) {
+            m_dualMonitorActive = false;
+            emit routingChanged();
+        }
+        return;
+    }
+
+    // Dual-output monitoring: mirror SFX to headphones/monitor if distinct from virtual cable
+    QString resolvedMonitorId;
+    if (m_monitorSoundboard) {
+        const QString monCandidate = cfg.monitorOutput.isEmpty() ? m_defaultOutputId : cfg.monitorOutput;
+        if (!monCandidate.isEmpty() && monCandidate != cfg.virtualCableOutput) {
+            resolvedMonitorId = monCandidate;
+        }
+    }
+
+    const qreal sfxToMicGain = m_sfxToMicMuted ? 0.0 : m_sfxToMicVolume;
+    const qreal monitorGain = m_monitorMuted ? 0.0 : m_monitorVolume;
+    if (m_project) {
+        m_project->setManagedMonitorDeviceName(resolvedMonitorId);
+        m_project->setManagedRoutingGains(sfxToMicGain, monitorGain);
+    }
+
+    const bool nextDual = !resolvedMonitorId.isEmpty();
+    if (m_dualMonitorActive != nextDual) {
+        m_dualMonitorActive = nextDual;
+        emit routingChanged();
+    }
+
+    // Software microphone passthrough into the virtual cable output
+    if (m_winMicPassthrough) {
+        if (m_mixMicrophone && !cfg.microphone.isEmpty()) {
+            QAudioDevice micDev;
+            for (const auto &dev : QMediaDevices::audioInputs()) {
+                if (QString::fromUtf8(dev.id()) == cfg.microphone || dev.description() == m_selectedMicrophone) {
+                    micDev = dev;
+                    break;
+                }
+            }
+            QAudioDevice cableDev;
+            for (const auto &dev : QMediaDevices::audioOutputs()) {
+                if (QString::fromUtf8(dev.id()) == cfg.virtualCableOutput || dev.description() == m_selectedVirtualCableOutput) {
+                    cableDev = dev;
+                    break;
+                }
+            }
+            if (!micDev.isNull() && !cableDev.isNull() &&
+                !Audio::VirtualCableDetector::isFeedbackPair(micDev.description(), cableDev.description())) {
+                m_winMicPassthrough->setGain(m_micMixVolume);
+                m_winMicPassthrough->setMuted(m_micPassthroughMuted);
+                if (!m_winMicPassthrough->isActive() ||
+                    m_winMicPassthrough->activeMicId() != micDev.id() ||
+                    m_winMicPassthrough->activeOutputId() != cableDev.id()) {
+                    m_winMicPassthrough->start(micDev, cableDev, m_micMixVolume, m_micPassthroughMuted);
+                }
+            } else {
+                m_winMicPassthrough->stop();
+            }
+        } else {
+            m_winMicPassthrough->stop();
+        }
+    }
+#endif
 }
 
 void AudioRoutingController::apply()
@@ -435,6 +586,9 @@ void AudioRoutingController::onPlaybackRoutingChanged(bool active)
         }
         m_project->refreshAudioDevices();
     }
+#ifdef Q_OS_WIN
+    syncWindowsRoutingBridge();
+#endif
 }
 
 void AudioRoutingController::updateEndpointLists(const QVector<Audio::Endpoint> &endpoints,
@@ -512,11 +666,50 @@ void AudioRoutingController::updateEndpointLists(const QVector<Audio::Endpoint> 
         emit selectedRecoveryDeviceChanged();
     }
 
+    // Detect virtual cable playback/recording pairs (VB-Cable, VoiceMeeter, VAC)
+    m_virtualCablePairs = Audio::VirtualCableDetector::detectPairs(endpoints);
+    m_virtualCableOutputs.clear();
+    for (const auto &pair : m_virtualCablePairs) {
+        if (!m_virtualCableOutputs.contains(pair.outputLabel)) {
+            m_virtualCableOutputs.append(pair.outputLabel);
+        }
+    }
+
     Audio::Configuration prefs = m_audioController->saved();
+    if (!m_virtualCablePairs.isEmpty()) {
+        QString matchedCable;
+        for (const auto &pair : m_virtualCablePairs) {
+            if (!prefs.virtualCableOutput.isEmpty() &&
+                (pair.outputId == prefs.virtualCableOutput || pair.outputLabel == prefs.virtualCableOutput)) {
+                matchedCable = pair.outputLabel;
+                break;
+            }
+        }
+        if (matchedCable.isEmpty() && !m_selectedVirtualCableOutput.isEmpty() &&
+            m_virtualCableOutputs.contains(m_selectedVirtualCableOutput)) {
+            matchedCable = m_selectedVirtualCableOutput;
+        }
+        if (matchedCable.isEmpty()) {
+            matchedCable = m_virtualCablePairs.first().outputLabel;
+        }
+        m_selectedVirtualCableOutput = matchedCable;
+    } else {
+        m_selectedVirtualCableOutput.clear();
+    }
+
     if (!prefs.microphone.isEmpty() && m_inputIdToLabel.contains(prefs.microphone)) {
         m_selectedMicrophone = m_inputIdToLabel.value(prefs.microphone);
     } else if (m_selectedMicrophone.isEmpty() && m_inputDeviceNames.size() > 1) {
-        m_selectedMicrophone = m_inputDeviceNames.at(1);
+        // Avoid auto-selecting a virtual cable recording endpoint as the default physical mic.
+        QString fallbackMic;
+        for (int i = 1; i < m_inputDeviceNames.size(); ++i) {
+            const QString &candidate = m_inputDeviceNames.at(i);
+            if (!Audio::VirtualCableDetector::isVirtualCableInputLabel(candidate)) {
+                fallbackMic = candidate;
+                break;
+            }
+        }
+        m_selectedMicrophone = fallbackMic.isEmpty() ? m_inputDeviceNames.at(0) : fallbackMic;
     }
 
     if (!prefs.systemOutput.isEmpty() && m_outputIdToLabel.contains(prefs.systemOutput)) {

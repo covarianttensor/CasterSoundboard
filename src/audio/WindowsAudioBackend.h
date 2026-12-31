@@ -21,8 +21,10 @@ public:
     Result updateMixer(const Configuration &config) override;
 
 private:
+    QString m_activeMode;
     QString m_activeTargetId;
     QString m_activeTargetLabel;
+    QString m_activeVoiceSource;
     bool m_routingActive = false;
 };
 

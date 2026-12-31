@@ -4,6 +4,9 @@
 #include <QProcess>
 #include "PulseCompatBackend.h"
 #include "CasterPlaybackRouter.h"
+#include "VirtualCableDetector.h"
+#include "WindowsMicPassthrough.h"
+#include <cstring>
 #include <QTemporaryDir>
 #ifndef Q_OS_WIN
 #include <signal.h>
@@ -731,6 +734,123 @@ private slots:
         }
 
         QVERIFY(b.stopManagedRouting().ok);
+    }
+
+    void testVirtualCableDetector()
+    {
+        auto makeEp = [](const QString &id, const QString &label, bool input) {
+            Endpoint ep;
+            ep.id = id;
+            ep.label = label;
+            ep.input = input;
+            ep.available = true;
+            return ep;
+        };
+
+        // No cables present
+        {
+            const QVector<Endpoint> eps = {
+                makeEp("out1", "Speakers (Realtek High Definition Audio)", false),
+                makeEp("in1", "Microphone (Blue Yeti)", true)
+            };
+            QVERIFY(VirtualCableDetector::detectPairs(eps).isEmpty());
+            QVERIFY(!VirtualCableDetector::isFeedbackPair("Microphone (Blue Yeti)", "Speakers (Realtek High Definition Audio)"));
+        }
+
+        // VB-Cable + VB-Cable A + VoiceMeeter + VoiceMeeter Aux + VAC Line 1
+        const QVector<Endpoint> eps = {
+            makeEp("out-spk", "Headphones (Sony WH-1000XM5)", false),
+            makeEp("in-mic", "Microphone (Shure MV7)", true),
+            makeEp("out-vb", "CABLE Input (VB-Audio Virtual Cable)", false),
+            makeEp("in-vb", "CABLE Output (VB-Audio Virtual Cable)", true),
+            makeEp("out-vba", "CABLE-A Input (VB-Audio Cable A)", false),
+            makeEp("in-vba", "CABLE-A Output (VB-Audio Cable A)", true),
+            makeEp("out-vm", "VoiceMeeter Input (VB-Audio VoiceMeeter VAIO)", false),
+            makeEp("in-vm", "VoiceMeeter Output (VB-Audio VoiceMeeter VAIO)", true),
+            makeEp("out-vma", "VoiceMeeter Aux Input (VB-Audio VoiceMeeter AUX VAIO)", false),
+            makeEp("in-vma", "VoiceMeeter Aux Output (VB-Audio VoiceMeeter AUX VAIO)", true),
+            makeEp("out-vac", "Line 1 (Virtual Audio Cable)", false),
+            makeEp("in-vac", "Line 1 (Virtual Audio Cable)", true)
+        };
+
+        const auto pairs = VirtualCableDetector::detectPairs(eps);
+        QCOMPARE(pairs.size(), 5);
+        QCOMPARE(pairs[0].outputId, QString("out-vb"));
+        QCOMPARE(pairs[0].inputId, QString("in-vb"));
+        QCOMPARE(pairs[0].driverFamily, QString("VB-Cable"));
+        QCOMPARE(pairs[1].outputId, QString("out-vba"));
+        QCOMPARE(pairs[1].inputId, QString("in-vba"));
+        QCOMPARE(pairs[2].outputId, QString("out-vm"));
+        QCOMPARE(pairs[2].inputId, QString("in-vm"));
+        QCOMPARE(pairs[2].driverFamily, QString("VoiceMeeter"));
+        QCOMPARE(pairs[3].outputId, QString("out-vma"));
+        QCOMPARE(pairs[3].inputId, QString("in-vma"));
+        QCOMPARE(pairs[4].outputId, QString("out-vac"));
+        QCOMPARE(pairs[4].inputId, QString("in-vac"));
+        QCOMPARE(pairs[4].driverFamily, QString("Virtual Audio Cable"));
+
+        // Feedback pair detection
+        QVERIFY(VirtualCableDetector::isFeedbackPair("CABLE Output (VB-Audio Virtual Cable)", "CABLE Input (VB-Audio Virtual Cable)"));
+        QVERIFY(!VirtualCableDetector::isFeedbackPair("CABLE-A Output (VB-Audio Cable A)", "CABLE Input (VB-Audio Virtual Cable)"));
+        QVERIFY(VirtualCableDetector::isFeedbackPair("VoiceMeeter Aux Output (VB-Audio VoiceMeeter AUX VAIO)", "VoiceMeeter Aux Input (VB-Audio VoiceMeeter AUX VAIO)"));
+        QVERIFY(!VirtualCableDetector::isFeedbackPair("Microphone (Shure MV7)", "CABLE Input (VB-Audio Virtual Cable)"));
+    }
+
+    void testWindowsMicPassthroughTransformPcm()
+    {
+        QAudioFormat mono16;
+        mono16.setSampleRate(48000);
+        mono16.setChannelCount(1);
+        mono16.setSampleFormat(QAudioFormat::Int16);
+
+        QAudioFormat stereoF;
+        stereoF.setSampleRate(48000);
+        stereoF.setChannelCount(2);
+        stereoF.setSampleFormat(QAudioFormat::Float);
+
+        // 1. Mono Int16 -> Stereo Float with gain and clamping
+        QByteArray in16;
+        in16.resize(2 * static_cast<int>(sizeof(qint16)));
+        qint16 s0 = 16384; // ~0.5
+        qint16 s1 = 26000; // ~0.793 -> * 1.5 = 1.19 -> clamped to 1.0
+        std::memcpy(in16.data(), &s0, sizeof(qint16));
+        std::memcpy(in16.data() + sizeof(qint16), &s1, sizeof(qint16));
+
+        const QByteArray outF = WindowsMicPassthrough::transformPcm(in16.constData(), in16.size(), mono16, stereoF, 1.5f, false);
+        QCOMPARE(outF.size(), 2 * 2 * static_cast<int>(sizeof(float)));
+        const float *fp = reinterpret_cast<const float *>(outF.constData());
+        QVERIFY(std::abs(fp[0] - 0.75f) < 0.01f);
+        QVERIFY(std::abs(fp[1] - 0.75f) < 0.01f);
+        QVERIFY(std::abs(fp[2] - 1.0f) < 0.001f);
+        QVERIFY(std::abs(fp[3] - 1.0f) < 0.001f);
+
+        // 2. Stereo Float -> Stereo Int16
+        QAudioFormat stereo16;
+        stereo16.setSampleRate(48000);
+        stereo16.setChannelCount(2);
+        stereo16.setSampleFormat(QAudioFormat::Int16);
+        const float inF[2] = {-0.5f, 0.5f};
+        const QByteArray out16 = WindowsMicPassthrough::transformPcm(reinterpret_cast<const char *>(inF), sizeof(inF), stereoF, stereo16, 1.0f, false);
+        QCOMPARE(out16.size(), 2 * static_cast<int>(sizeof(qint16)));
+        const qint16 *ip = reinterpret_cast<const qint16 *>(out16.constData());
+        QVERIFY(qAbs(ip[0] - (-16384)) <= 2);
+        QVERIFY(qAbs(ip[1] - 16384) <= 2);
+
+        // 3. Mute zeroes output
+        const QByteArray mutedOut = WindowsMicPassthrough::transformPcm(in16.constData(), in16.size(), mono16, stereoF, 1.0f, true);
+        QCOMPARE(mutedOut.size(), outF.size());
+        for (char b : mutedOut) {
+            QCOMPARE(b, '\0');
+        }
+
+        // 4. 44.1 kHz -> 48 kHz resampling frame count
+        QAudioFormat src44;
+        src44.setSampleRate(44100);
+        src44.setChannelCount(1);
+        src44.setSampleFormat(QAudioFormat::Int16);
+        QByteArray frames44(441 * static_cast<int>(sizeof(qint16)), '\0');
+        const QByteArray resampled = WindowsMicPassthrough::transformPcm(frames44.constData(), frames44.size(), src44, stereoF, 1.0f, false);
+        QCOMPARE(resampled.size() / stereoF.bytesPerFrame(), 480);
     }
 };
 QTEST_GUILESS_MAIN(AudioTests)

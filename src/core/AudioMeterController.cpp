@@ -4,6 +4,7 @@
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
 #include "AudioRoutingController.h"
+#include "VirtualCableDetector.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -506,7 +507,8 @@ bool AudioMeterController::isVirtualCasterDevice(const QAudioDevice &device)
            desc.contains(QStringLiteral("Caster Virtual Mic"), Qt::CaseInsensitive) ||
            id.startsWith(QStringLiteral("VirtualMic"), Qt::CaseInsensitive) ||
            id.startsWith(QStringLiteral("SoundboardSink"), Qt::CaseInsensitive) ||
-           id.endsWith(QStringLiteral(".monitor"), Qt::CaseInsensitive);
+           id.endsWith(QStringLiteral(".monitor"), Qt::CaseInsensitive) ||
+           Audio::VirtualCableDetector::isVirtualCableInputLabel(desc);
 }
 
 QAudioDevice AudioMeterController::resolveCaptureDevice() const

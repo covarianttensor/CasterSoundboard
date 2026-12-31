@@ -112,6 +112,10 @@ set(CORE_SOURCES
     src/audio/PulseCompatBackend.cpp
     src/audio/CasterPlaybackRouter.h
     src/audio/CasterPlaybackRouter.cpp
+    src/audio/VirtualCableDetector.h
+    src/audio/VirtualCableDetector.cpp
+    src/audio/WindowsMicPassthrough.h
+    src/audio/WindowsMicPassthrough.cpp
 )
 
 if(WIN32)

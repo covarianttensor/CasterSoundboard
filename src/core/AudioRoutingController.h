@@ -9,8 +9,12 @@
 #include <QTimer>
 
 #include "AudioDeviceController.h"
+#include "VirtualCableDetector.h"
 
 class SoundboardProjectController;
+namespace Audio {
+class WindowsMicPassthrough;
+}
 
 class AudioRoutingController : public QObject
 {
@@ -40,6 +44,13 @@ class AudioRoutingController : public QObject
     Q_PROPERTY(bool micPassthroughMuted READ micPassthroughMuted WRITE setMicPassthroughMuted NOTIFY mixerChanged)
     Q_PROPERTY(bool useAsDefaultInput READ useAsDefaultInput WRITE setUseAsDefaultInput NOTIFY configurationChanged)
     Q_PROPERTY(QString virtualMicName READ virtualMicName WRITE setVirtualMicName NOTIFY configurationChanged)
+    Q_PROPERTY(bool virtualCableDetected READ virtualCableDetected NOTIFY devicesChanged)
+    Q_PROPERTY(QString detectedVirtualCableOutput READ detectedVirtualCableOutput NOTIFY devicesChanged)
+    Q_PROPERTY(QString detectedVirtualCableInput READ detectedVirtualCableInput NOTIFY devicesChanged)
+    Q_PROPERTY(QStringList virtualCableOutputs READ virtualCableOutputs NOTIFY devicesChanged)
+    Q_PROPERTY(QString selectedVirtualCableOutput READ selectedVirtualCableOutput WRITE setSelectedVirtualCableOutput NOTIFY configurationChanged)
+    Q_PROPERTY(bool micPassthroughActive READ micPassthroughActive NOTIFY routingChanged)
+    Q_PROPERTY(bool dualMonitorActive READ dualMonitorActive NOTIFY routingChanged)
 
     Q_PROPERTY(bool hasError READ hasError NOTIFY errorChanged)
     Q_PROPERTY(QString lastErrorMessage READ lastErrorMessage NOTIFY errorChanged)
@@ -106,6 +117,15 @@ public:
     QString virtualMicName() const { return m_virtualMicName; }
     void setVirtualMicName(const QString &name);
 
+    bool virtualCableDetected() const { return !m_virtualCablePairs.isEmpty(); }
+    QString detectedVirtualCableOutput() const;
+    QString detectedVirtualCableInput() const;
+    QStringList virtualCableOutputs() const { return m_virtualCableOutputs; }
+    QString selectedVirtualCableOutput() const { return m_selectedVirtualCableOutput; }
+    void setSelectedVirtualCableOutput(const QString &outputLabel);
+    bool micPassthroughActive() const;
+    bool dualMonitorActive() const { return m_dualMonitorActive; }
+
     bool hasError() const { return !m_lastErrorMessage.isEmpty(); }
     QString lastErrorMessage() const { return m_lastErrorMessage; }
     Q_INVOKABLE void clearError() { m_lastErrorMessage.clear(); emit errorChanged(); }
@@ -142,6 +162,7 @@ private:
                              const QString &defaultInputId = QString());
     Audio::Configuration buildConfiguration() const;
     void dispatchMixerUpdate();
+    void syncWindowsRoutingBridge();
     QString endpointIdForLabel(const QString &label, bool isInput) const;
     QString labelForEndpointId(const QString &id, bool isInput) const;
 
@@ -179,7 +200,12 @@ private:
     bool m_micPassthroughMuted{false};
     bool m_useAsDefaultInput{false};
     bool m_testingRoutingActive{false};
+    bool m_dualMonitorActive{false};
     QString m_virtualMicName{"Caster Soundboard Mic"};
+    QVector<Audio::VirtualCablePair> m_virtualCablePairs;
+    QStringList m_virtualCableOutputs;
+    QString m_selectedVirtualCableOutput;
+    Audio::WindowsMicPassthrough *m_winMicPassthrough{nullptr};
     QTimer m_mixerDebounceTimer;
 };
 

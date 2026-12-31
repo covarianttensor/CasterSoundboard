@@ -128,6 +128,14 @@ public:
     void setOutputDeviceResolver(std::function<QAudioDevice()> resolver) {
         m_outputDeviceResolver = std::move(resolver);
     }
+    void setMonitorDeviceResolver(std::function<QAudioDevice()> resolver) {
+        m_monitorDeviceResolver = std::move(resolver);
+    }
+    void setMonitorOutputDevice(const QAudioDevice &device);
+    void setRoutingGains(qreal primaryGain, qreal monitorGain);
+    qreal primaryRoutingGain() const { return m_primaryOutputGain; }
+    qreal monitorRoutingGain() const { return m_monitorOutputGain; }
+    bool hasActiveMonitorPlayer() const { return m_monitorPlayer != nullptr; }
     QAudioDevice audioOutputDevice() const;
     qreal effectiveVolume() const;
     qreal currentOutputAmplitude() const;
@@ -196,6 +204,8 @@ private slots:
 
 private:
     void ensurePlayerInitialized();
+    void ensureMonitorPlayerInitialized();
+    void releaseMonitorPlayer();
     void releasePlayer();
     void updateEffectiveVolume();
     void updateFadeFactor();
@@ -230,6 +240,12 @@ private:
     QAudioOutput *m_audioOutput{nullptr};
     QAudioDevice m_audioDevice;
     bool m_hasExplicitAudioDevice{false};
+    QMediaPlayer *m_monitorPlayer{nullptr};
+    QAudioOutput *m_monitorAudioOutput{nullptr};
+    QAudioDevice m_monitorAudioDevice;
+    bool m_hasMonitorOutputDevice{false};
+    qreal m_primaryOutputGain{1.0};
+    qreal m_monitorOutputGain{1.0};
     QPointer<QObject> m_videoOutput;
     qint64 m_pendingSeekMs{-1};
     QTimer m_idleReleaseTimer;
@@ -242,6 +258,7 @@ private:
     std::function<void(SoundTileController*, std::function<void()>)> m_playbackCoordinator;
     std::function<void(SoundTileController*)> m_stopCoordinator;
     std::function<QAudioDevice()> m_outputDeviceResolver;
+    std::function<QAudioDevice()> m_monitorDeviceResolver;
 };
 
 #endif // SOUNDTILECONTROLLER_H

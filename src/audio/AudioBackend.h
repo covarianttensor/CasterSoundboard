@@ -18,6 +18,7 @@ struct Endpoint {
 struct Configuration {
     QString microphone, systemOutput, monitorOutput;
     QString virtualMicName;
+    QString virtualCableOutput;
     bool mix = true, monitor = true, defaultInput = false;
     double micMixVolume = 1.0;
     double sfxToMicVolume = 1.0;
@@ -28,6 +29,7 @@ struct Configuration {
     bool operator==(const Configuration &o) const {
         return microphone == o.microphone && systemOutput == o.systemOutput &&
             monitorOutput == o.monitorOutput && virtualMicName == o.virtualMicName &&
+            virtualCableOutput == o.virtualCableOutput &&
             mix == o.mix && monitor == o.monitor && defaultInput == o.defaultInput &&
             std::abs(micMixVolume - o.micMixVolume) < 1e-4 &&
             std::abs(sfxToMicVolume - o.sfxToMicVolume) < 1e-4 &&
