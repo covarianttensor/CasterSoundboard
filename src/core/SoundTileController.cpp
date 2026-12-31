@@ -1,5 +1,6 @@
 #include "SoundTileController.h"
 #include <QFileInfo>
+#include <QCoreApplication>
 #include <QUuid>
 #include <QMediaMetaData>
 #include <QFile>
@@ -12,6 +13,22 @@
 #include <cmath>
 
 namespace {
+QString findFfmpegExecutable()
+{
+    if (QCoreApplication::instance()) {
+#ifdef Q_OS_WIN
+        const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/ffmpeg.exe");
+#else
+        const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/ffmpeg");
+#endif
+        const QFileInfo fi(bundled);
+        if (fi.exists() && fi.isExecutable()) {
+            return bundled;
+        }
+    }
+    return QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+}
+
 QVector<float> computeTrueAmplitudeEnvelope(const qint16 *samples, int totalSamples, int channelStride)
 {
     QVector<float> env;
@@ -379,7 +396,7 @@ void SoundTileController::updateWaveform()
 
     // Fallback: If not PCM WAV (e.g. MP3, OGG, FLAC, M4A, video files with audio tracks, etc.), decode downsampled PCM via ffmpeg
     if (!parsedDirect && !localPath.isEmpty() && QFileInfo::exists(localPath)) {
-        QString ffmpegBin = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+        QString ffmpegBin = findFfmpegExecutable();
         QStringList ffmpegArgs;
         ffmpegArgs << QStringLiteral("-v") << QStringLiteral("error")
                    << QStringLiteral("-threads") << QStringLiteral("4")
@@ -730,7 +747,7 @@ void SoundTileController::analyzeLoudness()
         m_lufsProcess = nullptr;
     }
 
-    QString ffmpegBin = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    QString ffmpegBin = findFfmpegExecutable();
     QStringList ffmpegArgs{
         QStringLiteral("-nostats"),
         QStringLiteral("-i"), localPath,

@@ -58,7 +58,9 @@ set(CMAKE_AUTOUIC ON)
 option(BUILD_TESTING "Build unit tests" ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia Network)
-find_package(Qt6 QUIET COMPONENTS DBus)
+if(UNIX AND NOT APPLE)
+    find_package(Qt6 QUIET COMPONENTS DBus)
+endif()
 
 # -------------------------------------------------------------
 # Core C++ Soundboard Engine Library
@@ -80,6 +82,8 @@ set(CORE_SOURCES
     src/core/SystemTrayController.cpp
     src/core/SystemDiagnostics.h
     src/core/SystemDiagnostics.cpp
+    src/core/VideoDecodeConfig.h
+    src/core/VideoDecodeConfig.cpp
     src/core/LogManager.h
     src/core/LogManager.cpp
     src/core/OscServerController.h
@@ -108,6 +112,13 @@ set(CORE_SOURCES
     src/audio/CasterPlaybackRouter.cpp
 )
 
+if(WIN32)
+    list(APPEND CORE_SOURCES
+        src/audio/WindowsAudioBackend.h
+        src/audio/WindowsAudioBackend.cpp
+    )
+endif()
+
 add_library(CasterCore STATIC ${CORE_SOURCES})
 
 target_include_directories(CasterCore PUBLIC
@@ -130,12 +141,23 @@ if(TARGET Qt6::DBus)
     target_compile_definitions(CasterCore PUBLIC CASTER_HAS_QTDBUS=1)
 endif()
 
+if(WIN32)
+    target_link_libraries(CasterCore PRIVATE dxgi d3d11)
+endif()
+
 # -------------------------------------------------------------
 # QML Application Executable
 # -------------------------------------------------------------
-qt_add_executable(CasterSoundboard
-    src/main.cpp
-)
+if(WIN32)
+    qt_add_executable(CasterSoundboard WIN32
+        src/main.cpp
+        dist/windows/CasterSoundboard.rc
+    )
+else()
+    qt_add_executable(CasterSoundboard
+        src/main.cpp
+    )
+endif()
 
 target_include_directories(CasterSoundboard PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core
@@ -221,6 +243,17 @@ qt_add_qml_module(CasterSoundboard
         src/web/index.html
 )
 
+if(WIN32)
+    # qt_add_qml_module adds CMAKE_CURRENT_SOURCE_DIR to PRIVATE INCLUDE_DIRECTORIES,
+    # which causes MSVC's case-insensitive #include <version> to resolve to the repo's
+    # top-level VERSION text file. Strip the repo root from INCLUDE_DIRECTORIES.
+    get_target_property(_caster_incs CasterSoundboard INCLUDE_DIRECTORIES)
+    if(_caster_incs)
+        list(REMOVE_ITEM _caster_incs "${CMAKE_CURRENT_SOURCE_DIR}")
+        set_target_properties(CasterSoundboard PROPERTIES INCLUDE_DIRECTORIES "${_caster_incs}")
+    endif()
+endif()
+
 # -------------------------------------------------------------
 # Unit Tests
 # -------------------------------------------------------------
@@ -263,6 +296,7 @@ install(TARGETS CasterSoundboard
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
+if(UNIX AND NOT APPLE)
 install(FILES dist/linux/io.github.covarianttensor.CasterSoundboard.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
@@ -278,10 +312,12 @@ install(FILES dist/linux/io.github.covarianttensor.CasterSoundboard.png
 install(FILES dist/linux/io.github.covarianttensor.CasterSoundboard.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
+endif()
 
 # -------------------------------------------------------------
-# CPack Packaging (.deb & .rpm)
+# CPack Packaging (.deb & .rpm on Linux)
 # -------------------------------------------------------------
+if(UNIX AND NOT APPLE)
 set(CPACK_PACKAGE_NAME "castersoundboard")
 set(CPACK_PACKAGE_VENDOR "Covariant Tensor")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Touch-first live soundboard and audio routing tool for Linux")
@@ -335,5 +371,6 @@ set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
 )
 
 include(CPack)
+endif()
 
 

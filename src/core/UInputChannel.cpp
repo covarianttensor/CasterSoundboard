@@ -5,11 +5,11 @@
 #include <QTimer>
 #include <QGuiApplication>
 #include <cstring>
-#include <fcntl.h>
-#include <unistd.h>
 #include <cerrno>
 
 #ifdef __linux__
+#include <fcntl.h>
+#include <unistd.h>
 #include <linux/uinput.h>
 #include <linux/input-event-codes.h>
 #endif

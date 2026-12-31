@@ -897,5 +897,7 @@ Result PulseCompatBackend::updateMixer(const Configuration &desired) {
         return {false, QString::fromUtf8(e.what()), boardSink, running && effective.mix ? micSource : QString()};
     }
 }
+#ifndef Q_OS_WIN
 std::unique_ptr<Backend> createBackend() { return std::unique_ptr<Backend>(new PulseCompatBackend); }
+#endif
 }

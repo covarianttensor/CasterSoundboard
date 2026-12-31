@@ -17,6 +17,7 @@
 
 #include "LogManager.h"
 #include "SystemDiagnostics.h"
+#include "VideoDecodeConfig.h"
 #include "SoundboardProjectController.h"
 #include "HotkeyManager.h"
 #include "WaylandGlobalShortcuts.h"
@@ -121,12 +122,17 @@ int main(int argc, char *argv[])
             break;
         }
     }
+#ifdef Q_OS_LINUX
     const bool noDisplay = qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY");
+#else
+    const bool noDisplay = false;
+#endif
     if ((headless || noDisplay) && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
         headless = true;
     }
 
+#ifdef Q_OS_LINUX
     // Ensure WirePlumber and PipeWire grant audio manager permissions (essential for Flatpak sandbox)
     if (qEnvironmentVariableIsEmpty("PULSE_PROP")) {
         qputenv("PULSE_PROP", "media.category=Manager");
@@ -137,6 +143,7 @@ int main(int argc, char *argv[])
             qputenv("PULSE_PROP", prop);
         }
     }
+#endif
 
     signal(SIGINT, handleSigInt);
     signal(SIGTERM, handleSigInt);
@@ -163,7 +170,9 @@ int main(int argc, char *argv[])
     QGuiApplication app(argc, argv);
     app.setApplicationName("CasterSoundboard");
     app.setApplicationDisplayName("Caster Soundboard");
+#ifdef Q_OS_LINUX
     app.setDesktopFileName(QStringLiteral("io.github.covarianttensor.CasterSoundboard"));
+#endif
     app.setOrganizationName("CasterSoundboard");
     app.setOrganizationDomain("covarianttensor.github.io");
     app.setApplicationVersion(CASTER_VERSION_STRING);
@@ -257,6 +266,8 @@ int main(int argc, char *argv[])
     parser.addPositionalArgument("project", "Project file (.caster) to open on launch.", "[project]");
     parser.process(app);
 
+    const VideoDecodeStartupState videoDecodeState = VideoDecodeConfig::configureStartup();
+
     if (parser.isSet(headlessOption)) {
         headless = true;
     }
@@ -280,6 +291,7 @@ int main(int argc, char *argv[])
             qputenv("QSG_INFO", "1");
         }
         logManager->writeSessionHeader(CASTER_VERSION_STRING, SystemDiagnostics::collect(true), app.arguments());
+        qInfo() << "[VideoDecode]" << videoDecodeState.statusLabel << "-" << videoDecodeState.detailSummary;
         QObject::connect(&app, &QCoreApplication::aboutToQuit, logManager, &LogManager::shutdown);
     }
 

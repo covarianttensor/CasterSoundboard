@@ -5,6 +5,7 @@
 #include "PttController.h"
 #include "LegacyProjectImporter.h"
 #include "SystemDiagnostics.h"
+#include "VideoDecodeConfig.h"
 #include "CasterVersion.h"
 
 #include <QDir>
@@ -80,6 +81,7 @@ SoundboardProjectController::SoundboardProjectController(QObject *parent)
     m_reopenLastProject = uiSettings.value(QStringLiteral("startup/reopenLastProject"), true).toBool();
     m_lastProjectPath = uiSettings.value(QStringLiteral("startup/lastProjectPath")).toString();
     m_persistAppDefaults = uiSettings.value(QStringLiteral("settings/persistAppDefaults"), true).toBool();
+    m_hardwareVideoDecodingEnabled = uiSettings.value(QString::fromLatin1(VideoDecodeConfig::kSettingsKey), true).toBool();
 
     newProject();
 }
@@ -1246,6 +1248,50 @@ void SoundboardProjectController::setCompactListView(bool compact)
     QSettings uiSettings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
     uiSettings.setValue(QStringLiteral("ui/compactListView"), m_compactListView);
     emit compactListViewChanged();
+}
+
+void SoundboardProjectController::setHardwareVideoDecodingEnabled(bool enabled)
+{
+    if (m_hardwareVideoDecodingEnabled == enabled)
+        return;
+    m_hardwareVideoDecodingEnabled = enabled;
+    if (!m_persistenceSuspended) {
+        QSettings uiSettings(QStringLiteral("CasterSoundboard"), QStringLiteral("CasterSoundboard"));
+        uiSettings.setValue(QString::fromLatin1(VideoDecodeConfig::kSettingsKey), m_hardwareVideoDecodingEnabled);
+    }
+    emit hardwareVideoDecodingEnabledChanged();
+}
+
+bool SoundboardProjectController::hardwareVideoDecodingActive() const
+{
+    return VideoDecodeConfig::startupState().activeUsingHardware;
+}
+
+bool SoundboardProjectController::hardwareVideoDecodingSupported() const
+{
+    return VideoDecodeConfig::startupState().probe.hardwareSupported;
+}
+
+QString SoundboardProjectController::videoDecodingStatusLabel() const
+{
+    const QString label = VideoDecodeConfig::startupState().statusLabel;
+    return label.isEmpty() ? QStringLiteral("Unknown") : label;
+}
+
+QString SoundboardProjectController::videoDecodingModeTag() const
+{
+    return VideoDecodeConfig::startupState().activeModeTag;
+}
+
+QString SoundboardProjectController::videoDecodingSummary() const
+{
+    return VideoDecodeConfig::startupState().detailSummary;
+}
+
+bool SoundboardProjectController::videoDecodingRestartRequired() const
+{
+    const VideoDecodeStartupState state = VideoDecodeConfig::startupState();
+    return state.probe.probed && !state.envOverridden && (m_hardwareVideoDecodingEnabled != state.userPreferenceEnabled);
 }
 
 void SoundboardProjectController::refreshMissingFiles()

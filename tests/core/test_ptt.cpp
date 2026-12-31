@@ -293,6 +293,9 @@ private slots:
 
     void testKeyNameFromEvent_ScanCodeConventions()
     {
+#ifndef __linux__
+        QSKIP("Linux evdev/XKB scan code mapping test is Linux-only.");
+#endif
         // 1. XKB / Desktop Linux convention (nativeScanCode is evdev + 8)
         // Issue #28 regressions: Period must resolve to KEY_DOT (not KEY_F2), M must resolve to KEY_M (not KEY_CAPSLOCK)
         QCOMPARE(UInputChannel::nameFromQtKey(Qt::Key_Period, 60, UInputChannel::ScanCodeConvention::XkbOffset8), QString("KEY_DOT"));

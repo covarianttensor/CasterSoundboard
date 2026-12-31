@@ -5,6 +5,7 @@
 #include <QSettings>
 #include "SoundboardProjectController.h"
 #include "SystemDiagnostics.h"
+#include "VideoDecodeConfig.h"
 #include "SoundboardTabModel.h"
 #include "SoundboardGridModel.h"
 #include "SoundTileController.h"
@@ -443,13 +444,18 @@ private slots:
         QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "/snap/castersoundboard/1", "", "/snap/castersoundboard/1/usr/bin"), QString("Snap"));
         QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "/tmp/Caster.AppImage", "/tmp/.mount_xyz/usr/bin"), QString("AppImage"));
         QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "", "/nix/store/abc-castersoundboard/bin"), QString("Nix"));
+#ifdef Q_OS_WIN
+        QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "", "/usr/bin"), QString("Windows"));
+#else
         QCOMPARE(SystemDiagnostics::detectPackageFormat(false, "", "", "/usr/bin"), QString("Native"));
+#endif
 
         // 3. Display server formatting
         QCOMPARE(SystemDiagnostics::formatDisplayServer("wayland", "wayland-0", ":0", "wayland"), QString("Wayland (Qt QPA: wayland)"));
         QCOMPARE(SystemDiagnostics::formatDisplayServer("wayland", "wayland-0", ":0", "xcb"), QString("XWayland (Qt QPA: xcb)"));
         QCOMPARE(SystemDiagnostics::formatDisplayServer("x11", "", ":0", "xcb"), QString("X11 (Qt QPA: xcb)"));
         QCOMPARE(SystemDiagnostics::formatDisplayServer("wayland", "wayland-0", ":0", "offscreen"), QString("Offscreen / Headless (Qt QPA: offscreen)"));
+        QCOMPARE(SystemDiagnostics::formatDisplayServer("", "", "", "windows"), QString("Windows (Qt QPA: windows)"));
 
         // 4. pactl info parsing
         const QString pipewireInfo = "Server String: /run/user/1000/pulse/native\nServer Name: PulseAudio (on PipeWire 1.4.2)\nServer Version: 15.0.0\n";
@@ -697,6 +703,67 @@ private slots:
         QVERIFY(projectOnlyRestart.newProject());
         QCOMPARE(projectOnlyRestart.windowWidth(), 1180);
         QCOMPARE(projectOnlyRestart.stopAllHotkey(), QString("Ctrl+Space"));
+    }
+
+    void testVideoDecodeConfigAndPreference()
+    {
+        VideoDecodeProbeResult hwProbe;
+        hwProbe.probed = true;
+        hwProbe.hardwareSupported = true;
+        hwProbe.isSoftwareAdapter = false;
+        hwProbe.adapterName = QStringLiteral("NVIDIA GeForce RTX 4070");
+        hwProbe.supportedCodecs = {QStringLiteral("H.264"), QStringLiteral("AV1")};
+        hwProbe.reason = QStringLiteral("D3D11 hardware video decoding available (H.264, AV1)");
+
+        const VideoDecodeStartupState hwActive = VideoDecodeConfig::resolveStartupState(true, hwProbe, false, QString());
+        QCOMPARE(hwActive.activeModeTag, QStringLiteral("hardware"));
+        QCOMPARE(hwActive.statusLabel, QStringLiteral("Hardware Active"));
+        QCOMPARE(hwActive.activeUsingHardware, true);
+        QVERIFY(hwActive.detailSummary.contains(QStringLiteral("NVIDIA GeForce RTX 4070")));
+
+        VideoDecodeProbeResult swProbe;
+        swProbe.probed = true;
+        swProbe.hardwareSupported = false;
+        swProbe.isSoftwareAdapter = true;
+        swProbe.adapterName = QStringLiteral("Microsoft Basic Render Driver");
+        swProbe.reason = QStringLiteral("Software/VM display adapter detected — using CPU decoding");
+
+        const VideoDecodeStartupState swFallback = VideoDecodeConfig::resolveStartupState(true, swProbe, false, QString());
+        QCOMPARE(swFallback.activeModeTag, QStringLiteral("software_fallback"));
+        QCOMPARE(swFallback.statusLabel, QStringLiteral("Software Fallback"));
+        QCOMPARE(swFallback.activeUsingHardware, false);
+        QVERIFY(swFallback.detailSummary.contains(QStringLiteral("Microsoft Basic Render Driver")));
+
+        const VideoDecodeStartupState swForced = VideoDecodeConfig::resolveStartupState(false, hwProbe, false, QString());
+        QCOMPARE(swForced.activeModeTag, QStringLiteral("software_forced"));
+        QCOMPARE(swForced.statusLabel, QStringLiteral("Software (Forced)"));
+        QCOMPARE(swForced.activeUsingHardware, false);
+
+        const VideoDecodeStartupState envHw = VideoDecodeConfig::resolveStartupState(false, swProbe, true, QStringLiteral("d3d11va"));
+        QCOMPARE(envHw.activeModeTag, QStringLiteral("env_override"));
+        QCOMPARE(envHw.statusLabel, QStringLiteral("Env Override"));
+        QCOMPARE(envHw.activeUsingHardware, true);
+        QVERIFY(envHw.detailSummary.contains(QStringLiteral("d3d11va")));
+
+        const VideoDecodeStartupState envNone = VideoDecodeConfig::resolveStartupState(true, hwProbe, true, QStringLiteral("none"));
+        QCOMPARE(envNone.activeModeTag, QStringLiteral("env_override"));
+        QCOMPARE(envNone.statusLabel, QStringLiteral("Env Override"));
+        QCOMPARE(envNone.activeUsingHardware, false);
+        QVERIFY(envNone.detailSummary.contains(QStringLiteral("none")));
+
+        // Preference defaults to true, persists false to QSettings, and reloads in a fresh controller
+        {
+            SoundboardProjectController p1;
+            QCOMPARE(p1.hardwareVideoDecodingEnabled(), true);
+            p1.setHardwareVideoDecodingEnabled(false);
+            QCOMPARE(p1.hardwareVideoDecodingEnabled(), false);
+        }
+        {
+            SoundboardProjectController p2;
+            QCOMPARE(p2.hardwareVideoDecodingEnabled(), false);
+            p2.setHardwareVideoDecodingEnabled(true);
+            QCOMPARE(p2.hardwareVideoDecodingEnabled(), true);
+        }
     }
 };
 

@@ -329,6 +329,11 @@ void LogManager::writeSessionHeader(const QString &appVersion,
     appendEntry(QtInfoMsg, QStringLiteral("session"),
                 QStringLiteral("Audio: %1 | pactl: %2 | FFmpeg: %3")
                     .arg(audioSrv, pactlSt, ffmpegSt), now);
+    const QString videoDecoder = diagnostics.value(QStringLiteral("videoDecoder")).toString().trimmed();
+    if (!videoDecoder.isEmpty()) {
+        appendEntry(QtInfoMsg, QStringLiteral("session"),
+                    QStringLiteral("Video: %1").arg(videoDecoder), now);
+    }
     appendEntry(QtInfoMsg, QStringLiteral("session"),
                 QStringLiteral("Logging: verbose=%1 | dir=%2")
                     .arg(verboseActive ? QStringLiteral("on") : QStringLiteral("off"),

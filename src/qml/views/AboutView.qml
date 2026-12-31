@@ -47,6 +47,9 @@ Item {
         lines.push("- **Desktop Environment:** " + de);
         lines.push("- **Display Server:** " + displaySrv);
         lines.push("- **Audio Server:** " + audioSrv + " · pactl: " + pactlSt + " · FFmpeg: " + ffmpegSt);
+        if (diag.videoDecoder && diag.videoDecoder.length > 0) {
+            lines.push("- **Video Decoding:** " + diag.videoDecoder);
+        }
 
         var routingState = "Inactive";
         var virtMic = "Caster Soundboard Mic";

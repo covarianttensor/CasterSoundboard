@@ -17,6 +17,7 @@ CasterPlaybackRouter::~CasterPlaybackRouter() { setEnabled(false); }
 void CasterPlaybackRouter::setEnabled(bool value) {
     enabled = value;
     if (value) {
+#ifndef Q_OS_WIN
         fallback.start();
         if (events.state() == QProcess::NotRunning) {
             auto path = QStandardPaths::findExecutable("pactl");
@@ -42,6 +43,7 @@ void CasterPlaybackRouter::setEnabled(bool value) {
                 events.start(path, args);
             }
         }
+#endif
         emit streamsChanged();
     } else {
         fallback.stop(); debounce.stop();

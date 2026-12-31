@@ -415,6 +415,135 @@ Item {
                     }
                 }
 
+                // Video Playback & Hardware Decoding Card
+                Rectangle {
+                    id: videoDecodeCard
+                    Layout.fillWidth: true
+                    implicitHeight: videoDecodeCol.implicitHeight + 32
+                    Layout.preferredHeight: implicitHeight
+                    color: "#222528"
+                    radius: 8
+                    border.color: "#33373B"
+                    border.width: 1
+
+                    readonly property string modeTag: typeof projectController !== "undefined" ? (projectController.videoDecodingModeTag || "") : ""
+
+                    ColumnLayout {
+                        id: videoDecodeCol
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: qsTr("Video Playback & Hardware Decoding")
+                                color: "#FFFFFF"
+                                font.bold: true
+                                font.pointSize: 12
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Rectangle {
+                                implicitWidth: videoDecodeStatusTxt.implicitWidth + 16
+                                implicitHeight: 22
+                                radius: 11
+                                color: videoDecodeCard.modeTag === "hardware"
+                                       ? "#064E3B"
+                                       : (videoDecodeCard.modeTag === "software_fallback" ? "#451A03" : "#282C32")
+                                border.color: videoDecodeCard.modeTag === "hardware"
+                                              ? "#10B981"
+                                              : (videoDecodeCard.modeTag === "software_fallback" ? "#F59E0B" : "#454B54")
+                                border.width: 1
+
+                                Text {
+                                    id: videoDecodeStatusTxt
+                                    anchors.centerIn: parent
+                                    text: typeof projectController !== "undefined" ? projectController.videoDecodingStatusLabel : qsTr("Unknown")
+                                    color: videoDecodeCard.modeTag === "hardware"
+                                           ? "#6EE7B7"
+                                           : (videoDecodeCard.modeTag === "software_fallback" ? "#FCD34D" : "#9AA0A6")
+                                    font.pointSize: 8
+                                    font.bold: true
+                                }
+                            }
+                        }
+
+                        CheckBox {
+                            id: hwVideoDecodeCb
+                            Layout.fillWidth: true
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            spacing: 10
+                            Binding {
+                                target: hwVideoDecodeCb
+                                property: "checked"
+                                value: typeof projectController !== "undefined" ? projectController.hardwareVideoDecodingEnabled : true
+                            }
+                            onToggled: {
+                                if (typeof projectController !== "undefined") {
+                                    projectController.hardwareVideoDecodingEnabled = checked;
+                                }
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: hwVideoDecodeCb.leftPadding
+                                y: hwVideoDecodeCb.height / 2 - height / 2
+                                radius: 4
+                                color: hwVideoDecodeCb.checked ? "#8E2DE2" : "#181A1D"
+                                border.color: hwVideoDecodeCb.checked ? "#A855F7" : (hwVideoDecodeCb.hovered ? "#6B7280" : "#454B54")
+                                border.width: 1.5
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✓"
+                                    color: "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: 12
+                                    visible: hwVideoDecodeCb.checked
+                                }
+                            }
+                            contentItem: Text {
+                                leftPadding: hwVideoDecodeCb.indicator.width + hwVideoDecodeCb.spacing
+                                text: qsTr("Use GPU hardware video decoding when supported by this machine")
+                                color: "#CCCCCC"
+                                font.pointSize: 9.5
+                                wrapMode: Text.WordWrap
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            text: ((typeof projectController !== "undefined" && projectController.videoDecodingSummary.length > 0)
+                                   ? (projectController.videoDecodingSummary + "\n")
+                                   : "")
+                                  + qsTr("Uncheck to force CPU software decoding if video tiles appear blank on an older GPU or driver.")
+                            color: "#8E96A0"
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            visible: typeof projectController !== "undefined" && projectController.videoDecodingRestartRequired
+                            text: qsTr("Restart Caster Soundboard to apply the new video decoding mode.")
+                            color: "#F59E0B"
+                            font.bold: true
+                            font.pointSize: 8.5
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
                 // Audio Ducking & Voice Auto-Ducking Card
                 Rectangle {
                     id: duckSettingsCard

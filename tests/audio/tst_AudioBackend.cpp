@@ -5,8 +5,10 @@
 #include "PulseCompatBackend.h"
 #include "CasterPlaybackRouter.h"
 #include <QTemporaryDir>
+#ifndef Q_OS_WIN
 #include <signal.h>
 #include <errno.h>
+#endif
 
 static QStringList processWarnings;
 static void captureWarnings(QtMsgType, const QMessageLogContext &, const QString &message) {
@@ -104,6 +106,9 @@ class AudioTests : public QObject {
     Q_OBJECT
 private slots:
     void subscriberShutdown() {
+#ifdef Q_OS_WIN
+        QSKIP("PipeWire/PulseAudio subscriber shutdown test is Linux-only.");
+#else
         QTemporaryDir dir;
         QFile script(dir.filePath("pactl")); QVERIFY(script.open(QIODevice::WriteOnly));
         script.write("#!/bin/sh\necho $$ > \"$CASTER_TEST_PID\"\nexec /bin/sleep 60\n"); script.close();
@@ -121,6 +126,7 @@ private slots:
         if (oldPid.isNull()) qunsetenv("CASTER_TEST_PID"); else qputenv("CASTER_TEST_PID",oldPid);
         QVERIFY(pid>0); QCOMPARE(::kill(pid,0),-1); QCOMPARE(errno,ESRCH);
         QVERIFY2(processWarnings.isEmpty(),qPrintable(processWarnings.join("\n")));
+#endif
     }
     void inactiveInputAndRenaming() {
         FakeServer f;f.outputOnly();PulseCompatBackend b([&](const QStringList&a){return f.run(a);});
@@ -372,6 +378,9 @@ private slots:
         for (auto e : d) { QVERIFY(e.recoverySupported); QVERIFY(e.healthWarning.contains("disabled")); }
     }
     void serviceRestartRequiresSeparatePlan() {
+#ifndef Q_OS_LINUX
+        QSKIP("systemctl service restart test is Linux-only.");
+#endif
         FakeServer f; QStringList calls;
         PulseCompatBackend b([&](const QStringList &a) { return f.run(a); }, [](unsigned long) {}, [&](const QStringList &a) {
             calls << a.join(' ');
@@ -386,6 +395,9 @@ private slots:
         QVERIFY(f.mutations.isEmpty());
     }
     void serviceRestartFailureIsNotSuccess() {
+#ifndef Q_OS_LINUX
+        QSKIP("systemctl service restart test is Linux-only.");
+#endif
         FakeServer f;
         PulseCompatBackend b([&](const QStringList &a) { return f.run(a); }, [](unsigned long) {}, [](const QStringList &a) {
             return a.contains("restart") ? CommandResult{false, {}, "injected systemctl failure"} : CommandResult{true, "loaded\nloaded\nloaded", {}};
@@ -435,6 +447,9 @@ private slots:
         for (auto e : b.probe().endpoints) if (e.id == id) QVERIFY(e.healthWarning.isEmpty());
     }
     void restartRetiresOwnershipAfterServerReset() {
+#ifndef Q_OS_LINUX
+        QSKIP("systemctl service restart test is Linux-only.");
+#endif
         FakeServer f;
         PulseCompatBackend b([&](const QStringList &a) { return f.run(a); }, [](unsigned long) {}, [&](const QStringList &a) {
             if (a.contains("restart")) {
@@ -451,6 +466,9 @@ private slots:
         QVERIFY(b.stopManagedRouting().ok); QVERIFY(f.mutations.isEmpty()); QCOMPARE(f.lists["modules"].size(), 1);
     }
     void restartFallbackWhenPulseServerIsUnreachable() {
+#ifndef Q_OS_LINUX
+        QSKIP("systemctl service restart test is Linux-only.");
+#endif
         bool restarted = false; FakeServer f;
         PulseCompatBackend b([&](const QStringList &a) {
             return restarted ? f.run(a) : CommandResult{false, {}, "Connection refused"};

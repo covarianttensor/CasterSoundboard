@@ -1,4 +1,5 @@
 #include "SystemDiagnostics.h"
+#include "VideoDecodeConfig.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -90,6 +91,9 @@ QString detectHostDistro()
 
 QString detectDesktopEnvironment()
 {
+#ifdef Q_OS_WIN
+    return QStringLiteral("Windows Desktop (DWM)");
+#endif
     const QString xdgDesktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").trimmed();
     const QString desktopSession = qEnvironmentVariable("DESKTOP_SESSION").trimmed();
     const QString combined = (!xdgDesktop.isEmpty() ? xdgDesktop : desktopSession);
@@ -162,6 +166,17 @@ QString detectDesktopEnvironment()
 
 QString detectToolAvailability(const QString &toolName)
 {
+    if (QCoreApplication::instance()) {
+#ifdef Q_OS_WIN
+        const QString bundled = QCoreApplication::applicationDirPath() + QLatin1Char('/') + toolName + QStringLiteral(".exe");
+#else
+        const QString bundled = QCoreApplication::applicationDirPath() + QLatin1Char('/') + toolName;
+#endif
+        const QFileInfo fi(bundled);
+        if (fi.exists() && fi.isExecutable()) {
+            return QStringLiteral("Ready");
+        }
+    }
     if (!QStandardPaths::findExecutable(toolName).isEmpty()) {
         return QStringLiteral("Ready");
     }
@@ -235,7 +250,11 @@ QString SystemDiagnostics::detectPackageFormat(bool hasFlatpakInfo,
     if (appDirPath.startsWith(QStringLiteral("/nix/store/"))) {
         return QStringLiteral("Nix");
     }
+#ifdef Q_OS_WIN
+    return QStringLiteral("Windows");
+#else
     return QStringLiteral("Native");
+#endif
 }
 
 QString SystemDiagnostics::formatDisplayServer(const QString &xdgSessionType,
@@ -265,6 +284,10 @@ QString SystemDiagnostics::formatDisplayServer(const QString &xdgSessionType,
         return qpa.isEmpty()
             ? QStringLiteral("X11")
             : QStringLiteral("X11 (Qt QPA: %1)").arg(qpa);
+    }
+
+    if (qpa.compare(QLatin1String("windows"), Qt::CaseInsensitive) == 0) {
+        return QStringLiteral("Windows (Qt QPA: %1)").arg(qpa);
     }
 
     if (!qpa.isEmpty()) {
@@ -366,6 +389,10 @@ QVariantMap SystemDiagnostics::collect(bool forceRefresh)
         info.insert(QStringLiteral("qtRuntimeVersion"), QString::fromLatin1(qVersion()));
         info.insert(QStringLiteral("qtBuildVersion"), QStringLiteral(QT_VERSION_STR));
 
+#ifdef Q_OS_WIN
+        info.insert(QStringLiteral("audioServer"), QStringLiteral("Windows WASAPI"));
+        info.insert(QStringLiteral("pactlStatus"), QStringLiteral("N/A (Windows)"));
+#else
         // Probe pactl & audio server
         QString pactlOut;
         bool usedHostSpawn = false;
@@ -378,8 +405,18 @@ QVariantMap SystemDiagnostics::collect(bool forceRefresh)
             info.insert(QStringLiteral("audioServer"), QStringLiteral("Unavailable"));
             info.insert(QStringLiteral("pactlStatus"), pactlAvail);
         }
+#endif
 
         info.insert(QStringLiteral("ffmpegStatus"), detectToolAvailability(QStringLiteral("ffmpeg")));
+
+        const VideoDecodeStartupState vdState = VideoDecodeConfig::startupState();
+        if (vdState.probe.probed) {
+            info.insert(QStringLiteral("videoDecoder"),
+                        QStringLiteral("%1 (%2)").arg(vdState.statusLabel, vdState.detailSummary));
+        } else {
+            const VideoDecodeProbeResult probe = VideoDecodeConfig::probeHostHardwareDecode();
+            info.insert(QStringLiteral("videoDecoder"), probe.reason);
+        }
 
         s_cache = info;
         s_cached = true;

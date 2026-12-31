@@ -31,7 +31,12 @@ void AudioWorker::shutdown() {
 AudioDeviceController::AudioDeviceController(QObject *parent) : QObject(parent), worker(new AudioWorker), playback(this) {
     qRegisterMetaType<Configuration>(); qRegisterMetaType<Discovery>(); qRegisterMetaType<Plan>(); qRegisterMetaType<Result>();
     QSettings s("CasterSoundboard", "AudioDevices");
-    if (s.value("schema", 1).toInt() == 1 && s.value("backend", "pulse-compat").toString() == "pulse-compat") {
+#ifdef Q_OS_WIN
+    const QString expectedBackend = QStringLiteral("windows-wasapi");
+#else
+    const QString expectedBackend = QStringLiteral("pulse-compat");
+#endif
+    if (s.value("schema", 1).toInt() == 1 && s.value("backend", expectedBackend).toString() == expectedBackend) {
         preferences.microphone = s.value("microphone").toString(); preferences.systemOutput = s.value("systemOutput").toString();
         preferences.monitorOutput = s.value("monitorOutput").toString(); preferences.mix = s.value("mix", true).toBool();
         preferences.monitor = s.value("monitor", true).toBool(); preferences.defaultInput = s.value("defaultInput", false).toBool();
@@ -117,7 +122,11 @@ QString AudioDeviceController::save() {
     QSettings s("CasterSoundboard", "AudioDevices");
     // Do not overwrite a newer schema written by another version.
     if (s.value("schema", 1).toInt() != 1) return "Routing applied, but settings were not saved: unsupported settings schema.";
+#ifdef Q_OS_WIN
+    s.setValue("schema", 1); s.setValue("backend", "windows-wasapi");
+#else
     s.setValue("schema", 1); s.setValue("backend", "pulse-compat");
+#endif
     s.remove("application"); // Retire the experimental per-application routing preference.
     s.setValue("microphone", preferences.microphone); s.setValue("systemOutput", preferences.systemOutput);
     s.setValue("monitorOutput", preferences.monitorOutput); s.setValue("mix", preferences.mix);

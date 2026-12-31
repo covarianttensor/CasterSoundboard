@@ -61,6 +61,13 @@ class SoundboardProjectController : public QObject
     Q_PROPERTY(bool reopenLastProject READ reopenLastProject WRITE setReopenLastProject NOTIFY reopenLastProjectChanged)
     Q_PROPERTY(QString lastProjectPath READ lastProjectPath NOTIFY lastProjectPathChanged)
     Q_PROPERTY(bool persistAppDefaults READ persistAppDefaults WRITE setPersistAppDefaults NOTIFY persistAppDefaultsChanged)
+    Q_PROPERTY(bool hardwareVideoDecodingEnabled READ hardwareVideoDecodingEnabled WRITE setHardwareVideoDecodingEnabled NOTIFY hardwareVideoDecodingEnabledChanged)
+    Q_PROPERTY(bool hardwareVideoDecodingActive READ hardwareVideoDecodingActive CONSTANT)
+    Q_PROPERTY(bool hardwareVideoDecodingSupported READ hardwareVideoDecodingSupported CONSTANT)
+    Q_PROPERTY(QString videoDecodingStatusLabel READ videoDecodingStatusLabel CONSTANT)
+    Q_PROPERTY(QString videoDecodingModeTag READ videoDecodingModeTag CONSTANT)
+    Q_PROPERTY(QString videoDecodingSummary READ videoDecodingSummary CONSTANT)
+    Q_PROPERTY(bool videoDecodingRestartRequired READ videoDecodingRestartRequired NOTIFY hardwareVideoDecodingEnabledChanged)
     Q_PROPERTY(PttController* pttController READ pttController CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(bool isDevBuild READ isDevBuild CONSTANT)
@@ -219,6 +226,15 @@ public:
     Q_INVOKABLE void saveCurrentSettingsAsDefaults();
     Q_INVOKABLE void resetSavedDefaults();
 
+    bool hardwareVideoDecodingEnabled() const { return m_hardwareVideoDecodingEnabled; }
+    void setHardwareVideoDecodingEnabled(bool enabled);
+    bool hardwareVideoDecodingActive() const;
+    bool hardwareVideoDecodingSupported() const;
+    QString videoDecodingStatusLabel() const;
+    QString videoDecodingModeTag() const;
+    QString videoDecodingSummary() const;
+    bool videoDecodingRestartRequired() const;
+
     bool isPersistenceSuspended() const { return m_persistenceSuspended; }
     void setPersistenceSuspended(bool suspended) { m_persistenceSuspended = suspended; }
 
@@ -276,6 +292,7 @@ signals:
     void reopenLastProjectChanged();
     void lastProjectPathChanged();
     void persistAppDefaultsChanged();
+    void hardwareVideoDecodingEnabledChanged();
     void projectLoaded();
     void projectSaved();
     void errorOccurred(const QString &errorMessage);
@@ -341,6 +358,7 @@ private:
     bool m_reopenLastProject{true};
     QString m_lastProjectPath;
     bool m_persistAppDefaults{true};
+    bool m_hardwareVideoDecodingEnabled{true};
     bool m_loadingProject{false};
     bool m_persistenceSuspended{false};
 };
