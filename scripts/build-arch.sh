@@ -3,6 +3,12 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${REPO_ROOT}/build-arch"
+PKGBUILD_FILE="${REPO_ROOT}/dist/aur/PKGBUILD"
+
+if [ ! -f "${PKGBUILD_FILE}" ]; then
+    echo "Error: PKGBUILD template not found: ${PKGBUILD_FILE}" >&2
+    exit 1
+fi
 
 # Extract version from CASTER_VERSION, GITHUB_REF_NAME, git tag, or VERSION file fallback
 FALLBACK_VER="$(cat "${REPO_ROOT}/VERSION" 2>/dev/null || echo "0.0.0")"
@@ -33,56 +39,26 @@ rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}"
 cd "${BUILD_DIR}"
 
-# Create source tarball
+# Create source tarball matching GitHub release archive layout (CasterSoundboard-<ver>/)
 TARBALL="castersoundboard-${ARCH_VERSION}.tar.gz"
 if command -v git >/dev/null 2>&1 && [ -d "${REPO_ROOT}/.git" ]; then
-    git -C "${REPO_ROOT}" archive --format=tar.gz --prefix="castersoundboard-${ARCH_VERSION}/" -o "${BUILD_DIR}/${TARBALL}" HEAD
+    git -C "${REPO_ROOT}" archive --format=tar.gz --prefix="CasterSoundboard-${ARCH_VERSION}/" -o "${BUILD_DIR}/${TARBALL}" HEAD
 else
     tar --exclude-vcs --exclude='./build*' --exclude='./result' \
         -czf "${BUILD_DIR}/${TARBALL}" \
         -C "${REPO_ROOT}" \
-        --transform "s,^\.,castersoundboard-${ARCH_VERSION}," .
+        --transform "s,^\.,CasterSoundboard-${ARCH_VERSION}," .
 fi
 
 TAR_SHA256="$(sha256sum "${TARBALL}" | awk '{print $1}')"
 
-# Generate PKGBUILD
-cat <<EOF > PKGBUILD
-# Maintainer: Oscar Cerna <covarianttensor@gmail.com>
-pkgname=castersoundboard
-pkgver=${ARCH_VERSION}
-pkgrel=1
-pkgdesc="Touch-first live soundboard and audio routing tool for Linux"
-arch=('x86_64')
-url="https://github.com/covarianttensor/CasterSoundboard"
-license=('LGPL-3.0-or-later')
-depends=(
-    'qt6-base'
-    'qt6-declarative'
-    'qt6-multimedia'
-    'ffmpeg'
-    'pipewire'
-)
-optdepends=(
-    'pulseaudio-utils: pactl support for virtual sink/source management'
-)
-provides=('castersoundboard')
-conflicts=('castersoundboard-bin' 'castersoundboard-git')
-source=("${TARBALL}")
-sha256sums=('${TAR_SHA256}')
-
-build() {
-    cmake -B build -S "\${pkgname}-\${pkgver}" \\
-        -DCMAKE_BUILD_TYPE=Release \\
-        -DCMAKE_INSTALL_PREFIX=/usr \\
-        -DBUILD_TESTING=OFF
-    cmake --build build -j\$(nproc)
-}
-
-package() {
-    DESTDIR="\${pkgdir}" cmake --install build
-}
-EOF
+# Reuse dist/aur/PKGBUILD as the single source of truth
+cp -f "${PKGBUILD_FILE}" "${BUILD_DIR}/PKGBUILD"
+sed -i \
+    -e "s/^pkgver=.*/pkgver=${ARCH_VERSION}/" \
+    -e "s|^source=.*|source=(\"${TARBALL}\")|" \
+    -e "s/^sha256sums=.*/sha256sums=('${TAR_SHA256}')/" \
+    "${BUILD_DIR}/PKGBUILD"
 
 makepkg -f --nodeps
 

@@ -1,6 +1,6 @@
 # Template file for 'castersoundboard'
 pkgname=castersoundboard
-version=2.1.2
+version=2.4.0
 revision=1
 build_style=cmake
 configure_args="-DBUILD_TESTING=OFF"
@@ -13,4 +13,4 @@ maintainer="Oscar Cerna <covarianttensor@gmail.com>"
 license="LGPL-3.0-or-later"
 homepage="https://github.com/covarianttensor/CasterSoundboard"
 distfiles="https://github.com/covarianttensor/CasterSoundboard/archive/refs/tags/v${version}.tar.gz"
-checksum=2acbe1ba62e010bdb97ea8dc5257971a91ac2af491157e0dbb9a26ef245aff25
+checksum=9620e12495f18bc471a84e72cb0eecbd0925def77583975d0d3da6cbe6f476c0
